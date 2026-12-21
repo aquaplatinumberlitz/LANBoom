@@ -1,0 +1,33 @@
+{
+  "case": "ITEM-SCANNER-USE",
+  "status": "BLOCKED",
+  "source_runs": [
+    {
+      "path": "local/runs/f1b-next-items-wine/run-2",
+      "files": {
+        "wire.jsonl": "6e648f93ce2cf0e5b226e4b016bd8a7d0b87d323fd17d9b62aa6bbe52d3a345b",
+        "scanner-hidden-before-B.png": "bcaf3bc74a1a60df9e45495cadafca5fd449e1153620392f3bb42518bd66e4bf",
+        "scanner-hidden-after-B.png": "21d3d88f88ee7acb1cb98240e74dedba698f1ed662b1bbad938742c9575fcb35",
+        "scanner-after-stats-A.json": "491e764dda523a32d8012787b4b8ab6cdbf07a4835d9a6a5f3e04216bd05d603"
+      }
+    },
+    {
+      "path": "local/runs/f1b-ctrl-group11-wine/run-1",
+      "files": {
+        "r1-scanner-1-A.jsonl": "2fbadadfbeb48c55e6d08564a313e90862765b649f21e9f21b878719210241c5"
+      }
+    }
+  ],
+  "observed": [
+    "pickup 124 -> 165",
+    "one 127/sub0 report for kind 146",
+    "HUD charge consumed",
+    "no 170/sub0 peer effect observed"
+  ],
+  "unresolved": [
+    "whether a hidden item is revealed",
+    "effect range and duration",
+    "peer visibility and round reset on the same runtime recipe"
+  ],
+  "verdict_rule": "Do not promote to PASS until gameplay effect and peer/lifecycle behavior are observed."
+}

@@ -24,7 +24,8 @@ def check_rescue_order(events):
         raise AssertionError(f"unexpected rescue or settlement order: {steps}")
 
 
-def check_round(events, receipt, before, after, captain, transfer_round=0, map_name="Forest07", *, colors=False):
+def check_round(events, receipt, before, after, captain, transfer_round=0, map_name="Forest07", *, colors=False,
+                lucky_lucci=None):
     audit(events)
     if transfer_round == 3:
         check_rescue_order(events)
@@ -55,10 +56,10 @@ def check_round(events, receipt, before, after, captain, transfer_round=0, map_n
     winner = 0 if (captain and transfer_round != 1) or transfer_round == 3 else 5
     if colors:
         winner = 3
-    check_payments(receipt, before, after, map_name, teams, winner)
+    check_payments(receipt, before, after, map_name, teams, winner, lucky_lucci=lucky_lucci)
 
 
-def check_payments(receipt, before, after, map_name, teams, winner):
+def check_payments(receipt, before, after, map_name, teams, winner, *, lucky_lucci=None):
     # JSON evidence stores tuples as arrays; runtime callers may keep tuples.
     matches = [tuple(row) for row in receipt["matches"]]
     players = [tuple(row) for row in receipt["players"]]
@@ -76,14 +77,19 @@ def check_payments(receipt, before, after, map_name, teams, winner):
     ids = {row[2] for row in players}
     if len(ids) != len(teams):
         raise AssertionError("expected distinct players")
-    check_balances(before, after, players, ledger, ids)
+    check_balances(before, after, players, ledger, ids, lucky_lucci=lucky_lucci)
 
 
-def check_balances(before, after, players, ledger, ids):
+def check_balances(before, after, players, ledger, ids, *, lucky_lucci=None):
     balances = [{p: (x, g) for p, x, g, _ in snap["players"]} for snap in (before, after)]
     # First-time guests have no profile until their first settlement.
     for _, _, pid, _, _ in players[2:]:
         balances[0].setdefault(pid, (0, 0))
+    for player_id, delta in (lucky_lucci or {}).items():
+        if player_id not in balances[1]:
+            raise AssertionError(f"LuckyCard grant for unknown player {player_id}")
+        exp, lucci = balances[1][player_id]
+        balances[1][player_id] = (exp, lucci - delta)
     check_rewards(*balances, ledger, ids)
     if any(before[k] != after[k] for k in ("cash", "equipped", "inventory")):
         raise AssertionError("unexpected inventory, gear or cash delta")
@@ -119,6 +125,10 @@ def play(batch, before, *, captain, transfer=False, rescue=False, quit_host=Fals
     elif rescue:
         stages = (3,)
     for stage in stages:
+        lucky_before = {row[0] for row in batch.sql(
+            "SELECT id FROM ledger_entries WHERE kind='admin_grant' "
+            "AND idempotency_key LIKE 'f6-lc-%'"
+        )}
         start = start_round(batch, seats, captain)
         if reteam:
             check_reteam(batch.events()[opened:])
@@ -156,11 +166,39 @@ def play(batch, before, *, captain, transfer=False, rescue=False, quit_host=Fals
         else:
             eliminate_teams(batch, seats, start, captain, colors)
         batch.event(start, "native_tls_room_s2c", 175, 12)
-        return_to_room(batch, seats, start)
+        visual_missing = return_to_room(batch, seats, start)
         receipt = settlement(batch, high)
         save(batch.dest / ("first.json" if captain and stage == 1 else "settlement.json"), receipt)
         after = batch.snapshot()
-        check_round(batch.events()[start:], receipt, before, after, captain, stage, map_name, colors=colors)
+        lucky_rows = [row for row in batch.sql(
+            "SELECT id,player_id,lucci_delta,sku_id,idempotency_key FROM ledger_entries "
+            "WHERE kind='admin_grant' AND idempotency_key LIKE 'f6-lc-%'"
+        ) if row[0] not in lucky_before]
+        lucky_lucci = {}
+        for _, player_id, delta, sku_id, _ in lucky_rows:
+            if sku_id is not None or delta < 0:
+                raise AssertionError("unsupported LuckyCard item/correction side effect in PvP invariant")
+            lucky_lucci[player_id] = lucky_lucci.get(player_id, 0) + delta
+        if lucky_rows and not any(
+            e.get("event") == "native_tls_live_fullgame_dispatched" and e.get("opcode") == 216
+            for e in batch.events()[start:]
+        ):
+            raise AssertionError("LuckyCard ledger grant without C->S 216 pick")
+        save(batch.dest / "f6-lucky-card-pvp.json", {
+            "ledger_rows": lucky_rows,
+            "match_reward_checked_without_lucci": lucky_lucci,
+        })
+        check_round(batch.events()[start:], receipt, before, after, captain, stage, map_name,
+                    colors=colors, lucky_lucci=lucky_lucci)
+        save(batch.dest / "visual-status.json", {
+            "result_golden_missing": visual_missing,
+            "result_labels_checked": not visual_missing,
+        })
+        if visual_missing:
+            raise FileNotFoundError(
+                "semantic settlement passed but result visual unavailable: "
+                + ", ".join(visual_missing)
+            )
         check_labels(batch.dest, receipt, "ABCD", stages.index(stage))
         if stage == 1:
             initial = [p[:3] for p in receipt["players"]]
@@ -653,6 +691,13 @@ def return_to_room(batch, seats, start):
     obscured = []
     for who in seats:
         frame = who.frame()
+        if lucky_card_overlay(frame):
+            who.snap("lucky-card", frame)
+            who.click(200, 350)
+            time.sleep(.8)
+            who.click(324, 420)
+            time.sleep(1.0)
+            frame = who.frame()
         if readable_result(who, frame):
             who.snap("result", frame)
         else:
@@ -663,11 +708,17 @@ def return_to_room(batch, seats, start):
         time.sleep(.15)
         for who in obscured.copy():
             frame = who.frame()
+            if lucky_card_overlay(frame):
+                who.snap("lucky-card", frame)
+                who.click(200, 350)
+                time.sleep(.8)
+                who.click(324, 420)
+                time.sleep(1.0)
+                frame = who.frame()
             if readable_result(who, frame):
                 who.snap("result", frame)
                 obscured.remove(who)
-    if obscured:
-        raise FileNotFoundError("obscured result: " + ", ".join(who.name for who in obscured))
+    missing = [who.name for who in obscured]
     for who in seats:
         who.state = advance(who.state, "result")
     wait(lambda: len({e["stream_id"] for e in batch.events()[start:]
@@ -677,12 +728,29 @@ def return_to_room(batch, seats, start):
     for who in seats:
         who.screen("room")
         who.state = advance(who.state, "return_room")
+    return missing
 
 
 def readable_result(who, frame):
     return who.visible("result", frame) and all(
         "?" not in value for pair in scores(frame) for value in pair
     )
+
+
+def lucky_card_overlay(frame):
+    """Bounded pixel gate for the F6 LuckyCard dialog, before any click."""
+    pixels = list(frame.crop((100, 150, 550, 450)).getdata())
+    if not pixels:
+        return False
+    green = sum(
+        g > 30 and g < 130 and g > r * 1.2 and g > b * 1.1
+        for r, g, b in pixels
+    ) / len(pixels)
+    red = sum(
+        r > 120 and r > g * 1.5 and r > b * 1.3
+        for r, g, b in pixels
+    ) / len(pixels)
+    return green > 0.45 and red > 0.04
 
 
 def settlement(batch, high):

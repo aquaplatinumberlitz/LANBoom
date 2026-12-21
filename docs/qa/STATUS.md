@@ -1,23 +1,597 @@
-# LANBoom · QA trước Open Beta · 20/12/2026
+# LANBoom · QA trước Open Beta · 21/12/2026
 
-### T1 static regression trên checkout QA hiện tại · 21/12/2026
+### Sensor runtime regression trên main `cccbfa49` · 21/12/2026
 
-Lượt `qa1221-main-item-t1-r2` chạy trên HEAD `ec1d1939b43e86e90971a9d0b2b51c59a08a5b03`
-với server F6 candidate SHA-256 `6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`.
-`CATALOG` đạt **PASS** (373 map geometries, 8.165 stock rows), `L10N` đạt
-**PASS** (giới hạn UI tĩnh, không phải bằng chứng runtime), và `RUST` đạt
-**PASS 46/46**. Report SHA-256 `cbd7f8ba7a833f7915328bb23d60f80b4b65bde81992fbb1391cdb90379c861d`.
-Lượt này chỉ xác nhận dữ liệu/static/wire trên checkout hiện tại; không thay thế
-hoặc kế thừa các verdict Wine `PASS`, `FAIL` hay `BLOCKED` của build khác.
+`qa1221-main-sensor-r1` chạy bằng hai client Wine và fixture Sensor cô lập.
+`CATALOG` đạt `373` map / `8.165` stock. Runtime quan sát đủ sáu lần
+`127/sub0 kind=152`, charge cạn đúng sau lần thứ sáu, không disconnect; ảnh
+board trước/sau, peer capture và trạng thái sau 30 giây được giữ trong evidence.
+Chưa có golden KR xác nhận duration, expiry hoặc hiệu ứng nhìn từ peer nên giữ
+**BLOCKED**, không suy PASS từ việc packet và charge đã đúng. Report SHA-256
+`f6dd5c1a76936a0af5bcd7df7301aab9c7934a606b2a053e538b4f48c73cb966`.
 
-### T1 static regression trên main sau F6 · 21/12/2026
+### Item runtime probes trên main `cccbfa49` · 21/12/2026
 
-Lượt `qa1221-main-item-t1-r1` chạy trên main `cccbfa490b446edd103415ee5195e2950599e535`
-với server candidate `6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`.
-`CATALOG` đạt **PASS** (373 map geometries, 8.165 stock rows), L10N đạt **PASS**
-(giới hạn UI, không phải bằng chứng runtime), và `RUST` đạt **PASS 46/46**.
-Report SHA-256 `d1fa359c5b284ce04a839fe39c2ce6b3578964b67b2771e10dd6ef96bdf99e7b`.
-Đây là bằng chứng static/wire trên main; không đóng các ca Wine item đang `BLOCKED`.
+`qa1221-main-scanner-r1` chạy lại bằng Wine thật với namespace đúng và fixture
+Scanner có ô ẩn cách hai ô. `CATALOG` đạt `373` map / `8.165` stock; Scanner
+phát `127/sub0 kind=146` và ô mục tiêu đổi ảnh cục bộ (`target_delta_mean=8.016`),
+nhưng không có packet peer, chưa đo được duration/reset, và control lân cận có
+delta tới `13.624`. Giữ **BLOCKED**, không chấm PASS theo một ảnh đổi màu.
+Report SHA-256 `0d1b160aa1d7e9388cdd8bffdec914bb3366b698962033da8e459b222c7a73a6`.
+
+`qa1221-main-bond-route-r1` dùng fixture Bond/Trap có route host giới hạn. Lượt
+đã chứng minh pickup `124→165`, placement `139`, dùng Bond `127/sub0 kind=224`,
+và ghi peer `159/170` cùng kết quả `175/180`; host bị kết thúc trong chuỗi dọn
+đường trước khi trigger lên peer được xác nhận. Giữ **BLOCKED** vì chưa chứng
+minh effect, expiry, charge và trạng thái peer; không quy kết lỗi gameplay.
+Report SHA-256 `b6dc8e59250f25de0dcde674a9448eb16830d87f29c42b9f834b9635a3d856ba`.
+
+### Multiplayer runtime priority · candidate 100 ms · 21/12/2026
+
+Lô này chạy trên các bundle ghi trong từng report và không thay thế verdict lịch sử
+khác hash. `CATALOG` được kiểm trước mỗi ca; trạng thái dưới đây tách rõ hành vi
+gameplay khỏi lỗi oracle/harness.
+
+| Run | Ca | Kết quả hiện tại | Giới hạn / bằng chứng |
+|---|---|---|---|
+| `qa1221-multiplayer-pvp-r1` | `PVP-FOUR` | **FAIL harness-oracle** | Hai stream nhận `175/180`, ledger `30/30` và `100/100`; lỗi `both result panels` chưa có golden kết quả khớp bundle. Report `038c1f7172ebe63dbb484f0942e48bfe952e1be6e5fe5513b560bace90f10fe6`. |
+| `qa1219-pvp-rewards-result-fix` | `PVP-REWARDS` | **PASS** | Hai ván liên tiếp, receipt/thưởng và DB đúng một lần. Candidate package: client `a94eb884…`, pack `4b24d062…`, companion `c4d77fdea…`; report `ff7c8e78cb6cc09aeaa09beb805ac3cc37ea6c419b4647c152ef6d1d7f7d869d`. |
+| `qa1219-pvp-four-after-chardeco` | `PVP-FOUR` | **PASS** | PvP 2v2 hoàn tất, bốn kết quả/thanh toán và DB khớp. Cùng candidate package ở trên; report `74ffa860fe0e462eecc29b4c3067bb27d5bd76a63e9669c3f4157c9aafc51a7a`. |
+| `qa1219-pvp-four-drop-after-chardeco` | `PVP-FOUR-DROP` | **PASS** | Host rớt, ba client còn lại tiếp tục, settlement và rejoin đúng. Cùng candidate package ở trên; report `7f230efe7795308638bb71bd35f4f4610970d7adb5ac3ed5d17b763b12c94385`. |
+| `qa1219-pvp-quit-result-fix` | `PVP-QUIT` | **PASS** | Host thoát khi đồng đội còn sống, trận chốt đúng sau loại cuối, DB không thưởng lặp. Cùng candidate package ở trên; report `9b202f7d759c6bc2ea2786a68e00f910f898ac03209134d7661870c831d7c5a0`. |
+| `qa1219-pvp-six-result-fix-r2` | `PVP-SIX` | **PASS** | Ba đội 2v2v2, sáu bảng kết quả, nhãn và thanh toán khớp. Cùng candidate package ở trên; report `267ccdfccf04fdc66f9fe351a546ce631eca57145b6ecfa8d3a1bfa9581c328b`. |
+| `qa1219-pvp-draw-after-chardeco` | `PVP-DRAW` | **PASS** | Hai phía bị loại đồng thời, bốn nhãn hòa và settlement đúng một lần. Cùng candidate package ở trên; report `01fc841b73895708dfe1e54777b372f8738dd264754a85fb8975e4f5e8e0e1bd`. |
+| `qa1221-multiplayer-monster-picker-r2` | `PVE-MOBS` picker | **PASS** | Full candidate, `373` map / `8.165` stock; `MONSTER-FIRST` đạt. Report `a58daf1a89054d23a99b754a294ec3a549e641b0c515b7a0c0df635cc3e1896f`. |
+| `qa1221-multiplayer-monster-runtime-r1` | `PVE-MOBS` runtime | **BLOCKED** | Trận thật chạy nhưng hai người bị loại trước mục tiêu; chỉ hạ `8/18` Golem. Report `946e0ee6bd2ef64bdaf08bb7d1fe425d31bbb83515aa405b286d8f52ffe4128f`. |
+| `qa1222-pve-mobs-runtime-r2-client95d` | `PVE-MOBS` semantic chain | **PASS** | Cùng package/server/DB hash với candidate 100 ms: MonGolem01 thắng, roster/AI MonPen01, hit sync và defeat settlement đều PASS. Report `77f1b6f9f95b2e3b68a9fe75c0892dacb657a270a09ddbdc63d7afaa0f69444a`. |
+| `qa1221-multiplayer-golem-sync-r9` | `GOLEM-SYNC` | **BLOCKED** | Relay `5450` nhận, `0` reject/expire, 22 authority messages/client; control `wrong_time` `0.35–0.44` vượt ngưỡng nên không PASS. Report `bc0cfec3dca8aaa825969ff9494af5d86fd0b264dd198063bc185659ab027a9e`. |
+| `qa1221-golem-sync-r12` | `GOLEM-SYNC` | **PASS** | Sau khi loại false gate do frame animation và đợi room render, 5.520 relay packets, `0` reject/expire, 22 authority messages/client; `outside` tối đa `0.0629`, control `wrong_time` `0.3245–0.3943`, lobby/DB hoàn tất. Report `b7a5e0b49436ba7ce00fa8f77898039020023e3209863ba6c876f97d077addb0`. |
+| `qa1221-multiplayer-boss-runtime-r2` | `PVE-BOSS` | **PASS** | 10 hit Boss, HP/result packet và chuyển sang Golem khớp hai client. Report `59cf0abe583eeb3453553831134a5d84e80eb48c7c5a1127e6e064832a47e44a`. |
+
+R1 của `PVE-MOBS` vẫn giữ BLOCKED lịch sử; R2 đã PASS đủ chuỗi semantic trên đúng
+package/server/DB hash 100 ms. `GOLEM-SYNC` không được bỏ qua ngưỡng ảnh; R9/R10
+giữ nguyên BLOCKED lịch sử và R12 chỉ PASS trên đúng package/hash nêu trên.
+Trong lô candidate này, Ranked, Tournament, Plaza/Fishing và Custom Map chưa chạy
+lại; chỉ dùng các PASS lịch sử khi package/hash của ca đó khớp, không kế thừa chéo.
+
+### Item semantic follow-up · current main `fbb27f8c` · 21/12/2026
+
+Đã chạy lại bốn ca T2 bằng fixture đúng, mỗi ca là một run độc lập và không ghi đè
+evidence lịch sử. CATALOG đều đạt `373` map / `8.165` stock; không ca nào mất kết
+nối hoặc văng trong đường pickup/use/placement. Các verdict vẫn **BLOCKED** vì
+chưa chứng minh được mệnh đề gameplay từ golden Namu bằng hành vi runtime:
+
+| Run | Ca | Quan sát mới | Report SHA-256 |
+|---|---|---|---|
+| `qa1221-item-sensor-followup-r2` | `ITEM-SENSOR-USE` | `6/6` lần `127/sub0 kind=152`, lần 7 không phát; chưa chứng minh ô nước sắp nổ, expiry và peer view | `f580be60a007b10f1ec014f693eca96873093c3629f546d33c4326a8ed7c90d9` |
+| `qa1221-item-scanner-followup-r1` | `ITEM-SCANNER-RUNTIME` | dùng `kind=146`; chưa chứng minh đồ ẩn trong phạm vi 2 ô, reset và peer view | `d39d0409b02e80508b77b35deee45abdf0a9a9f80794b5a9dd2c2f4270a3e365` |
+| `qa1221-item-scanner-codex-r2` | `ITEM-SCANNER-RUNTIME` | **BLOCKED** — Wine thật với fixture semantic đã chứng minh ô ẩn cách 2 ô đổi trạng thái cục bộ (`target_delta_mean=8.016`), nhưng chưa đủ bằng chứng duration, reset vòng và hiệu ứng ở peer; report `99e02c6b8accca458aa6e09a14894963a496251113bbe7826dfaefdaae28e3a9`. |
+| `qa1221-item-bond-followup-r1` | `ITEM-BOND-TRAP-RUNTIME` | đặt/dùng Bond `kind=224`; chưa chứng minh slow, nước/Potion gỡ và đồng bộ peer | `2df93e56049453e28d1393f4c017012c43e40eadcd4af39955606c773ed9e17a` |
+| `qa1221-item-bond-codex-r1` | `ITEM-BOND-TRAP-RUNTIME` | **BLOCKED** — Wine thật đã ghi placement `139` và dùng Bond `kind=224`; chưa chứng minh trigger, slow/gỡ, expiry, charge hoặc peer view | `24d36dcfc7d2cdfb94fc19ff2ed0dbe8ab52829121da51d3bdafdbe93629194b` |
+| `qa1221-item-potion-codex-r1` | `ITEM-POTION-RUNTIME` | **FAIL hạ tầng fixture** — BoomServer từ chối archive trước Wine vì `Floor F1 có ô hoặc item ngoài phạm vi`; chưa chấm gameplay Potion. Report `8fa503c94e6490b507484419666cfaadb5fbbc58eb7cfc62d0456bcfc51ecb5e`. |
+| `qa1221-item-trap-followup-r1` | `ITEM-BOND-TRAP-RUNTIME` | đặt/dùng Trap `kind=225`; chưa chứng minh người đi qua bị nhốt, bom không gỡ, hai charge và cứu hộ | `8f9466079dbddb129162e351345c45e1c3086f34c144de5229026167ce3cea88` |
+| `qa1221-item-trap-codex-r1` | `ITEM-BOND-TRAP-RUNTIME` | **BLOCKED** — Wine thật đã ghi placement `139` và dùng Trap `kind=225`; chưa chứng minh người đi qua bị nhốt, bom không gỡ, hai charge, expiry hoặc peer view | `0d3b9cc2e575f0cfee9fd8ee559dc21ac9e2266bef71edd89a2bef3875028385` |
+
+Các lượt này chỉ đóng phần **đường packet và lifecycle không crash**. Bước tiếp theo
+là bổ sung route semantic trên fixture map có ô hộp/bẫy cố định, rồi chạy lại hai
+client để đo trạng thái trước/sau, peer và reset vòng; không nâng PASS chỉ vì packet
+đã xuất hiện.
+
+### Item QA policy/tooling validation · current main · 21/12/2026
+
+Trên HEAD `5b0c3a71`, quy tắc item hiện hành là kiểm `100%` catalog/static
+(ID, tên, giá, currency, group, sprite/mapping, điều kiện, charge, expiry, slot
+và opcode), sau đó kiểm runtime theo equivalence class. Không suy PASS cho toàn bộ
+SKU từ một món đại diện; item có opcode, timing, mode, hiệu ứng peer, expiry/charge
+hoặc lịch sử crash riêng phải có ca runtime riêng. `tools/run_qa.py --help` xác nhận
+runner T1/T2/T3 và `--resume`; `PYTHONPATH=tools python3 -m unittest
+tools.test_run_qa -q` đạt **36/36**, `tools.test_kr_pack_items` đạt **10/10**,
+`tools/check_docs.py` đạt **OK**. Đây là kiểm công cụ/tài liệu, không thay đổi các
+verdict Wine hiện có.
+
+### Item runtime Potion · current main · 21/12/2026
+
+Đã đăng ký recipe dùng chung `ITEM-POTION-RUNTIME` để kiểm Potion theo cùng
+chuỗi pickup → kích hoạt → peer → kết thúc trận, nhưng không suy PASS từ việc
+client phát một packet. Fixture QA-only `qa1221-item-potion-current.json` ghim
+server archive mới với SHA-256 `7f15c4094dc23d6303f0d6a9a244306fabf191090b00e4e826d830097cbe4617`
+và fixture SHA-256 `eba4fbd320926f401f56d32d47b25a913013a5217ef94044e5990f2e0c2b7d6f`.
+Verifier gói đạt `834/834` file ở cả hai chế độ; catalog đạt `373 map / 8.165
+stock`.
+
+Lượt `qa1221-item-potion-current-r1` giữ **FAIL hạ tầng fixture** vì manifest
+cấp ngoài thiếu `pack-data/manifest.json` (report SHA-256
+`c89660bbc9285cfae4f18ad6290d533afa5d2e65857d28d43018185015da03f2`). Sau khi
+sửa metadata và tái tạo archive, `qa1221-item-potion-current-r2` đạt catalog
+PASS nhưng BoomServer dừng ở preflight: `Floor F1 có ô hoặc item ngoài phạm vi`
+với kind `147` (`Item/ItemPotion`). Report SHA-256
+`5cbc2d127dc23d62531a8ff100b3bee646d50457b28631b0003b9da70f8e9233`.
+
+Kết luận hiện tại: `ITEM-POTION-RUNTIME` **BLOCKED (server chưa có đường xử lý
+kind 147)**. `ItemUseKind`, pickup policy và handler runtime hiện không khai báo
+Potion; không tự thêm kind vào F1 hoặc đổi hiệu ứng để vượt preflight. Đây là
+blocker sản phẩm cần xác minh luật/hiệu ứng KR và triển khai riêng trước khi có
+thể chạy trận thật. Các ca khác không kế thừa trạng thái này; tiếp tục kiểm những
+nhóm đã có policy/handler và giữ raw evidence của cả hai lượt.
+
+### Item runtime batch trên current main · 21/12/2026
+
+Lô `qa1221-item-runtime-current` chạy T2 trên HEAD `6f403140` bằng namespace
+`unshare -Urn`, archive Scanner/Bond/Trap SHA-256
+`c6d1d167ae9b61daaed722e13a61f2bc4eb3c1b7acdbc31a2c30615b524ef393`, fixture
+Scanner SHA-256 `d93d3630e8607064a3f7850387c422bef015dc7f3770fa010bc34fa325b3391b`
+và report SHA-256 `42857d0173a4453167649656c11ff6ba73dd3b21b885aa8d23919250787e0bdd`.
+Lần đầu bị BLOCKED do thiếu namespace (`use unshare -Urn`), được giữ nguyên trong
+report; lần chạy lại không ghi đè bằng chứng đó.
+
+`ITEM-SCANNER-RUNTIME` vẫn **BLOCKED**: pickup `124→165`, client phát
+`127/sub0 kind=146`, không có packet peer; chưa có oracle KR cho reveal vật ẩn,
+phạm vi, thời lượng, góc nhìn peer và reset vòng. `ITEM-BOND-TRAP-RUNTIME` vẫn
+**BLOCKED** vì fixture được gắn nhãn Bond/Trap nhưng thực tế cũng phát
+`127/sub0 kind=146` (Sensor), không phát `kind=224–227`; không dùng lượt này để
+kết luận Bond/Trap hỏng. Cả hai ca không được nâng PASS.
+
+### Item policy static/T1 regression · current HEAD · 21/12/2026
+
+Lượt `qa1221-item-policy-t1-r2` chạy trên HEAD `35390ad6` với archive
+`qa1220-f6-candidate/BoomServer-Linux.tar.gz`. `CATALOG` đạt **PASS** với
+`373` map geometry và `8.165` stock rows; `L10N` static đạt **PASS** (không
+phải bằng chứng runtime UI); `RUST` đạt **PASS 46/46** regression server/wire.
+Report SHA-256 `c71be55852a73b2e00d0e08429c37f14da41131a11d12235b580ef553c09da42`.
+Lượt này xác nhận catalog/static và server baseline, không nâng các ca item
+runtime `NOT TESTED` hoặc `BLOCKED` thành PASS.
+
+### Bond/Trap runtime với fixture đúng · current main · 21/12/2026
+
+Đã chạy tách riêng để loại bỏ lỗi dùng nhầm fixture ở lô chung.
+`qa1221-item-bond-runtime-r2` dùng archive Bond và fixture SHA-256
+`1c4ebacc71482faee3a5f0eafc77341b08665a3197f5721f8a373de2ef04fa8f`, phát
+`139` rồi `127/sub0 kind=224`; report SHA-256
+`c595bc4e26a60e4a344f6895bdf52f20e3f82ceba6b8e0da42cf63e6867a89a0`.
+`qa1221-item-trap-runtime-r2` dùng archive Trap và fixture SHA-256
+`4f91e49a13e441bfa27926655efaaed788796062e5d0787d01866013d5479aeb`, phát
+`139` rồi `127/sub0 kind=225`; report SHA-256
+`74f8413d8c56ba08b509a66509a04f8161b60b19fb57da288e4b7352012913b0`.
+
+Hai ca đều **BLOCKED** đúng quy tắc: đã chứng minh placement/use path không
+disconnect, nhưng chưa có golden KR cho trigger, hiệu ứng, expiry, góc nhìn peer
+và charge/reset. Không suy PASS từ packet `127` đơn lẻ.
+
+### Sensor runtime trên current main · 21/12/2026
+
+`qa1221-item-sensor-runtime-current` chạy T2 trên HEAD `2c2f6300`, archive
+`qa1221-item-sensor-bspawn.tar.gz` và fixture `qa1221-item-sensor-current.json`.
+CATALOG đạt `373` map / `8.165` stock. Runtime quan sát đủ **6/6** lần
+`127/sub0 kind=152`, charge cạn đúng sau lần thứ sáu, ảnh trước/sau và peer
+check được lưu; không disconnect. Report SHA-256
+`e76112b715b3f35dcd944d6923a40319ae98ea20121d3561a7690b31fd394f83`.
+Verdict vẫn **BLOCKED**: chưa có golden KR xác nhận duration, expiry và hiệu ứng
+nhìn từ peer. Đây là bằng chứng đường dùng/charge hiện hoạt động, không phải PASS
+gameplay.
+
+### Item runtime hồi quy Khiên · current HEAD · 21/12/2026
+
+`qa1221-item-shield-current-r1` chạy T2 trên HEAD `f658661d`, archive fixture
+B-spawn SHA-256 `1c07cf784e7cc55655f0403dda1493bb6520b1dfac6c3c6376dc5b2d0adb1d88`,
+client/DB cô lập và hai client Wine. `CATALOG` vẫn **PASS** (`373` map /
+`8.165` stock). `ITEM-SHIELD-BLOCK` **PASS**: pickup, kích hoạt trong cửa sổ
+đã đo, chặn hit đầu, đúng một lần tiêu hao, peer nhận `shield170`, hết hạn rồi
+đi theo đường chết/kết quả bình thường. Report SHA-256
+`deeab2a8d7ffb9ec990202a48b1d37f0621a7b11ad8dacf22154c09bf63a9a23`.
+PASS này chỉ áp dụng cho cơ chế Shield group 29 trên fixture hiện tại; không
+suy rộng sang Sensor, Scanner, Bond/Trap hoặc các biến thể item khác.
+
+`qa1221-item-sensor-current-r1` tiếp tục kiểm La bàn/Sensor trên HEAD
+`946200e5`, archive B-spawn SHA-256
+`0b9a4bcfd83300a3fdeece542d23e8d23a4abb90ce7410c0aa218791251a3f49`.
+`CATALOG` PASS; runtime quan sát đủ sáu lần `127/sub0 kind=152`, ảnh trước/sau
+và hai client không mất kết nối, nhưng verdict vẫn **BLOCKED** vì chưa có
+golden KR chốt duration, expiry và hiệu ứng nhìn từ peer. Report SHA-256
+`82d4d7cf5b5db736705205d4909107c25f3cbc1fcba622d29f1ae76ea7a7ab73`.
+
+Các ca current khác cũng đã chạy lại cùng HEAD `52b4e5eb` và CATALOG PASS:
+
+| Ca | Fixture SHA-256 | Verdict | Report SHA-256 |
+|---|---|---|---|
+| `ITEM-SCANNER-RUNTIME` | `c6d1d167ae9b61daaed722e13a61f2bc4eb3c1b7acdbc31a2c30615b524ef393` | **BLOCKED** — đã thấy pickup/use, thiếu oracle reveal/range/duration/peer/reset | `36f89eede0a1e04e0bf56acffae8736c8892c3a94b9ac358304fa85acb063f6c` |
+| `ITEM-BOND-TRAP-RUNTIME` (Bond) | `1c4ebacc71482faee3a5f0eafc77341b08665a3197f5721f8a373de2ef04fa8f` | **BLOCKED** — đã thấy đặt/dùng, thiếu oracle trigger/effect/expiry/peer/charge | `23f301c36a7d5a5db6dfeb5414d303822c70b51579aac25864aecb08b31c1d0e` |
+| `ITEM-BOND-TRAP-RUNTIME` (Trap) | `4f91e49a13e441bfa27926655efaaed788796062e5d0787d01866013d5479aeb` | **BLOCKED** — đã thấy đặt/dùng, thiếu oracle trigger/effect/expiry/peer/charge | `2b1510bfa49fb63bef81cf15975be4ab1c406540bdcef62739044f18c263d752` |
+
+Các lượt này xác nhận đường packet và vòng đời không văng trên build hiện tại;
+không dùng packet đơn lẻ để đóng PASS gameplay.
+
+### Scanner/Bond/Trap runtime với fixture đã sửa mapping · 21/12/2026
+
+Đã loại bỏ blocker mapping của ba ca bằng cách dựng ba archive QA riêng từ
+`qa1221-item-sensor-bspawn.tar.gz`. Chỉ `Forest07.json`, `Forest07.rules.json`
+và các manifest hash trong bản sao archive thay đổi; client nguồn, server
+production và schema không thay đổi. Cả ba archive đều qua
+`rust_package_runtime.verify(check_modes=True)` và CATALOG `373` map / `8.165`
+stock **PASS**.
+
+| Ca | Fixture/runtime đã quan sát | Verdict hiện tại | Bằng chứng |
+|---|---|---|---|
+| `ITEM-SCANNER-RUNTIME` | Pickup `124/165`, dùng `127/sub0 kind=146`, không disconnect | **BLOCKED** | `qa1221-item-scanner-bspawn-r1`; report SHA-256 `64ac402997e45de01c61a96f60266e9e2ffe94e21e9c0a6c288d2e9f8a20afe3` |
+| `ITEM-BOND-TRAP-RUNTIME` (Bond) | Đặt `139`, dùng `127/sub0 kind=224`, không disconnect | **BLOCKED** | `qa1221-item-bond-bspawn-r1`; report SHA-256 `3f7f0ef06b83c3e3932f4c608490b5981fc6fd0790044356ec24ae6b43ae701d` |
+| `ITEM-BOND-TRAP-RUNTIME` (Trap) | Đặt `139`, dùng `127/sub0 kind=225`, không disconnect | **BLOCKED** | `qa1221-item-trap-bspawn-r1`; report SHA-256 `f688248e37892c8a942e433cc20ca50288f5da3a6a6a4134058174f2079a1d61` |
+
+Các verdict vẫn giữ `BLOCKED` vì runner chưa có oracle KR đủ để chấm hiệu ứng
+thực tế, phạm vi/thời hạn, góc nhìn peer, tiêu hao và reset vòng. Đây là đã
+tháo blocker **fixture**, không phải đã đóng blocker **gameplay**. Archive và
+fixture hash lần lượt là Scanner `c6d1d167…` / `d93d3630…`, Bond
+`1c4ebacc…` / `ffe42ca5…`, Trap `4f91e49a…` / `9c68af71…`; raw lịch sử
+`qa1221-item-scanner-head-r1` và `qa1221-item-bondtrap-head-r1` vẫn giữ nguyên.
+
+### RemoteBomb sentinel follow-up · 21/12/2026 (lịch sử)
+
+Các bundle r14 trước đó đã vượt qua blocker pickup cho Drill và RemoteBomb.
+Drill hiện **PASS** trên `qa1221-item-drill-f6-r14-forest07-fixed-v3` với
+`124 → 165`, `127/sub3`, metadata `kind=149`, peer `170/sub3` và không
+disconnect. RemoteBomb hiện **FAIL runtime** trên các lượt authoritative
+`qa1221-item-remotebomb-f6-r14-forest07-fixed-v2` và các candidate r15
+(`...-sentinel-v2`, `...-v3`, `...-v4`): client gửi `124`, `165`,
+`127/sub0 kind=150`, `118`, `159`, `122`, nhưng không nhận `158`.
+
+Đã thử bản vá QA riêng cho C2S `122` khi `bomb_id=0xffffffff`, có regression
+Rust cho một ứng viên duy nhất, owner/slot sai, nhiều ứng viên và bom thường;
+test cô lập đạt, nhưng Wine thật vẫn FAIL. Bản vá chưa được giữ lại trong
+source/main và không thay đổi verdict lịch sử. Đây là verdict của bundle cũ,
+không phải verdict hiện hành.
+
+### RemoteBomb verdict hiện hành sau telemetry fix · 21/12/2026
+
+Lượt authoritative `qa1221-item-remotebomb-f6-r15-route122-158` đã chứng minh
+toàn chuỗi trên Wine thật: `124/165` pickup, `118/159` đặt bom, `122` kích nổ,
+`158` tới cả hai peer, observation `accepted=true`, không disconnect. Verdict
+hiện hành là **PASS** trên bundle `bcfc771d3e11d1cfb17ed3585f080eac28fbe256605a1651c5f9ff7e1bfb3f80`;
+report SHA-256 `99d4582a616ceedc904b4496b08f3100c344e0e7f5cd8dd36c9355cab8c187bf`.
+Nguyên nhân FAIL trước đó là allowlist QA thiếu opcode `158`; lịch sử không bị
+xoá hay đổi trạng thái.
+Regression hiện hành sau thay đổi: `cargo test --locked -p kr-service
+room_io_f1b --lib -- --nocapture` đạt **9/9 PASS**.
+
+### T1 item coverage baseline · 21/12/2026
+
+Lượt `qa1221-item-coverage-t1-r1` trên archive RC4 đã đạt `CATALOG PASS`
+(21 map geometries, 8.165 stock rows), `L10N PASS` và `RUST PASS` (46 test).
+Report SHA-256 `4990dab3f6e096191c97b68db0ffdaa65d653424b6aacc6d4847fffca62137c1`.
+Đây là kiểm static/server hiện hành; không thay thế các verdict runtime Scanner,
+Sensor hoặc những nhóm item chưa có fixture.
+
+### T1 regression trên main sau item runtime probes · 21/12/2026
+
+Lượt `qa1221-main-t1-r1` chạy trên HEAD `8167f0360e848324351cc3e9741842bf3f2d103e`,
+server candidate F6 `6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`
+và bộ `fxstock0..3` đã ghim hash trong report. `CATALOG` **PASS** với 373 map
+geometries và 8.165 stock rows; `L10N` **PASS** giới hạn UI; `RUST` **PASS**
+46 regression tests cho `kr-service`, `kr-wire` và `kr-tunnel`. Report SHA-256
+`a6cda7caa5b25aad03c4bd09599bcee5df8497878f70001b93829f6ae0914bdf` tại
+`local/runs/qa1221-main-t1-r1/qa_report.json`.
+
+Đây là bằng chứng T1 tĩnh/server trên build hiện tại. Nó không đóng các ca Wine,
+visual, peer sync hoặc blocker La bàn; các verdict runtime và lịch sử
+FAIL/BLOCKED vẫn giữ nguyên.
+
+Sau khi cập nhật recipe Sensor, `qa1221-main-t1-r2` chạy trên HEAD
+`77c6ff123ddd9daa4d104989b75a73f62d0f8d4e` vẫn đạt `CATALOG PASS` (373 map,
+8.165 stock), `L10N PASS` và `RUST PASS` 46/46. Report SHA-256
+`57adcf16e8dc254c8517ef4afe222375207dcacccdf34d0f26650000a22a707a`.
+
+Lượt `qa1221-item-t1-r2` trên bundle `qa1226-bomb295-fix` cũng đạt
+`CATALOG PASS` (373 map, 8.165 stock), `L10N PASS` và `RUST PASS` 46/46.
+Report SHA-256 `ce40e0e74ad7e60817858382bed7883d50c0b9bfe268188aa77b4ed53afb6c88`.
+Offline replay Scanner xác minh hash capture và 49 packet `C→S opcode 127`
+CRC verified; verdict gameplay vẫn **BLOCKED** vì chưa chứng minh vật ẩn,
+phạm vi/thời lượng, góc nhìn peer và reset vòng.
+
+### Sensor retest on current main · 21/12/2026
+
+Đã thử lại `ITEM-SENSOR-USE` trên bundle hiện hành với namespace Wine riêng.
+Run `qa1221-item-sensor-head-r1` bị **BLOCKED** trước Wine vì thiếu `unshare
+-Urn` (report `3d8be30ed4f1d12db8c13c4bec6fcb7635716eca0677ca3bc941d81fb6180f5e`).
+Run `qa1221-item-sensor-head-r2` vào được phòng và Ready nhưng không phát
+pickup `124/165`, chỉ có movement `127/sub39`; đây là **FAIL fixture/bundle**,
+không phải bằng chứng Sensor hỏng (report
+`151ee17573990931274c795635265ea81e39473b06ada2dd77a8f8a795e66212`).
+Run `qa1221-item-sensor-head-r3` dùng archive Sensor B-spawn dừng ở bước chuẩn
+bị DB do schema không khớp fixture (report
+`598d7f0a385d8f43284271b4dc85bae47088950a40e40c88a9c42eda36845f64`).
+Sensor vẫn giữ **BLOCKED**; cần ghép đúng DB schema với archive B-spawn rồi mới
+đánh giá pickup và hiệu ứng gameplay.
+
+Đã ghép lại đúng bộ input cũ bằng các hash đã pin: DB `62215e…`, client
+`1cec7a…`, refs `009535…` và archive Sensor B-spawn `0b9a4b…`. Lượt
+`qa1221-item-sensor-head-r4` chạy được trọn chuỗi hai client trên Wine, pickup,
+6 lần activation, ảnh trước/sau, peer check và cleanup; report SHA-256
+`c4f275d75b75b24e80e3ed67743e0e95ef74e03dc58d19437cff68f8059b5b50`.
+Kết quả vẫn **BLOCKED** vì archive này chưa có golden runtime KR đủ để kết luận
+duration, expiry và peer-visible effect. Đây là bằng chứng recipe/fixture hoạt
+động, không phải PASS cho server bundle mới `qa1226-bomb295-fix`.
+
+### Item dùng trong trận · đăng ký coverage trước Open Beta · 21/12/2026
+
+`GE-GP-TRAP-NEEDLE-RESCUE` và `GE-GP-VEHICLES-F1D` là golden/static reference;
+runtime dùng các fixture QA riêng, không sửa client nguồn hay server production.
+Các ca dưới đây là coverage hành vi bắt buộc vì item ảnh hưởng trực tiếp đến
+sống/chết, timing, peer sync và nguy cơ văng:
+
+| ID | Mức | Trạng thái build hiện tại | Bằng chứng còn thiếu |
+|---|---|---|---|
+| `ITEM-NEEDLE-SELF-RESCUE` | P0 | **PASS** | Đã đủ trên `qa1220-item-needle-r20` |
+| `ITEM-SHIELD-BLOCK` | P0 | **PASS** | `qa1221-item-shield-r21`: chặn tia đầu, đúng một lần tiêu hao, peer `shield170`, hết hạn rồi chết/settlement |
+| `ITEM-SENSOR-USE` | P1 | **BLOCKED** | `qa1221-item-sensor-r9`: đủ 6 lần `127/sub0 kind=152`, lần thứ 7 không phát và không có packet peer; ảnh sau 30 giây vẫn chưa đủ golden KR để kết luận duration/expiry/ý nghĩa hiệu ứng. Raw r6 vẫn giữ nguyên |
+| `ITEM-VEHICLE-HIT` | P1 | **PASS** | Đã đủ pickup, di chuyển, dismount một đòn, chết đòn kế và settlement |
+| `ITEM-DART-RUNTIME` | P1 | **PASS** | `qa1221-item-dart-r7`: pickup, `127/sub0 kind=143`, `138`, peer `172`, không văng |
+| `ITEM-SPRING-RUNTIME` | P1 | **PASS** | `qa1221-item-spring-r4`: Ctrl thẳng không đủ ở ô hiện tại; Ctrl+Right phát `127/sub2`, `127/sub0 kind=148`, peer `spring170`; report SHA-256 `96a8e8fd7c49f3281705cde49bbc906b44482f269dada839cdf3307e2d05f9e5` |
+| `ITEM-DRILL-RUNTIME` | P1 | **PASS** | `qa1221-item-drill-f6-r14-forest07-fixed-v3`: `124/165`, `127/sub3`, xóa thùng, peer `170/sub3`, không disconnect |
+| `ITEM-REMOTE-BOMB-RUNTIME` | P1 | **PASS** | `qa1221-item-remotebomb-f6-r15-route122-158`: `118/159 → 122 → 158`, owner/slot routing và peer đã kiểm |
+
+Static catalog rà toàn bộ SKU theo lớp cơ chế; runtime dùng mẫu đại diện cho từng
+lớp và mở thêm ca khi item có opcode/timing/logic riêng. PASS của Vehicle không
+được suy rộng cho Shield/Sensor; Sensor và Scanner vẫn là blocker Open Beta của nhóm item
+dùng trong trận. R9 đã sửa recipe để giữ ván sống qua mốc 30 giây; r6 bị giữ
+nguyên vì đặt bom làm kết thúc ván trước khi đo hết hạn.
+
+### Ma trận cơ chế item trong trận
+
+Bảng phân loại static-to-runtime hiện hành được ghim tại [`golden/item-support-audit.json`](golden/item-support-audit.json).
+
+Đây là mẫu số hiện hành cho Open Beta. `PASS` chỉ áp dụng cho cơ chế và biến thể
+đã chạy; các SKU cùng nhóm không tự kế thừa PASS nếu có opcode, mode, timing,
+charge, expiry hoặc hiệu ứng peer khác.
+
+Các ca chưa hoàn tất runtime vẫn đã được đăng ký trong `tools/qa/cases.py` với trạng
+thái theo dõi riêng: `ITEM-SCANNER-RUNTIME`, `ITEM-BOND-TRAP-RUNTIME`,
+`ITEM-OXYGEN-RUNTIME`, `ITEM-POTION-RUNTIME`, `ITEM-NITRO-RUNTIME`,
+`ITEM-FUEL-RUNTIME`, `ITEM-HOLLOW-BOMB-RUNTIME` và `ITEM-COOKIE-ROLLER-RUNTIME`.
+Runner sẽ giữ chúng `NOT TESTED`/`BLOCKED` cho đến khi có fixture và thao tác dùng
+chung; không coi việc đăng ký ca là bằng chứng đã chạy.
+
+Scanner và Bond/Trap hiện đã dùng handler Wine chung trong `tools/qa/wine.py`:
+hai ca ghi pickup/use/peer evidence và tự giữ `BLOCKED` khi thiếu oracle hiệu ứng.
+Oxygen và HollowBomb chỉ có dòng drop trong dữ liệu pack thô; policy hiện hành trong
+`rust/data/g1-item-drops.json` đặt trọng số hiệu lực của các dòng này về `0`, nên
+chưa phải fixture runtime hợp lệ. Factory07/NXCL_Factory07 và Tomb01/NXCL_Camp08
+được giữ làm nguồn đối chiếu có hash, không dùng để chấm PASS. Potion cũng không có
+drop hợp lệ trong gói F1 này; không được bơm item vào Forest07 hoặc nới policy chỉ
+để vượt preflight. Cả ba nhóm cần xác minh luật KR và policy server trước khi test.
+Nitro, Fuel và CookieRoller vẫn cần mode/fixture riêng trước khi mở handler tương ứng.
+Kiểm hồi quy policy sau khi ghim bằng chứng: `cargo test --manifest-path
+rust/Cargo.toml --locked -p kr-service item_scope --lib -- --nocapture` đạt **1/1
+PASS** trên HEAD `418ea8a6`; đây chỉ là xác nhận các dòng chưa được đo vẫn bị
+vô hiệu hóa, không phải bằng chứng runtime cho Oxygen/HollowBomb/Potion.
+
+Lượt `qa1221-item-scanner-head-r1` đã chạy end-to-end trên Wine và phát hiện
+fixture đặt nhầm item: packet dùng là `127/sub0 kind=152` (Sensor), không phải
+`kind=146` (Scanner). Runner trả **BLOCKED** với report SHA-256
+`643f97c79de0c2aff135f86ead47b8db2988d3222d11306234f3d57289961941`, giữ đây
+là bằng chứng mapping/fixture sai chứ không kết luận Scanner hỏng.
+Lượt `qa1221-item-bondtrap-head-r1` cũng ghi nhận cùng mapping nhầm `kind=152`
+và không có kind `224–227`; report SHA-256
+`9c20e237a27454c260ffbc283ab8a7e9455a1495cb92c98e675030c9aada3c5c` giữ
+Bond/Trap ở **BLOCKED**.
+
+| Group | Cơ chế đại diện | SKU/kind KR | Runtime hiện tại | Ghi chú |
+|---:|---|---|---|---|
+| 11 | Ô đặt / bẫy (Bond, Trap, Pin, Banana) | 224–230 | **BLOCKED** | Có pickup và report một phần trong `f1b-next-items-wine`; chưa xác nhận trigger, hiệu ứng và peer |
+| 21 | Dart / đạn điều khiển | 143 | **PASS** | `127/sub0` + `138` + peer `172` |
+| 22 | Oxygen / bình khí | 144 | **NOT TESTED** | Cần map/mode có hazard và oracle hết khí |
+| 23 | Needle / cứu hộ | 145 | **PASS** | Ca P0 Kim tự cứu; biến thể mode riêng chưa suy rộng |
+| 24 | Scanner / kính dò | 146 | **BLOCKED** | Đã thấy pickup và `127/sub0`; chưa xác nhận vật ẩn, phạm vi, thời hạn và đồng bộ peer |
+| 25 | Potion / thuốc | 147 | **BLOCKED** | Preflight từ chối kind 147; chưa có mode/fixture hợp lệ và chưa kiểm thay đổi trạng thái/thời hạn |
+| 26 | Spring / lò xo | 148 | **PASS** | Hướng bắt buộc và peer đã kiểm |
+| 27 | Drill / khoan | 149 | **PASS** | Xóa thùng thật và relay peer |
+| 28 | RemoteBomb / bom điều khiển | 150 | **PASS** | Đã sửa false FAIL telemetry; giữ FAIL lịch sử |
+| 29 | Shield / khiên | 151 | **PASS** | Chặn hit, charge, expiry và settlement |
+| 30 | Sensor / La bàn | 152 | **BLOCKED** | Đủ 6 charge; thiếu oracle KR về duration/expiry/peer |
+| 31 | Nitro | 153 | **NOT TESTED** | Chỉ thấy ở một số map/đường xe |
+| 32 | Fuel / năng lượng | 154 | **NOT TESTED** | Cần kiểm xe, tiêu hao và hết nhiên liệu |
+| 33 | HollowBomb | 155 | **NOT TESTED** | Cơ chế bom đặc biệt, không suy từ RemoteBomb |
+| 34 | CookieRoller | 157 | **NOT TESTED** | Không có placement phổ biến trong catalog hiện tại |
+
+Scanner có bằng chứng runtime cũ tại `local/runs/f1b-next-items-wine/` nhưng chỉ
+đóng được pickup/consumption, không đóng ý nghĩa gameplay. Hash và giới hạn được
+ghi tại [`docs/qa/golden/item-runtime-evidence.json`](golden/item-runtime-evidence.json).
+Các nhóm
+`G/C/SP/FD/Winning/PCRoom/RPG/Plus` được kiểm catalog tĩnh nhưng chưa
+được coi là runtime PASS nếu chưa có fixture và mode tương ứng. Nguồn KR độc lập
+hiện xác nhận Sensor là một **Ctrl item** (bài tổng hợp Naver, URL
+`https://blog.naver.com/dolcott/224353199607`, kiểm tra 21/12/2026); nguồn này
+không nêu duration/expiry nên không đủ để tháo BLOCKED. Metadata và hash nguồn
+được ghim tại [`docs/qa/golden/item-runtime-sources.json`](golden/item-runtime-sources.json)
+(`page_sha256=c5ad6ece0fbdfaf0d8ca055c1a3e604c106afb67fcd02527419ef612b0156c6b`).
+
+Đã đối chiếu thêm bản crawl tiếng Hàn được chủ dự án phê duyệt của Namu Wiki:
+`/home/admin/boom/kr-namu-wiki/text/크레이지_아케이드아이템.txt`, SHA-256
+`eb84d2197c43ed7fcaf9c23f8c4c1beef681190f98d210669ae47d496bbebd80`, các đoạn
+193–199, 214–215, 307–311 và 351–366. Nguồn này đủ để đưa vào oracle hành vi
+ứng viên: Trap bắt người và không bị bom xóa (mỗi pickup 2 trap), Bond làm chậm và
+bị nước/Potion gỡ, Oxygen kéo dài thời gian trong bóng, Sensor báo ô sắp có nước,
+Scanner thấy đồ ẩn trong bán kính 2 ô, Nitro tăng tốc xe, Oil nạp nhiên liệu và
+Potion gỡ hiệu ứng. Đây vẫn là nguồn luật tham chiếu, không phải bằng chứng packet,
+duration chính xác hay peer sync; runner chỉ dùng các mệnh đề này làm assertion để
+kiểm runtime. Hash, locator và giới hạn đã được thêm vào `item-runtime-sources.json`.
+
+Regression Rust F1 auxiliary trên build hiện tại đạt **13/13** khi lọc `f1b`;
+trong đó có Dart (143), Spring (148), Shield (151), Sensor (152), Drill (149)
+và RemoteBomb (150), bao gồm relay peer, charge/reset và policy gate. Đây chỉ là
+bằng chứng wire/server, không thay thế ca Wine thật. Dart đã có PASS runtime; Spring
+đã PASS runtime r4 với điều kiện hướng; Sensor vẫn cần golden KR cho duration/expiry
+và peer visibility trước Open Beta.
+
+Kiểm dữ liệu hiện tại đạt `Content census OK: 1.151 maps, 335 items`; bộ kiểm pack
+`tools.test_kr_pack_items` và `tools.test_kr_pack_install` đạt 15/15, còn các test
+server Kim/pickup/rescue/claim đạt 44/44. Đây là bằng chứng static/server-model
+trên HEAD `57624d47`, không chứng minh client Wine đã nhặt và dùng item trong trận;
+không được cộng vào sáu verdict runtime ở trên.
+
+### Locale login control · F6 candidate · 20/12/2026
+
+Ca kiểm soát tối giản `qa-login-vi-strict`, `qa-login-en-strict` và
+`qa-login-ko-strict` dùng cùng server F6 `6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`,
+client archive `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`,
+DB fixture `62215e10ea7d4597159f6e30cdd2ee84d0919933735e60ed2d30c24cdf5c80e8`
+và golden login/lobby theo từng ngôn ngữ. Cả VI, EN và KO đều đạt
+`native_local_lobby_ready`; result SHA-256 lần lượt là
+`a3fd3638f2ac12f2c01c17dfca91887b6ce08077fb9e862c595d570d693be97f`,
+`33164128773223e4c87c51480cb62553e24c6808bc3b7a6538388fff7ff05f46` và
+`a2a2c4e1cdb8547411983a466fd38fe631b3438263095b99143e647b2b1fa4b7`.
+Đây là **PASS login/lobby đa ngôn ngữ**, chưa phải PASS gameplay Rank EN/KO.
+
+### RANKED-SUPER locale probe · F6 candidate · 20/12/2026
+
+Hai lượt độc lập `qa1220-ranked-f6-en-controlled-r2` và
+`qa1220-ranked-f6-ko-controlled-r2` dùng server F6
+`6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`, client
+archive `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`
+và cùng fixture Rank level 55. Cả hai client khởi động được nhưng sau thao tác
+đăng nhập vẫn giữ ở form login; không có `native_local_lobby_ready`, trận thật,
+`S→C 175`, settlement hoặc relogin. Ảnh form/lobby, `actions.jsonl` và runtime
+state được giữ trong các thư mục run tương ứng. Đây là **BLOCKED lịch sử do
+harness dùng golden ngưỡng quá rộng và bấm trước khi UI render xong**, không phải
+bằng chứng lỗi locale/server. Ca raw vẫn bất biến; kiểm soát strict ở trên đã
+loại trừ blocker login. Rank EN/KO vẫn chưa có trận/settlement nên không kế thừa
+PASS VI và không thay đổi các BLOCKED/FAIL lịch sử.
+
+### RANKED-SUPER EN/KO controlled runtime · F6 candidate · 20/12/2026
+
+Sau khi sửa timing của probe (chờ matchmaking chuyển sang room trước khi Ready),
+`qa1220-ranked-f6-en-controlled-r4` và `qa1220-ranked-f6-ko-controlled-r3`
+đều hoàn tất trận Rank thật trên server
+`6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23` với DB
+fixture level 55 `62215e10ea7d4597159f6e30cdd2ee84d0919933735e60ed2d30c24cdf5c80e8`.
+EN client hash `33dbcb39dea0c427ff709056d04287e3e75939346a8753f68904a3d20d2a39b1`;
+KO client hash `4b8288365e83db982cfde22ca94e6daa85e533581053671c104501eb44814015`.
+Cả hai stream nhận `S→C 175`, sidecar ghi rating `1000→983`, một history
+`cajjang_672` với `-17`, và relogin giữ nguyên rating/history không nhân bản.
+Evidence EN: `result.json` `4e4a73b8bdd79cbf8f67cd1e9af68ac92723665edbf4a266f931d3166f9aac4c`,
+`relogin.json` `d79d215e33b4457e7617264d46227c9875334bf25b7da121b6cb0905575b6213`;
+KO: `result.json` `4e4a73b8bdd79cbf8f67cd1e9af68ac92723665edbf4a266f931d3166f9aac4c`,
+`relogin.json` `24972c003cfc0bd71d5144594e6ec8acfb77b39b5606f6aa0aedd386a752e5fa8`.
+Verdict: **PASS hành vi/lifecycle Rank EN và KO** trên fixture này. Golden pixel
+riêng cho rank panel/result EN/KO, Windows, nhiều trận liên tiếp và Tournament
+bracket vẫn chưa được nghiệm thu; các raw BLOCKED/FAIL lịch sử giữ nguyên.
+
+### Tournament QF đa ngôn ngữ · F6 candidate · 20/12/2026
+
+Ba ca bounded `qa1220-tournament-f6-r10-codex` (VI),
+`qa1220-tournament-f6-en-r3-codex` (EN) và
+`qa1220-tournament-f6-ko-r3-codex` (KO) đã vào bracket, ghép một bot, Ready,
+chơi trận thật và nhận `S→C 175` trên cả hai stream. EN và KO chạy trên server
+candidate sau LuckyCard fix (`c5ae8cf177c3…`) với client archive F6
+`1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`; VI giữ
+raw trên server F6 archive `6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`.
+Mỗi ca quan sát được `S→C 180` trên cả hai stream sau kết quả. Evidence event
+hash: VI `6cad4df9a4c14a48697add022ee8287bb4c4f7b0ed1ddc554ede9f1ad1914a1c`,
+EN `9c0200870650da430a560f830162cf5da9cca8f70e8c92fe4867c84dd17b1946`, KO
+`26db7062068843c3f50947720eeff842c11c2ccfdd29eafb4a50b5b7c93b697b`.
+
+Verdict hiện tại là **PASS hành vi QF VI/EN/KO**, chưa phải PASS toàn nhánh:
+chưa kiểm SF → Final → champion, thưởng champion hoặc relogin Tournament trên
+bundle này. LuckyCard overlay vẫn chưa tạo được `C→S 216` trong ba ca; ảnh EN
+cho thấy câu hướng dẫn tiếng Anh nhưng sprite tiêu đề vẫn tiếng Việt, còn ảnh KO
+không đủ để đóng visual golden. Vì vậy `TOURNAMENT-BRACKET` giữ
+**PARTIAL / BLOCKED visual-event claim**, không suy PASS từ packet-only và không
+xóa các raw FAIL/BLOCKED lịch sử.
+
+### RANKED-SUPER controlled runtime · F6 candidate · 20/12/2026
+
+Lượt `qa1220-ranked-f6-r11-controlled-relogin` đã chạy một trận Rank thật trên
+bundle F6 VI với server `6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`,
+client `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8` và
+fixture Rank level 55. Sau khi ghép phòng, runner thực hiện tuyến di chuyển và
+đặt bom có giới hạn; cả hai stream nhận `S→C 175`, ảnh
+`016-A-rank-result-observed.png` ghi bảng kết quả, và sidecar SQLite ghi đúng
+một history `cajjang_672`, người chơi `pipiz` thua `-17` điểm, rating
+`1000→983` và các bộ đếm trận/thua được cập nhật theo schema hiện tại. Sau đó client logout,
+khởi động lại và đọc lại cùng DB; `relogin.json` xác nhận rating `983` và
+history vẫn còn, không có bản ghi trùng. Evidence giữ tại
+`local/runs/qa1220-ranked-f6-r11-controlled-relogin/runtime/`:
+`result.json` SHA-256 `93ba28991014f9a0244b92b6f6c1d83c7e478b83b922a6421d7fdb2a7a2e264`,
+`relogin.json` SHA-256 `eed136343a34f596dd6ecd5793c4e1f6f1ed01650b91f95ff947f8f21f6a9953`,
+`rank-sidecar-after.json` SHA-256
+`c83319af212895c540aabbfd1df16c5a30ee92ff07e0b7742aeebee0b15b2f0e`.
+Verdict: **PASS** cho hành vi Rank VI trên bundle/fixture này. Các giới hạn còn
+giữ nguyên: chưa nghiệm thu EN/KO, Windows, nhiều trận liên tiếp, hoặc toàn bộ
+Tournament bracket; các BLOCKED/FAIL lịch sử không bị ghi đè.
+
+### LuckyCard Tournament settlement fix · F6 candidate · 20/12/2026
+
+Lượt `qa1220-luckycard-fix-r3` chạy trên client F6 VI và server candidate được
+build từ HEAD hiện tại, với fixture Rank level 55. Ca thật đã vào Tournament,
+nhận `175`, mở hộp phần thưởng, chọn thẻ thứ nhất và xác nhận. Trước chọn,
+`f6_lucky_card_offers.id=1` có `claimed_idx=NULL` và Lucci của người chơi là
+`1.840.230`; sau chọn là `claimed_idx=0`, `claimed_at` được ghi và Lucci là
+`1.841.730` (+1.500). Inventory không tăng kép, overlay đóng và client trở về
+lobby; event log ghi `native_tls_live_fullgame_dispatched` opcode `216`, sau đó
+`180`/room return. Evidence giữ tại
+`local/runs/qa1220-luckycard-fix-r3/runtime/` (snapshot trước/sau, ảnh
+`011-A-gift-selected.png` và `012-A-after-gift.png`).
+
+Nguyên nhân là bộ lọc ingress chỉ cho LuckyCard `216` khi `lane.in_lobby()`;
+client gửi lựa chọn trong lúc room còn `Phase::Ending` hoặc ngay trước
+handshake `180`. Bản sửa thêm kiểm tra membership hiện tại và cho phép riêng
+opcode `216` trong `Ending`; các opcode F6 khác vẫn giữ hàng rào cũ. Unit
+`f6_11_luckycard_camarble_bingo_atomic_and_relogin_persist` PASS và package
+tests `38/38` PASS. Ca Tournament hiện đóng PASS cho QF loss → LuckyCard claim
+và return lobby; SF/Final/champion/relogin và EN/KO vẫn chưa được suy rộng.
+
+### RANKED-SUPER runtime probe trên bundle F6 · 20/12/2026 (lịch sử trước ca kiểm soát)
+
+Ca hiện tại dùng server archive F6 `6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`, client archive `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8` và fixture Schema 19 level 55 được tạo riêng từ `festa.sqlite`, DB SHA-256 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`. `qa1220-ranked-f6-r6`/`r8` đã mở bảng Rank, ghép bot room và vào arena thật; ảnh `012-A-rank-match-live.png` chứng minh trận đã bắt đầu. Lượt `qa1220-ranked-f6-r9` chạy lại trên server candidate sau LuckyCard fix, vẫn không quan sát được `S→C 175/result` trong cửa sổ bounded sau thao tác đặt bom; raw giữ tại `local/runs/qa1220-ranked-f6-r9/`. Không có settlement hoặc relogin giữ điểm để kết luận. Ca này giữ **BLOCKED lịch sử** vì không có settlement; không kế thừa PASS của candidate 100 ms khác hash. Lượt kiểm soát `qa1220-ranked-f6-r11-controlled-relogin` ở đầu báo cáo đã thay thế verdict hiện tại; raw BLOCKED vẫn được giữ nguyên.
+
+### Cập nhật runtime sau F6 · PVE Boss/Golem · 20/12/2026
+
+Bundle F6 đang dùng không đổi: server `6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`, client `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, fixture Schema 19 `62215e10ea7d4597159f6e30cdd2ee84d0919933735e60ed2d30c24cdf5c80e8`.
+
+`PVE-BOSS` đạt **PASS** trên hai client ở `local/runs/qa1220-pve-boss-f6-r1/`: 10 hit Boss, HP/result packets và chuyển sang Golem khớp hai phía. Report SHA-256 `59189ec66d2fce8299aef3af0e979db666a60238184f2de557c24072dfd7553f`.
+
+`PVE-MOBS` chạy lại sau khi bổ sung xử lý LuckyCard tại `local/runs/qa1220-pve-mobs-f6-r5-lucky-dismiss/` vẫn **BLOCKED**: chưa hạ đủ 18 Golem trong giới hạn lượt. Đây là giới hạn gameplay/recipe cần điều tra tiếp; không nâng PASS từ việc vào trận hoặc log server. Report SHA-256 `b27201bdbaec41f24352a186bbfa0d24d02615000fa15553292932777eb86fc5`.
+
+QA harness `tools/qa/wine.py` hiện tách grant LuckyCard `f6-lc-*` khỏi invariant phần thưởng trận, yêu cầu opcode pick `C→S 216`, lưu `f6-lucky-card.json` và tự đóng overlay trong cửa sổ hành động giới hạn. Thay đổi chỉ ảnh hưởng công cụ QA; bộ kiểm Python liên quan chạy `37/37 PASS`, đã commit tại `7437fea2` và đẩy lên `origin/main`.
+
+`PVP-FOUR` tái kiểm với fixture hợp lệ ở `local/runs/qa1220-pvp-four-f6-r4-lucky-dismiss/` chưa chấm hành vi vì thiếu golden UI `normal_hud`; trạng thái **BLOCKED**, report SHA-256 `fd27c84183413379bec5500a9f4121a801558c36821ce7fe10d0ff721d817ecc`. Không dùng ca này để kết luận PvP hỏng hay PASS; cần bổ sung reference đã ghim rồi chạy lại một lượt.
+
+Sau khi dùng đúng fixture PvP `four782-refs`, lượt `qa1220-pvp-four-f6-r9-lucky-dismiss` đã vào trận và nhận settlement nhưng vẫn **BLOCKED** ở ảnh kết quả: LuckyCard phủ hoặc làm mất bảng kết quả của B/C/D trước khi golden label được đọc. Report SHA-256 `d22bbc3cf005a3ed1d90358576ba70f6573267b96e7be40d83aac2c73dfcfa44`; không suy PASS từ packet/DB.
+
+Runner đã được sửa để ghi semantic evidence trước visual verdict. Lượt `qa1220-pvp-four-f6-r11-semantic-luckycard` xác nhận trận Forest07 hoàn tất, bốn player có settlement `100/30/100/30`, LuckyCard grant `+1500` có `C→S 216`, và cả bốn stream nhận `S→C 180`; `visual-status.json` ghi B/C/D không đọc được golden result. Vì vậy ca vẫn **BLOCKED cho visual**, nhưng phần gameplay/transaction đã có bằng chứng trực tiếp trong `settlement.json` và `f6-lucky-card-pvp.json`. Report SHA-256 `3c97f5290e908dea1fd904a8251419974472ee835d9cfe4344d6e3c270c70e50`.
+
+Recipe `PVE-MOBS` retry có giới hạn 18 vòng tại `qa1220-pve-mobs-f6-r7-retry18` đã hạ đủ 18 object Golem (`4..21`) trước opcode 175, nhưng toàn ca vẫn **BLOCKED** ở nhánh MonPen defeat vì late sampling bỏ lỡ result panel. Report SHA-256 `9537bae75e1323bf3bb5baada9b95bd066934c6eda398bb032764ba30268bd4d`. Đây là cơ sở để giữ retry recipe và điều tra lifecycle/overlay riêng, không đóng PVE-MOBS PASS.
+
+Lượt kiểm độc lập `qa1220-pve-mobs-f6-r12-codex` trên cùng hash đã tái hiện
+được toàn bộ trận thắng Golem: hai stream đều nhận `205×18 → 175 → 180`, DB
+ghi một match `complete/elimination`, hai người chơi `win/present` và thưởng
+`100/100`. `settlement.json` SHA-256
+`1289f429a8a884644be5e8c708e218bcb7c9cc94a594e77f1f2bd22a05c8`; ảnh A có
+bảng `PERFECT`, nhưng overlay LuckyCard che kết quả ở thời điểm lấy ảnh B nên
+runner vẫn giữ **BLOCKED (visual/lifecycle)**. Đây là bằng chứng hành vi thắng
+đã có, không được nâng thành PASS toàn ca hoặc suy rộng sang nhánh thua.
+
+`PVP-FOUR-DROP` trên cùng fixture F6 (`qa1220-pvp-four-drop-f6-r2`) cũng vào được chuỗi host drop/rejoin nhưng bị **BLOCKED** khi LuckyCard che result của A/C/D trước khi golden đọc được. Report SHA-256 `8652bd1c160e5feabe4db58ec185e2a0d472261d68d712f90383801e8231178d`; không suy kết luận đồng bộ/settlement từ ca chưa đủ ảnh.
+
+Để tách lớp gameplay khỏi overlay sự kiện, hai ca được chạy lại với `BOOM_F6_DISABLED=luckycard` (server/client/fixture vẫn cùng hash F6): `PVP-FOUR` đạt **PASS** (`qa1220-pvp-four-f6-r10-core-no-luckycard`, report `cc4d0d689fc29bcb59b4fc7751c41199e4280e04c50f54aa184365b23b5a60a8`) và `PVP-FOUR-DROP` đạt **PASS** (`qa1220-pvp-four-drop-f6-r3-core-no-luckycard`, report `a85b56f2e158ce7fe75a6cdde58cca8a43f5f193a3b028878c197ef3a739aefc`). Đây là PASS core gameplay/lifecycle với LuckyCard tắt, không thay thế nghiệm thu build đầy đủ F6; blocker còn lại được khoanh vào tương tác LuckyCard với result panel.
+
+`CAPTAIN-DUO` cũng đạt **PASS** trong cùng biến thể core (`qa1220-captain-duo-f6-r1-core-no-luckycard`, report `b43c7adeabf0bc56ee71bed550ad0456d452741bce6e4399fd5fab1dcb3f91fe`): luật đội trưởng, UI, action window và DB đều khớp. Chưa suy rộng sang 4/6 đội, Rank hoặc Tournament trên F6 bundle.
+
+`CAPTAIN-SIX` đạt **PASS core** với fixture F6 dẫn xuất và `BOOM_F6_DISABLED=luckycard` (`qa1220-captain-six-f6-r1-core-no-luckycard`, report `b09c0ff17408af5c8dab7ce1e51fc209a704bc3e4b234d6176bc2548fbf1aafd`): hai đội trưởng bị loại đúng, sáu màn hình nhận nhãn và tất cả thanh toán khớp. Đây chưa phải nghiệm thu Captain-Six khi LuckyCard bật.
+
+`PVP-SIX` đạt **PASS core** trên cùng fixture/biến thể (`qa1220-pvp-six-f6-r1-core-no-luckycard`, report `a32da790443efadf294ee650f4650325b069018a240ec9044d69a61c3ee79a02`): ba đội, sáu kết quả, nhãn và thanh toán đều khớp. LuckyCard bật vẫn cần ca riêng vì tương tác result panel đã được khoanh là blocker.
+
+`PVP-COLORS` đạt **PASS core** (`qa1220-pvp-colors-f6-r1-core-no-luckycard`, report `2f4e9c3dd75253a5c9b2e8cbdcec42656788f44f06498a7a2e153bcbe75711fe`): bốn màu/đội, loại từng đội, UI anchors, action window và DB đều khớp.
+
+`CAPTAIN-COLORS` đạt **PASS core** (`qa1220-captain-colors-f6-r1-core-no-luckycard`, report `5e80c0ef2e1620e9959e3fc369abcf463235cbdd1f895a6cce5c00e6d0b28a1c`): luật đội trưởng nhiều màu, UI anchors, action window và DB đều khớp.
+
+`PVP-RETEAM` đạt **PASS core** (`qa1220-pvp-reteam-f6-r2-core-no-luckycard`, report `19c4adf7216ae0fa23c9a87a93e5a33efc43e9ac6c562fc6b9e630ab2eefff2e`): đổi đội, reset Ready, bắt đầu lại và settlement đều khớp.
+
+`CAPTAIN-RETEAM` đạt **PASS core** (`qa1220-captain-reteam-f6-r1-core-no-luckycard`, report `506fce2d565989d24747fbf4e431c0c453ff26be5da13d159636c6baaf1bf8b7`): đổi đội trưởng, reset Ready, bắt đầu lại và settlement đều khớp.
+
+`PVP-RESCUE` đạt **PASS core** (`qa1220-pvp-rescue-f6-r1-core-no-luckycard`, report `42a3321b78b7235ebb00a6f9a075cec96193e9e09f753f5c6e2b4e23f8a754d9`): contact/rescue, điều kiện chưa kết thúc sớm, UI và DB đều khớp.
+
+`CAPTAIN-RESCUE` đạt **PASS core** (`qa1220-captain-rescue-f6-r2-core-no-luckycard`, report `a90eda46a4ec7d30840e55d9a9b640ef32ae28f5743c75c615a84c7083c8e30a`): rescue đội trưởng, điều kiện kết thúc và settlement đều khớp.
+
+`PVP-QUIT` đạt **PASS core** (`qa1220-pvp-quit-f6-r1-core-no-luckycard`, report `5f306a3b404dc5106410ca222e038ba42f7a0d8973b69ba33e15c648660ad46b`): host rời trận, trận tiếp tục đến điều kiện kết thúc, UI và DB đều khớp.
+
+`CAPTAIN-QUIT` đạt **PASS core** (`qa1220-captain-quit-f6-r2-core-no-luckycard`, report `dd1dbf2aa88fd29186016a9eb99dfc50a55fe55e51349857147e2f079c79a63d`): đội trưởng rời trận, luật kết thúc và settlement đều khớp.
 
 ### Main post-F6 T1 và candidate VI/EN/KO · 20/12/2026
 
@@ -46,6 +620,23 @@ không quy kết cho Shop/locale. Bước kế tiếp là tái lập S1 bằng f
 giản hoặc dùng candidate đóng gói có pin hợp lệ, sau đó mới chạy lại RC3-18
 EN và KO; không lặp lượt Wine hiện tại vô hạn.
 
+
+### F6 localization override routing on main · 20/12/2026
+
+T1 sau khi tích hợp catalog Shop phát hiện linter báo 109 khóa F6 bị đặt trong
+nhóm override catalog, trong khi `catalog.csv`/`catalog_en.csv` không có các hàng
+này. Đối chiếu bản sửa đã kiểm chứng `ff64a137`, chuyển các khóa F6 sang
+`extra_keys` trong `tools/l10n_v5_overrides.json`. Linter hiện **PASS**: 226
+giới hạn UI, không overflow/Hangul/mid-word wrap và 4.670 `extra_keys` hợp lệ;
+`tools.test_pha_d_build_l10n_pack` đạt 17/17. Lượt T1 trước (`qa1220-main-postshop-t1`)
+giữ nguyên FAIL lịch sử và không bị ghi đè; bản sửa này chỉ xử lý pipeline l10n,
+không tự suy ra PASS runtime UI.
+
+Lượt tái kiểm `qa1220-main-postshop-t1-r2` trên `main` `71cd8db2` đạt
+`CATALOG`, `L10N` và `RUST` **PASS**; report SHA-256
+`88771ed3add304814a266e49a209c402971267a49fe5c7eb699ef9d7d9f1bec0`.
+`RUST` chạy đủ 46 test server/wire/tunnel. Đây là baseline tĩnh mới sau bản sửa
+l10n; không thay thế bằng chứng runtime theo từng mode hoặc từng ngôn ngữ.
 
 ### Shop catalog alignment on F6 candidate · 20/12/2026
 
@@ -124,6 +715,12 @@ local/f6-festa-vote-step2f/`: `C→S 268 sub 16`, `S→C 666 sub 37`, SQLite ghi
 `f6_ccfesta_votes(map_id=900001)`, vé `kr-item-991020` giảm `2→1` và relogin
 giữ vote. Không có thay đổi nào vào client nguồn hoặc server production; giới
 hạn còn lại là chưa xác nhận client KR nguyên bản không patch.
+
+Merge đã hoàn tất qua `fb948cf7`; `e940e213` là ancestor của `main`/`origin/main`
+(HEAD `93b361a9`). Regression hiện tại trên HEAD chạy
+`cargo test --manifest-path rust/Cargo.toml -p kr-service f6_12_ccfesta -- --nocapture`
+đạt **1/1 PASS**. Kết quả này xác nhận codec, transaction và persistence phía
+server; không nâng giới hạn offline-adapter thành xác nhận client KR nguyên bản.
 
 Lượt `qa1220-shop-open-ko-current-r2` chạy độc lập trên cùng archive hiện tại,
 client KO và DB thử riêng: `CATALOG` và `SHOP-OPEN` đạt **PASS** với action
@@ -3443,12 +4040,168 @@ hoặc MyPage.
 `f034b6ca`; không thay thế các verdict runtime và không cộng chéo baseline RC2/
 RC3/RC4.
 
+### F6-12 CCFesta và Shop follow-up sau merge `e940e213` — 20/12/2026
+
+F6-12 CCFesta đã được merge vào `main` qua `fb948cf7` (HEAD hiện tại
+`14a60ae7`, đã bao gồm `e940e213` và checkpoint `CP484`). Theo
+bằng chứng runtime `local/f6-festa-vote-step2f/`, ca được đóng `PASS WINE thật
+(offline adapter)`: C→S `268/sub 16`, S→C `666/sub 37`, SQLite ghi
+`f6_ccfesta_votes(map_id=900001)`, vé `kr-item-991020` giảm `2→1`, relogin giữ
+vote. Binary patch chỉ nằm trên bản sao CA.exe QA; chưa xác nhận client KR nguyên
+bản không patch, nhưng đây không còn là blocker F6-12 trong phạm vi offline QA.
+
+Trên bundle F6 hiện tại (client SHA-256
+`1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, server SHA-256
+`6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`), fixture
+`qa1220-gear-cycle-f6.sqlite` đã chạy `SHOP-OPEN` bằng Wine thật trong
+`unshare -Urn`: **PASS** UI anchors, action window và DB. Report SHA-256
+`ab7298c7555308be1d3030c720285411644065389bfdbcccfad9d55b8278cd87` tại
+`local/runs/qa1220-shop-en-runtime-r4-open/qa_report.json`.
+
+Các fixture Shop cũ `qa1220-shop-full-f6-short-r2.sqlite` và bản sao chứa hàng
+short đều có `player_cash=9899`, khiến account worker dừng `Backend(Schema)`;
+đây là lỗi fixture, không phải lỗi server. Fixture mới giữ dữ liệu inventory cần
+kiểm và số dư hợp lệ đã được tạo trong `local/runs/qa-fixtures/`.
+
+`RC3-18` trên cùng bundle/fixture giữ **FAIL harness-oracle** tại
+`local/runs/qa1220-shop-en-runtime-r5-purchase/`: client vào Featured thay vì
+vùng `boom_row`, nên runner không thể chứng minh giao dịch đúng và dừng với
+`expected boom_row`. Report SHA-256
+`ca43ea6eaa175f9ca184a3ba299ac2df847ac660a2c2ce44ada7d5d55ceb2c5d`.
+Không quy kết FAIL này thành lỗi Shop/server; cần fixture/anchor package-matched
+cho SKU `kr-item-1602075` trước khi chạy lại purchase.
+
+Phân loại hiện tại: F6-12 **PASS** (offline adapter); `SHOP-OPEN` **PASS**;
+`RC3-18` **NOT CLOSED / FAIL harness-oracle**. Không thay thế hoặc xóa các FAIL /
+BLOCKED lịch sử. Bước tiếp theo là tiếp tục gameplay multiplayer ưu tiên trên
+build F6, sau đó tạo anchor/fixture Shop package-matched rồi kiểm purchase,
+equip, use-in-match và relogin.
+
+Regression sau khi nhận bundle F6 mới nhất: `cargo test -p kr-service
+f6_12_ccfesta -- --nocapture` đạt **1/1 PASS** trên HEAD `14a60ae7`. Đây là
+bằng chứng server/Rust; chưa thay thế giới hạn client KR nguyên bản không patch.
+
+### Ranked F6 bounded follow-up sau merge — 20/12/2026
+
+`qa1220-ranked-f6-r11-controlled-relogin` chạy trên cùng candidate F6 100 ms,
+fixture `qa1220-rank-f6-lv55-ledger.sqlite`, VI, trong `unshare -Urn`. Một
+phiên ranked thật vào trận, đặt bom theo chuỗi có giới hạn và nhận `S→C 175`
+ở cả hai stream; sau đóng kết quả nhận `S→C 180` và relogin cùng DB thành công.
+SQLite giữ lịch sử `cajjang_672`, người chơi `pipizich` còn rating `983`,
+thắng `1`, thua `1`; đây là **PASS candidate cho ranked settlement/relogin**,
+không cộng chéo baseline RC2/RC3/RC4. Evidence:
+`local/runs/qa1220-ranked-f6-r11-controlled-relogin/runtime/` (hash
+`result.json` `93ba2899…`, `relogin.json` `70b70571…`).
+
+Trong cùng phiên, overlay LuckyCard hiển thị nhưng event `S→C 584` và
+`C→S 216` không xuất hiện; vì vậy LuckyCard claim vẫn **BLOCKED điều tra UI /
+offer**, không nâng PASS từ `175/180`. Tournament vẫn chưa đủ SF → Final →
+champion reward.
+
+### Item runtime policy and corrected fixtures — 21/12/2026
+
+Đã chốt kiểm item theo hai lớp: **100% catalog/static** (SKU, giá, tên,
+sprite, loại tiền, điều kiện sở hữu, hạn dùng, Shop mapping và túi đồ), còn
+runtime kiểm theo lớp hành vi. Các item có opcode/timing/expiry/peer-sync,
+crash risk hoặc từng gây lỗi phải có ca riêng; không suy runtime PASS cho cả
+catalog từ vài SKU đại diện.
+
+Golden client KR cho hai ca này được ghim tại
+`docs/evidence/item-families/f1bc-shield-sensor-golden.json` (CA.exe SHA-256
+`a52545c14b1fea423de655c3163d6360b628d61c1cd472b46fdbc8a9ffe15f4e`,
+`FxDesktop.idd` SHA-256 `fcc57c2cacc9f037ad6dda913d9ae7a2934f7a039d797bee5058c262b3334ccb`).
+`ItemDesc_029` xác nhận Khiên tạo lá chắn ngắn hạn để chặn tia nước; `ItemDesc_030`
+xác nhận La bàn hiển thị trước nơi tia nước sẽ chạm. Golden này tháo blocker
+oracle tĩnh, nhưng không tự nâng verdict runtime khi chưa đo đủ thời lượng,
+tiêu hao và góc nhìn peer.
+
+`ITEM-NEEDLE-SELF-RESCUE` giữ **PASS** trên `qa1220-item-needle-r20` với pickup,
+trap, một lần tự cứu, peer clear, hết charge và settlement.
+
+Ba fixture đặt item mục tiêu cạnh spawn B để loại bỏ lỗi reachability của lượt
+thử cũ, và đều khớp manifest:
+
+* Shield `qa1221-item-shield-bspawn.tar.gz`, SHA-256
+  `1c07cf784e7cc55655f0403dda1493bb6520b1dfac6c3c6376dc5b2d0adb1d88`.
+  Các run `qa1221-item-shield-r16/r17/r18/r19` được giữ nguyên lịch sử;
+  r16 vẫn là **BLOCKED** theo recipe cũ. Sau khi sửa recipe để đặt bom trước
+  rồi bật khiên trong cửa sổ 2 giây, `qa1221-item-shield-r20` và lượt hồi quy
+  `qa1221-item-shield-r21` đều đạt **PASS**. Report mới nhất SHA-256
+  `8d033c6306ff06c63cb215c7c6810d4b4b0c4e1848c76b49638301b9cee8283d`.
+  Runtime cùng lượt chứng minh pickup `124/165`, `127/sub5`, `127/sub0
+  kind=151`, peer `shield170`, tia đầu tiên không tạo `departure170-19` hoặc
+  `175` và HUD vẫn còn, sau khi chờ quá hạn thì tia thứ hai tạo `life170-17`,
+  `life170-19`, `175/180` và settlement đúng. Đây là PASS runtime trên
+  candidate timing `[2000,1000]` từ golden KR; r21 còn xác nhận đúng một lần
+  tiêu hao và peer `shield170`; không ngoại suy cho các biến thể
+  Shield khác group 29.
+* Sensor `qa1221-item-sensor-bspawn.tar.gz`, SHA-256
+  `0b9a4bcfd83300a3fdeece542d23e8d23a4abb90ce7410c0aa218791251a3f49`;
+  run lịch sử `qa1221-item-sensor-r4` được giữ nguyên. Lượt mới
+  `qa1221-item-sensor-r6` có report SHA-256
+  `b950504855070c5d2db7002989abef7f1b75d0154db5dcaafa242aa97f6e3d26` và
+  observation SHA-256
+  `3523f5275e28804c904b58a263b008748a86618d1052af27180bdaf9042a6770`.
+  Runtime chứng minh pickup `124/165`, lần dùng đầu `127/sub0 kind=152`, ảnh
+  local trước/sau, ảnh peer sau khi đặt bom, rồi `175/180` và settlement. Sau
+  thời điểm ứng viên 30 giây, lần dùng kế tiếp không phát lại activation; điều
+  này chỉ cho thấy quy tắc charge/timer chưa rõ, không chứng minh đã hết charge.
+  Verdict vẫn **BLOCKED** vì chưa có golden KR đủ để chấm duration, expiry và
+  peer visibility.
+* Vehicle `qa1221-item-vehicle-bspawn.tar.gz`, SHA-256
+  `4ba0ab85c841367d053351fdba9599561d4b756062acbe2cc9ba9c1e8298c403`;
+  run `qa1221-item-vehicle-r4`, report SHA-256
+  `f4791e02369372f6e67be058dd8cf0ff2fe5e2e1e90a26191c35d4ef41f56498`.
+  Runtime đã chứng minh pickup, movement, `127/sub16` dismount, peer `170`,
+  quả bom thứ hai, `127/sub19`, `175/180` và invariant settlement; **PASS**.
+
+Các run raw cũ `qa1221-item-core-r2/r3`, `qa1221-item-shield-r12/r14/r15`,
+`qa1221-item-sensor-r1/r3` và `qa1221-item-vehicle-r3` vẫn giữ nguyên lịch sử,
+không bị ghi đè hay cộng trùng. Bước tiếp theo của nhóm item là tìm golden độc
+lập cho Sensor, rồi chạy các lớp tăng chỉ số, cứu hộ, Monster/Boss;
+không suy PASS cho SKU khác từ bốn ca này.
+
+### Scanner semantic fixture follow-up — 21/12/2026
+
+Đã giữ nguyên hai lượt fixture lỗi trước đó: r3/r4 đều không được dùng để
+đóng verdict. R4 có nội dung/map đúng nhưng bị preflight từ chối vì metadata
+`qa_semantic_fixture` không thuộc schema `full-game`; đây là lỗi fixture, không
+phải lỗi Scanner. Bản r5 chỉ bỏ metadata ngoài schema, giữ `floor.fixed`
+Scanner `146` và `floor.hidden` item `69` tại `[row=11,col=3]`, cập nhật hash
+manifest và qua `release_bundle.extract_archive` + `rust_package_runtime.verify`
+với mode Linux. `CATALOG` vẫn **PASS** (373 map, 8.165 stock).
+
+Runner `tools/qa/wine.py` nay chụp cùng client trước/sau kích hoạt và kiểm ô
+semantic đã ghim, không dùng OCR toàn màn hình. `qa1221-item-scanner-semantic-r6`
+ghi `ITEM-SCANNER-RUNTIME` **BLOCKED** có bằng chứng mạnh hơn: pickup/use
+`127/sub0 kind=146` và ô hidden thay đổi sau kích hoạt ở khoảng cách Manhattan
+2 (`target_delta_mean=8.016`). Bằng chứng: report SHA-256
+`49abac2be7818c96129776ea7f125892131be35d4ada5c4f643e4ee09de15593`,
+observation SHA-256
+`e1b32ac584e8562909df87e2b1abe536f0c65afd550757a8b8f441ccdf0500e9` tại
+`local/runs/qa1221-item-scanner-semantic-r6/`. Chưa nâng PASS vì chưa đo được
+range đầy đủ, duration/expiry, charge consumption, peer view và round reset.
+R3/r4/r5 và toàn bộ FAIL/BLOCKED lịch sử vẫn được giữ nguyên, không cộng trùng.
 
 ### Item runtime mở rộng: Drill và RemoteBomb — 21/12/2026
 
-Đã thêm hai ca hồi quy dùng chung `ITEM-DRILL-RUNTIME` và `ITEM-REMOTE-BOMB-RUNTIME`. Cả hai yêu cầu pickup `124/165` trước khi chấm hành vi dùng item; runner phân loại thiếu pickup là **BLOCKED**, không tạo FAIL gameplay giả.
+Đã thêm hai ca hồi quy dùng chung `ITEM-DRILL-RUNTIME` và
+`ITEM-REMOTE-BOMB-RUNTIME` vào `tools/qa/cases.py`/`tools/qa/wine.py`. Cả hai
+đều yêu cầu pickup `124/165` trước khi chấm hành vi dùng item; runner không tự
+đổi việc thiếu pickup thành FAIL gameplay.
 
-Bundle QA đã verify bằng `kr-package.py verify`: Drill archive SHA-256 `a6c050121aa4453d2b0d2b59f4c2affe93dd4c4c4e713571b6bbbf010c50c7bc`, RemoteBomb `c4b0c8ea145d9094a2c2278222b04d6d998b122317da9ada50e00b88206b3beb`. Wine thật `qa1221-item-drill-f6-r11` và `qa1221-item-remotebomb-f6-r11` đều vào Forest07 nhưng client chỉ phát movement `127/sub39`, không phát pickup `124`; verdict hiện tại **BLOCKED**. Evidence report: `local/runs/qa1221-item-drill-f6-r11/qa_report.json` (SHA-256 `8a194c1ac7b182590f06dd432ba44670854c6989cd2daae725b83bf2cbb1da2f`) và `local/runs/qa1221-item-remotebomb-f6-r11/qa_report.json` (SHA-256 `05ebba3d2a39f4ec864e86fc9fe9d6115affdb4c26b568bc06aec091fbf3c30b2`). Chưa kết luận logic item hỏng và chưa nâng PASS từ Rust-only evidence; cần đối chiếu input/client KR hoặc floor `582` nguyên bản trước khi đo tiếp `127/sub3 → 170/sub3` và `118/159 → 122 → 158`.
+Các bundle QA riêng đã được verify bằng `kr-package.py verify`: Drill
+`a6c050121aa4453d2b0d2b59f4c2affe93dd4c4c4e713571b6bbbf010c50c7bc`,
+RemoteBomb `c4b0c8ea145d9094a2c2278222b04d6d998b122317da9ada50e00b88206b3beb`.
+Trên Wine thật, `qa1221-item-drill-f6-r11` và
+`qa1221-item-remotebomb-f6-r11` đều khởi động được server và vào Forest07,
+nhưng client chỉ phát movement `127/sub39`, không phát pickup `124`; vì vậy
+hai ca hiện **BLOCKED**, chưa kết luận logic Drill/RemoteBomb hỏng và chưa
+nâng PASS từ Rust-only evidence. Evidence giữ tại hai thư mục run tương ứng.
+
+Việc tiếp theo là đối chiếu input/client KR hoặc fixture floor `582` nguyên
+bản để xác định điều kiện client cần trước pickup; sau khi có `124/165` mới
+đo tiếp `127/sub3 → 170/sub3` và `118/159 → 122 → 158`.
 
 ### Item runtime pickup follow-up — 21/12/2026
 
@@ -3466,93 +4219,23 @@ và `local/runs/qa1221-item-remotebomb-f6-r11-hidden-v3/qa_report.json`
 Bước tiếp theo là đối chiếu input/client KR và floor `582` nguyên bản để xác định
 điều kiện reveal/pickup; giữ nguyên mọi run BLOCKED trước đó.
 
-### ITEM-NEEDLE-SELF-RESCUE runtime · 20/12/2026
+### RemoteBomb runtime telemetry correction — 21/12/2026
 
-Lượt `qa1220-item-needle-r20` trên server package hash
-`6f3b5b64e113fdd76f40ea8e506726c2e98971753c173d70b274f3b35901d47a`, client VI
-hash `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8` và
-fixture riêng đã đạt **PASS**. Runner quan sát pickup, trap, Ctrl dùng Kim tự cứu
-một lần, peer xóa trạng thái, hết charge và settlement; report SHA-256
-`7f21800aed58fd23779092bbdcb24764afa025757c7f0c50557c176b65735cca`.
-Đây là PASS hành vi cho VI/Forest07/2P trên đúng bundle này; không suy rộng sang
-cứu đồng đội, EN/KO, Windows hoặc build khác. Các raw FAIL trước đó vẫn giữ nguyên.
+Lượt authoritative `local/runs/qa1221-item-remotebomb-f6-r15-route122-158/` đã
+chạy lại trên bundle có routing opcode `122` theo slot và ghi opcode peer `158`.
+Kết quả **PASS**: pickup `124/165`, đặt bom `118/159`, kích nổ `122`, peer nhận
+`158` trên cả hai stream, server observation `accepted=true`, không disconnect.
+QA report SHA-256 `99d4582a616ceedc904b4496b08f3100c344e0e7f5cd8dd36c9355cab8c187bf`;
+runtime events SHA-256 `31af50952c87e7bab810208b858d49986f0fccd8d477d4580beb535da4d4ae17`;
+server bundle SHA-256 `bcfc771d3e11d1cfb17ed3585f080eac28fbe256605a1651c5f9ff7e1bfb3f80`.
+Các FAIL lịch sử vẫn được giữ nguyên: nguyên nhân của lượt đó là allowlist telemetry
+thiếu opcode `158`, không phải lỗi gameplay đã được chứng minh trên build này.
 
-### ITEM-DRILL và ITEM-REMOTE-BOMB runtime · 21/12/2026
+### Item runner guard · 21/12/2026
 
-Hai lượt PASS trước đó cũng được ghi nhận theo đúng bundle, không cộng chéo các
-run pickup bị chặn. `qa1221-item-drill-f6-r14-forest07-fixed-v3` đạt PASS với
-pickup và `127/sub3 kind=149`, peer `170/sub3`, không disconnect; server hash
-`d7ee71772a07eab4cfc95f5c15cb071c4201aaca5b0be2ee324f850099574d3e`, report
-SHA-256 `4240d149b5cc63f97b93a4cdf3c23a2402b055a37953d1da400044ff2c5e9ea3`.
-`qa1221-item-remotebomb-f6-r15-route122-158` đạt PASS với pickup, đặt remote
-`118/159`, kích nổ `122`, peer `158` và không disconnect; server hash
-`bcfc771d3e11d1cfb17ed3585f080eac28fbe256605a1651c5f9ff7e1bfb3f80`, report
-SHA-256 `99d4582a616ceedc904b4496b08f3100c344e0e7f5cd8dd36c9355cab8c187bf`.
-Đây là PASS hành vi VI/Forest07 trên từng bundle; chưa suy rộng sang EN/KO,
-Windows hoặc các biến thể map/expiry. Các raw FAIL/BLOCKED trước đó vẫn giữ.
-
-Các cơ chế item P0 khác đã có PASS scoped trên các bundle riêng: `qa1221-item-shield-r21`
-đạt PASS (Khiên chặn hit đầu khi đang armed, hết hạn rồi stream thứ hai settle bình
-thường), server hash `1c07cf784e7cc55655f0403dda1493bb6520b1dfac6c3c6376dc5b2d0adb1d88`,
-report SHA-256 `8d033c6306ff06c63cb215c7c6810d4b4b0c4e1848c76b49638301b9cee8283d`.
-`qa1221-item-vehicle-r4` đạt PASS (pickup, movement, dismount chỉ mất xe ở hit đầu,
-hit thứ hai chết và settlement), server hash
-`4ba0ab85c841367d053351fdba9599561d4b756062acbe2cc9ba9c1e8298c403`, report
-SHA-256 `f4791e02369372f6e67be058dd8cf0ff2fe5e2e1e90a26191c35d4ef41f56498`.
-`qa1221-item-dart-r7` đạt PASS (pickup, `127/sub0 kind=143`, projectile `138`,
-peer `172`), server hash `6213827526cffb36b0f5313328f216bffd99dbafc5c75b6932c796a505d13c05`,
-report SHA-256 `2e0c9fe1aa921d2787074b4bca5d4c95e232de7d43474fa935934b405310193b`.
-`qa1221-item-spring-r4` đạt PASS (pickup, `127/sub2`, peer `170`), server hash
-`f18f886b285d0372ff0fb32cb914976e6c760c69e29179feb2e4d497446ce820`, report
-SHA-256 `96a8e8fd7c49f3281705cde49bbc906b44482f269dada839cdf3307e2d05f9e5`.
-Các PASS này chỉ áp dụng cho VI và bundle tương ứng; chưa suy rộng sang EN/KO,
-Windows, expiry hoặc mọi map. Potion chưa có verdict hành vi: các lượt
-`qa1221-item-potion-codex-r1` và `qa1221-item-potion-current-r2` dừng trước
-Ready, raw report `FAIL` vẫn giữ nguyên. Kiểm tra tĩnh sau đó xác nhận kind
-`147` có trong catalog/drop nhưng không xuất hiện trong `ItemUseKind`, parser
-`127/sub0` hoặc policy charge của battle; vì vậy lỗi preflight
-`Floor F1 có ô hoặc item ngoài phạm vi` là **BLOCKED (scope/protocol evidence)**,
-không phải lỗi gameplay Potion và không cần nới policy để ép ca chạy. Giữ
-kiểm catalog/drop và chỉ mở lại runtime khi có bằng chứng KR về packet/effect
-trận hợp lệ; không suy PASS từ các item khác.
-
-### Quyết định phạm vi item ingame trước Open Beta · 21/12/2026
-
-Không kiểm thủ công toàn bộ SKU trong trận. QA sẽ quét **toàn bộ catalog và
-drop table** bằng `CATALOG`, sau đó kiểm runtime **đủ mọi cơ chế xử lý** bằng
-SKU đại diện. Các SKU có packet/effect riêng hoặc từng gây lỗi phải kiểm đúng
-SKU; biến thể chỉ khác sprite/tên/màu có thể dùng pairwise sau khi ánh xạ dữ liệu
-đã PASS. Không lấy một món mẫu để suy PASS cho cả nhóm.
-
-Hàng P0 runtime cần đóng gồm Kim/Niddle tự cứu và cứu đồng đội, Khiên/Shield,
-La bàn/Scanner, Bond/Dart/Trap, Bomb/Fire/MaxPower, Shoe/Roller/Punch,
-Vehicle/Airship, RemoteBomb và Drill. Mỗi ca phải quan sát pickup, sử dụng,
-hiệu ứng ở máy chủ và peer, charge/stack, kết quả trận và relogin; item
-map-specific phải kiểm trên map sinh ra nó. `PVP-RESCUE` bao phủ cứu đồng đội;
-`ITEM-NEEDLE-SELF-RESCUE` đã PASS trong phạm vi bundle nêu trên nhưng chưa
-đóng các ngôn ngữ/nền tảng khác. `ITEM-DRILL-RUNTIME` và
-`ITEM-REMOTE-BOMB-RUNTIME` cũng đã PASS trong các bundle nêu trên; những lượt
-không phát pickup `124/165` vẫn giữ `BLOCKED` lịch sử và không được dùng để hạ
-verdict PASS hiện tại.
-
-Phạm vi này giảm số trận lặp nhưng vẫn giữ mục tiêu không bỏ sót cơ chế, lỗi
-giao dịch, lỗi đồng bộ và lỗi crash. Coverage phải ghi riêng `data`, `display`
-và `behavior`; những SKU/nhánh chưa có bằng chứng tiếp tục là `NOT TESTED` hoặc
-`BLOCKED`.
-
-Nguồn ứng viên mới trong `docs/qa/golden/item-runtime-sources.json` tách
-Sensor/센서 고글 khỏi Scanner/투시경. Namu được đối chiếu qua các đoạn đã lập
-chỉ mục trên Naver: Bond làm chậm người dẫm lên, Trap nhốt người đi qua vào
-bóng nước, và Sensor goggles liên quan đến phạm vi nổ bóng nước. Đây mới là
-`candidate`; thời lượng, charge, peer visibility và hiệu ứng chính xác của
-Scanner chưa có oracle đủ mạnh, nên `ITEM-SENSOR-USE`, `ITEM-SCANNER-RUNTIME`
-và `ITEM-BOND-TRAP-RUNTIME` vẫn **BLOCKED**.
-
-### Item policy regression sau rà soát Potion · 21/12/2026
-
-Chạy `flock local/runs/codex-orchestrator/.cargo-build.lock cargo test
---manifest-path rust/Cargo.toml -p kr-service room_io_f1b_remote --
---nocapture` trên HEAD `ac4c1023`: **7/7 PASS**. Bộ kiểm chứng giữ đúng
-policy Sensor/Shield, charge, Drill, RemoteBomb và detonation; không thay đổi
-gameplay/protocol và không nâng verdict runtime cho các item còn thiếu bằng
-chứng peer hoặc hiệu ứng.
+Đã sửa runner để năm ca chưa có recipe/fixture (`ITEM-OXYGEN-RUNTIME`,
+`ITEM-NITRO-RUNTIME`, `ITEM-FUEL-RUNTIME`, `ITEM-HOLLOW-BOMB-RUNTIME` và
+`ITEM-COOKIE-ROLLER-RUNTIME`) dừng ở **NOT TESTED** trước khi mở Wine. Trước
+đây chúng có thể rơi vào chuỗi phòng chung và tạo PASS giả chỉ vì vào trận được.
+Không thay đổi verdict lịch sử; cần bổ sung fixture và recipe semantic riêng
+trước khi chạy runtime.

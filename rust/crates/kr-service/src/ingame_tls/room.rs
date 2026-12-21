@@ -154,6 +154,14 @@ impl State {
         !self.sessions.is_empty() && self.sessions.iter().all(|s| s.in_waiting_room())
     }
 
+    /// A post-match LuckyCard pick is sent while the room is finishing the
+    /// round, before the normal return-to-room `180` handshake.  It is still
+    /// tied to the current room membership and must not be treated as a lobby
+    /// side effect.
+    pub(super) fn in_ending(&self) -> bool {
+        !self.sessions.is_empty() && self.sessions.iter().all(|session| session.in_ending())
+    }
+
     pub(super) fn select_loaded_custom_map(
         &self,
         res: &super::live_fullgame::CustomMapRoomResolution,
@@ -1074,6 +1082,14 @@ impl State {
                 let place = kr_wire::kr00967::place_item139(input.body())?;
                 (self.owned_slot(place.slot)?, None)
             }
+            // RemoteBomb's 122 report carries the local actor slot in its
+            // auxiliary byte. Route it to that session before invoking the
+            // room ledger; treating 122 as room-wide would always execute
+            // against session 0 and reject a bomb owned by the other seat.
+            (2, 122) => {
+                let report = kr_wire::kr00967::remote_detonation122(input.body())?;
+                (self.owned_slot(report.slot)?, None)
+            }
             _ => local_command(opcode, input.body(), count)?,
         };
         let body = normalized.as_deref().unwrap_or(input.body());
@@ -1166,6 +1182,15 @@ impl State {
         } else {
             session.packet(opcode, body)?
         };
+        if opcode == 122 {
+            let _ = resources.events.try_send(serde_json::json!({
+                "event": "native_tls_remote_detonation_observation",
+                "session_index": index,
+                "accepted": observation.bomb.as_ref().map(|b| b.accepted),
+                "reason": observation.bomb.as_ref().map(|b| b.reason),
+                "id": observation.bomb.as_ref().and_then(|b| b.id),
+            }));
+        }
         if resources.player_full_game_mode
             && driver.selected_channel_idx() == 5
             && let Some(fg) = resources.full_game.as_ref()
@@ -1255,6 +1280,18 @@ impl State {
             let _ = resources
                 .events
                 .try_send(serde_json::json!({"event":"native_tls_room_request","opcode":opcode}));
+        }
+        if opcode == 122
+            && let Ok(report) = kr_wire::kr00967::remote_detonation122(body)
+        {
+            let _ = resources.events.try_send(serde_json::json!({
+                "event": "native_tls_remote_detonation_decoded",
+                "bomb_id": report.bomb_id,
+                "row": report.row,
+                "column": report.column,
+                "slot": report.slot,
+                "delay": report.delay,
+            }));
         }
         Ok(true)
     }
@@ -1679,7 +1716,8 @@ impl State {
                     }));
                 } else if matches!(
                     reply.opcode,
-                    159 | 160
+                    158 | 159
+                        | 160
                         | 165
                         | 170
                         | 172

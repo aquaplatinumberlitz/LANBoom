@@ -126,6 +126,22 @@ CAPTAIN-RETEAM|P0|C|create team ready reset_ready ready play result return_room 
 CAPTAIN-COLORS|P0|C|create team ready play result return_room leave|Forest07 Captain four teams: green wins only after red, blue and yellow are eliminated|captain-colors
 PVP-CONTACT|P1|C|create team ready play result return_room leave|Forest07: D pops A for KILL 01 without ending PvP until C also dies, verify four returns and payments|pvp-contact
 PVP-RESCUE|P1|C|create team ready play result return_room leave|Forest07: D saves A for SAVE 01 and no kill, both survive while C and B die|pvp-rescue
+ITEM-NEEDLE-SELF-RESCUE|P0|C|create team ready play result return_room leave|Forest07 2P: trap the player, press Ctrl to use Kim/Needle, verify self-rescue, one use, peer state and continued result|item-needle
+ITEM-SHIELD-BLOCK|P0|C|create team ready play result return_room leave|Forest07 2P: collect Khiên, take controlled hits, measure the exact KR protection/consumption/expiry rule, and verify the resulting trap/death state on both clients|item-shield
+ITEM-SENSOR-USE|P1|C|create team ready play result return_room leave|Forest07 2P: collect and use Sensor/La bàn, verify activation, duration/expiry, visible effect and peer synchronization|item-sensor
+ITEM-SCANNER-RUNTIME|P1|C|create team ready play quit_match|Forest07 2P: collect Scanner, reveal or detect a hidden item, verify range, consumption, peer view and round reset|item-scanner
+ITEM-BOND-TRAP-RUNTIME|P1|C|create team ready play quit_match|Forest07 2P: collect Bond/Trap family items, place them, trigger them with the peer, verify effect, expiry and charge consumption|item-bond-trap
+ITEM-OXYGEN-RUNTIME|P1|C|create team ready play result return_room leave|Hazard map 2P: collect Oxygen, survive the hazard, verify timer depletion, peer state and post-round reset|
+ITEM-POTION-RUNTIME|P2|C|create team ready play result return_room leave|Forest07 2P: collect Potion, apply it, verify state change, duration, consumption and relogin/reset|item-potion
+ITEM-VEHICLE-HIT|P1|C|create team ready play result return_room leave|Forest07 QA placement 2P: collect a vehicle, verify movement/boost, take one bomb hit and lose only the vehicle, then verify the next hit follows the normal death rule|item-vehicle
+ITEM-DART-RUNTIME|P1|C|create team ready play quit_match|Forest07 QA placement 2P: collect Dart, emit 127/sub0 and 138, verify peer 172 and keep the room alive|item-dart
+ITEM-SPRING-RUNTIME|P1|C|create team ready play quit_match|Forest07 QA placement 2P: collect Spring, emit 127/sub2, verify peer spring170 and keep the room alive|item-spring
+ITEM-DRILL-RUNTIME|P1|C|create team ready play quit_match|Forest07 QA placement 2P: collect Drill, clear the adjacent box with 127/sub3 and verify peer 170/sub3 without disconnect|item-drill
+ITEM-REMOTE-BOMB-RUNTIME|P1|C|create team ready play quit_match|Forest07 QA placement 2P: collect RemoteBomb, place it with the remote flag, detonate with 122 and verify peer 158|item-remote-bomb
+ITEM-NITRO-RUNTIME|P1|C|create team ready play result return_room leave|Vehicle map 2P: collect Nitro, verify boost, charge consumption, peer movement and reset|
+ITEM-FUEL-RUNTIME|P1|C|create team ready play result return_room leave|Vehicle map 2P: collect Fuel, consume it while mounted, verify fuel state and exhaustion|
+ITEM-HOLLOW-BOMB-RUNTIME|P1|C|create team ready play result return_room leave|Forest07 2P: collect HollowBomb, use it, verify its distinct blast/terrain behavior, peer state and charge reset|
+ITEM-COOKIE-ROLLER-RUNTIME|P2|C|create team ready play result return_room leave|Map with CookieRoller: collect and use it, verify movement effect, peer state and round reset|
 CAPTAIN-RESCUE|P0|C|create team ready play result return_room leave|Forest07: D rescues captain A for SAVE 01; red wins only when captain B falls|captain-rescue
 PVP-REWARDS|P0|C|create team ready play result return_room ready play result return_room leave|Forest07 twice; verify each result against the same match receipt|pvp
 RANKED-SUPER|P0|C|login create ready play result return_room leave|Đấu rank/Siêu cấp: ghép trận, luật và kết quả đúng, cập nhật hạng/điểm một lần, thoát và vào lại không mất trạng thái|

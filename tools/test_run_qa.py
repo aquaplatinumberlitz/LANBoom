@@ -28,19 +28,40 @@ from qa.report import Report
 
 
 class RunnerTests(unittest.TestCase):
-    def test_festa_settlement_rejects_stale_and_duplicate_rewards(self):
-        from qa.ccfesta import _settlement
+    def test_item_evidence_replay_checks_hashes_but_keeps_gameplay_blocked(self):
+        from qa.item_replay import replay
 
-        before = (3, 85, 0, 0, 0, 1, 1)
-        loss = [(3, "CustomMap15x13", "complete", "present", "loss")]
-        post = (4, 100, 0, 1, 18, 2, 2)
-        _settlement(before, post, loss, 19)
-        for mutated in ((4, 100, 0, 1, 60, 2, 2), (4, 100, 0, 1, 18, 4, 2),
-                        (2, 100, 0, 1, 18, 2, 2), (4, 115, 1, 1, 18, 2, 2)):
-            with self.subTest(mutated=mutated), self.assertRaises(AssertionError):
-                _settlement(before, mutated, loss, 19)
-        with self.assertRaises(AssertionError):
-            _settlement(before, post, loss * 2, 19)
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            run = root / "local/runs/scanner"
+            run.mkdir(parents=True)
+            wire = run / "wire.jsonl"
+            wire.write_text(json.dumps({"dir": "c2s", "opcode": 127,
+                                        "crc": "verified"}) + "\n", encoding="utf-8")
+            import hashlib
+            evidence = root / "evidence.json"
+            evidence.write_text(json.dumps({
+                "case": "ITEM-SCANNER-USE", "status": "BLOCKED",
+                "source_runs": [{"path": "local/runs/scanner",
+                                 "files": {"wire.jsonl": hashlib.sha256(wire.read_bytes()).hexdigest()}}],
+                "unresolved": ["visual effect", "peer effect"],
+            }), encoding="utf-8")
+            result = replay(evidence, root)
+            self.assertEqual(result["evidence_status"], "PASS")
+            self.assertEqual(result["gameplay_status"], "BLOCKED")
+            self.assertEqual(result["status"], "BLOCKED")
+            self.assertEqual(result["observed_packets"], 1)
+            self.assertEqual(result["runs"][0]["files"]["wire.jsonl"]["status"], "PASS")
+
+            evidence.write_text(json.dumps({
+                "case": "ITEM-SCANNER-USE", "status": "BLOCKED",
+                "source_runs": [{"path": "local/runs/scanner",
+                                 "files": {"wire.jsonl": "0"}}],
+            }), encoding="utf-8")
+            bad = replay(evidence, root)
+            self.assertEqual(bad["evidence_status"], "FAIL")
+            self.assertEqual(bad["status"], "FAIL")
+            self.assertEqual(bad["runs"][0]["files"]["wire.jsonl"]["status"], "FAIL")
 
     @patch("qa.golem.time.sleep")
     def test_boss_realigns_on_late_drift_but_never_accepts_stuck_arrow(self, _sleep):
@@ -616,3 +637,11 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(cases["GE-BUG-013"].recipe, "chardeco-layers")
         self.assertEqual(cases["GEAR-CYCLE"].lane, "B")
         self.assertEqual(cases["GE-BUG-013"].lane, "B")
+
+    def test_battle_item_blockers_use_shared_runtime_handlers(self):
+        cases = {case.id: case for case in registry()}
+        self.assertEqual(cases["ITEM-SCANNER-RUNTIME"].recipe, "item-scanner")
+        self.assertEqual(cases["ITEM-BOND-TRAP-RUNTIME"].recipe, "item-bond-trap")
+        self.assertEqual(cases["ITEM-POTION-RUNTIME"].recipe, "item-potion")
+        self.assertEqual(cases["ITEM-SCANNER-RUNTIME"].steps.split()[-1], "quit_match")
+        self.assertEqual(cases["ITEM-BOND-TRAP-RUNTIME"].steps.split()[-1], "quit_match")

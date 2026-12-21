@@ -1,10 +1,10 @@
 {
   "schema": "lanboom.golden_evidence.index.v1",
-  "generated_utc": "2026-12-12T12:48:00Z",
-  "owner": "agy",
+  "generated_utc": "2026-12-21T00:00:00Z",
+  "owner": "Codex",
   "kr_build": "KR 00967",
   "lanboom_baseline_commit": "1b14be10",
-  "codex_inbox_local": "local/golden-evidence/CODEX-INBOX.md",
+  "codex_inbox_local": "local/golden-evidence/CODEX-INBOX.md (historical; not a wait gate)",
   "research_state_local": "local/golden-evidence/RESEARCH-STATE.md",
   "total_discrepancies_filed": 16,
   "files": [
@@ -77,6 +77,27 @@
       "description": "UI L10n, ẩn tính năng Nexon cũ, scaling 2K, tray/launcher",
       "bytes": 3679,
       "sha256": "06eba4b0546178dd0f0ac7e38573bbfb1638e722c35372001e4ac2e56403b2ff"
+    },
+    {
+      "file": "item-runtime-evidence.json",
+      "priority": "P1",
+      "description": "Runtime item evidence with explicit unresolved gameplay claims",
+      "bytes": 1194,
+      "sha256": "fd334766d35a09342b87a738940537809c2c0a0902fe037eb4f5b585f95493e0"
+    },
+    {
+      "file": "item-runtime-sources.json",
+      "priority": "P1",
+      "description": "Independent static source metadata and limitations for item behavior",
+      "bytes": 4176,
+      "sha256": "9f06ee983fba1a7d1d6738f0b6fa9a7b039ceddc493eefe470a1a4206218998b"
+    },
+    {
+      "file": "item-support-audit.json",
+      "priority": "P1",
+      "description": "Static client-kind to server-wire-kind support audit and runtime case mapping",
+      "bytes": 5387,
+      "sha256": "4999ef990f40d1cf77d6b6119529d3aabf567bab973bfddfe98b511be868dab0"
     }
   ]
 }

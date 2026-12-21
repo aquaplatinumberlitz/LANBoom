@@ -95,6 +95,29 @@ có recipe chung phải ghi `NOT TESTED` hoặc `BLOCKED`; không dùng bằng c
 khác hash để đóng ca hiện tại. Chỉ sau khi nhóm này ổn định mới chuyển trọng tâm
 sang Shop, item và trang phục; kiểm tĩnh và hồi quy nhỏ vẫn chạy song song.
 
+### Item dùng trong trận trước Open Beta
+
+Không cần chơi thủ công từng SKU, nhưng cũng không đủ nếu chỉ thử một món. Bộ QA
+phải kiểm toàn bộ danh mục bằng catalog/static scan và chọn ít nhất một mẫu runtime
+cho từng cơ chế xử lý. Các ca bắt buộc đã đăng ký trong `tools/qa/cases.py`:
+
+| Ca | Mức | Cơ chế phải chứng minh |
+|---|---|---|
+| `ITEM-NEEDLE-SELF-RESCUE` | P0 | Bị kẹt → Ctrl dùng Kim tự thoát, trừ đúng một lượt, peer thấy trạng thái và trận tiếp tục |
+| `ITEM-SHIELD-BLOCK` | P0 | Đo đúng số lần chặn, tiêu hao và hết hiệu lực theo KR; trạng thái trap/death không nhân đôi ở peer |
+| `ITEM-SENSOR-USE` | P1 | Nhặt/dùng La bàn hoặc Sensor, hiệu ứng, thời hạn và hết hạn đồng bộ hai phía |
+| `ITEM-VEHICLE-HIT` | P1 | Nhặt xe, di chuyển/tăng tốc, một đòn làm mất xe, đòn sau theo quy tắc chết bình thường |
+| `ITEM-DART-RUNTIME` | P1 | Dùng Phi tiêu, phát `127/sub0` và `138`, peer nhận `172`, trận không văng |
+| `ITEM-SPRING-RUNTIME` | P1 | Dùng Spring, phát `127/sub2`, peer nhận `170/sub2`, trận không văng |
+
+Sau khi các mẫu P0/P1 trên PASS, dùng equivalence partitioning để rà các item còn
+lại theo lớp: tăng chỉ số (bom/lửa/giày), hành động (Kim), phòng thủ (Khiên),
+cảm biến (Sensor/La bàn), xe/thú cưỡi, cứu hộ và item đặc thù Monster/Boss.
+Mỗi lớp cần một mẫu cho spawn trong map, một mẫu dùng thực tế và một kiểm bất biến
+trước/sau. SKU cùng cơ chế và cùng mapping sprite được quét static; chỉ item có
+logic riêng, timing riêng hoặc opcode riêng mới cần thêm runtime case. Item chưa có
+fixture hoặc recipe phải giữ `BLOCKED`/`NOT TESTED`, không suy PASS từ catalog.
+
 - Theo rủi ro, ưu tiên văng, mất kết nối, sai giao dịch và chức năng nhiều phụ thuộc.
   Chia nhóm theo cơ chế xử lý, không chỉ theo tên tab. Kiểm đúng ý nghĩa: thắng vì
   hoàn thành mục tiêu; vật phẩm mua được phải gắn, dùng và tháo được.
@@ -111,6 +134,26 @@ sang Shop, item và trang phục; kiểm tĩnh và hồi quy nhỏ vẫn chạy 
   đạt sai, thay đổi lớn hoặc máy bỏ sót lỗi người chơi phát hiện. Không build lại hàng loạt.
 - Không soak dài, không crawler click tự do, OCR toàn màn hình liên tục hay dashboard riêng.
   Ghi rõ mẫu đã đo và tổ hợp chưa chạy, không cam kết tỷ lệ bắt lỗi khi chưa đo.
+
+### Chính sách coverage vật phẩm trong trận
+
+Không cần chạy một trận riêng cho mọi SKU nếu nhiều SKU dùng cùng một cơ chế. Trước
+khi mở Wine, phải kiểm **100% catalog**: ID, tên, giá, tiền tệ, nhóm, slot, điều kiện
+sở hữu, hạn thuê, sprite/mapping và trạng thái dữ liệu. Khi chạy runtime, kiểm **100%
+cơ chế khác nhau** bằng mẫu đại diện pairwise theo mode, map, người dùng và trạng thái
+phòng. Mỗi item vẫn có ca riêng nếu có opcode, timing/charge, expiry, giới hạn nhân vật
+hoặc mode, hiệu ứng peer, giao dịch, lịch sử crash/disconnect, hay hành vi đặc biệt mà
+mẫu khác không bao phủ.
+
+Mỗi mẫu runtime phải kiểm pickup → dùng → kết quả gameplay → góc nhìn peer (nếu có) →
+thắng/thua hoặc chết → relogin; thêm đường thất bại khi thiếu điều kiện, hủy hoặc dùng
+đúp. Không suy PASS cho toàn bộ SKU từ một sprite hoặc một item đại diện. Item chưa đủ
+oracle duration/expiry/peer giữ BLOCKED; thiếu pickup giữ BLOCKED theo harness và không
+được ghi thành FAIL gameplay giả.
+
+Các ca đã đăng ký nhưng chưa có recipe runtime hoặc fixture (hiện gồm Oxygen,
+Nitro, Fuel, HollowBomb và CookieRoller) phải dừng ở `NOT TESTED` trước khi mở
+Wine. Runner không được chạy chuỗi phòng chung rồi suy PASS từ việc vào trận.
 
 
 ### Quyền tự duyệt golden và tháo gỡ BLOCKED

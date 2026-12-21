@@ -859,7 +859,10 @@ fn schema1_corruption_or_upgrade_full_rejects_without_partial_columns_or_version
         db.prepare("SELECT idle_timeout_seconds FROM sessions")
             .is_err()
     );
-    db.pragma_update(None, "max_page_count", pages + 96)
+    // The migration fixture has grown with the F4/F6 schema.  Keep enough
+    // headroom for the full migration while retaining the first no-space
+    // attempt above as the failure check.
+    db.pragma_update(None, "max_page_count", pages + 1024)
         .unwrap();
     Store::migrate(&mut db, &temp.db()).unwrap();
     assert_eq!(old_idle_data(&db), before);
