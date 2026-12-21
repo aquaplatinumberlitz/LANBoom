@@ -59,6 +59,22 @@ về LuckyCard hoặc visual result. Report SHA-256
 dừng ở preflight do thiếu `unshare -Urn` và được giữ riêng, không tính là lỗi
 gameplay.
 
+### PVE-MOBS full F6 follow-up · current HEAD `b17ce957` · 21/12/2026
+
+Lượt `qa1227-pve-mobs-full-f6-r1` chạy lại cùng server/client/DB/fixture và
+LuckyCard bật. Trận đã hoàn tất semantic settlement: cả hai stream nhận
+`S→C 175` rồi `180`, DB ghi kết quả thắng `100/100`, và LuckyCard phát
+`S→C 584`, nhận `C→S 216`, ghi hai ledger `+1500`. Tuy nhiên runner lấy ảnh
+result quá muộn, sau khi client đã trở về sảnh; `panel-times.json` không có
+khung result hợp lệ nên `PVE-MOBS` giữ **BLOCKED visual/lifecycle** với lý do
+`late sampling missed PvE result`.
+
+Đây là bằng chứng semantic bổ sung, không phải PASS UI và không phải FAIL
+gameplay. Report SHA-256
+`1179d8c625b2f3353953e2b968b0aeeb1033910863a5586f5a4e892f6cbfb7b5` tại
+`local/runs/qa1227-pve-mobs-full-f6-r1/qa_report.json`; raw
+`settlement.json`, `f6-lucky-card.json` và `panel-times.json` được giữ nguyên.
+
 ### T1 hiện trạng sau item runtime probes · HEAD `4bacf2ec` · 21/12/2026
 
 Lượt `qa1221-item-t1-current-codex-r2` chạy lại trên archive RC4
