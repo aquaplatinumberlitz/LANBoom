@@ -9,6 +9,18 @@ Report JSON nằm tại `local/runs/qa1221-item-t1-current-codex-r2/qa_report.js
 đây chỉ là xác nhận T1 trên HEAD hiện tại, không nâng các ca runtime
 `BLOCKED`/`NOT TESTED` và không kế thừa PASS từ build lịch sử.
 
+### Item Shield runtime regression · HEAD `4bacf2ec` · 21/12/2026
+
+`qa1221-item-shield-regression-r2` chạy lại trên Wine thật bằng server archive
+SHA-256 `1c07cf784e7cc55655f0403dda1493bb6520b1dfac6c3c6376dc5b2d0adb1d88`
+và fixture SHA-256
+`bf73b4e6a798f7ec4f2695958cdc91ca83da130eb77fc600a09bb688eb2424ca`.
+`ITEM-SHIELD-BLOCK` **PASS**: Khiên chặn stream đầu khi đang armed; stream thứ
+hai sau hết hạn đi theo đường chết/settlement bình thường, không disconnect.
+Report SHA-256 `05d7236e7f6ee9dfdf756de1174c50e39d9594988750e84a96282e9fabda572c`.
+Đây là PASS cho cơ chế Khiên và fixture đã ghim, không suy rộng sang Sensor,
+Scanner hoặc các item khác.
+
 ### Item/catalog static regression · current HEAD `c6452771` · 21/12/2026
 
 Lượt `qa1221-item-static-current-codex-r1` chạy T1 trên archive
