@@ -4773,6 +4773,13 @@ luật, không phát PvP victory hay thưởng kép, rồi về lobby; UI anchor
 `747e01ede9b0944dbd2ba8920533ac5bc7b503f78c5067e113ac62edf4660748` tại
 `local/runs/qa1227-golem-guest-quit-followup-r1/`.
 
+`qa1227-boss-host-quit-followup-r1` đạt **BOSS-HOST-QUIT PASS**: guest tạo
+hit Boss trước khi host rời, tiếp tục hai hit từ cùng vị trí, HP được giữ đúng,
+không settlement thưởng sai và hai phía về lobby. CATALOG vẫn `373` map /
+`8.165` stock. Report SHA-256
+`8bd744a96bf8012a1748abd95e4c8b0494bf7d4429a8322617c0b7ef3f847e79` tại
+`local/runs/qa1227-boss-host-quit-followup-r1/`.
+
 `qa1227-boss-defeat-followup-r1` kiểm nhánh thua sau chuyển Boss → Golem và
 đạt **BOSS-DEFEAT PASS**: hai client cùng hoàn tất mười hit Boss, chuyển sang
 Golem, đặt bom tách nhau, nhận HELP marker/bảng thua và settlement đúng một
