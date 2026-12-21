@@ -19,6 +19,25 @@ oracle/fixture hiệu ứng; Oxygen, Nitro, Fuel/Oil, HollowBomb và CookieRolle
 **NOT TESTED** do thiếu fixture hợp lệ. Không dùng catalog PASS hoặc một sprite
 để suy ra runtime PASS cho toàn bộ danh mục.
 
+### PVE-BOSS runtime regression trên candidate 100 ms · HEAD `278603fa` · 21/12/2026
+
+Lượt đầu `qa1221-pve-boss-current-codex-r1` dùng nhầm bundle đóng gói
+`qa1220-f6-stage/BoomServer-Linux.tar.gz` (SHA-256
+`f914b6211f3235c1395381b7507534f302dd97b9aa429952c95440388e1613ed`). Bundle
+này không chứa `MonWarsBBR`, `MonGolem01` hay các map Monster; runner dừng ở
+oracle preview trước khi có trận. Đây là **FAIL harness/package**, không phải
+FAIL gameplay. Report SHA-256 `756aa8b7cbb6827afba46b7bf9ffa42885f7ed5e255a8a453669ce759f18ead4`.
+
+Lượt sạch `qa1221-pve-boss-current-codex-r2` dùng candidate có đủ map Monster
+SHA-256 `6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`,
+client `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`,
+DB `62215e10ea7d4597159f6e30cdd2ee84d0919933735e60ed2d30c24cdf5c80e8` và
+fixture `815114c2666480dabe9eaa0b320bc066d748707c5b1da9cbd65765c67d90d7d4`.
+CATALOG đạt `373` map / `8.165` stock; hai client chơi thật, ghi nhận 10 hit
+Boss, HP/result và chuyển sang Golem khớp hai phía. `PVE-BOSS` **PASS** trong
+phạm vi hash này. Report SHA-256
+`33a086408ffe1efb59532808bf47ec9adc1add09e49f1521a9e966987aac7b26`.
+
 ### T1 hiện trạng sau item runtime probes · HEAD `4bacf2ec` · 21/12/2026
 
 Lượt `qa1221-item-t1-current-codex-r2` chạy lại trên archive RC4
