@@ -5007,3 +5007,16 @@ Các kết quả trước ở hash khác không được kế thừa PASS; FAIL/
 vẫn giữ nguyên. Evidence mới nằm tại `local/runs/qa1222-ranked-current-r1/`
 và `local/runs/qa1227-tournament-r4-schema19/runtime/` (events SHA-256
 `72012fc5a592fd7b9ff19572192d9eb64b0ce75de029457b2bd91dcb117b2a5c`).
+
+### CAPTAIN-SIX current bundle retry · 22/12/2026
+
+`qa1222-captain-six-current-r1` chạy sáu client Wine thật trên cùng bundle
+order-fix và fixture schema 19 hiện hành. Forest07 Captain 2v2v2 hoàn tất đúng
+mục tiêu: hai đội trưởng bị loại, đội xanh thắng; sáu stream nhận result/panel,
+DB ghi một match `complete/elimination`, sáu ledger đúng `100/30`, không thưởng
+kép và toàn bộ client về sảnh. `CAPTAIN-SIX` **PASS** trong phạm vi hash này.
+Report SHA-256 `10c956866c8c5016e26b729dfa4a75877fc969845bcdc5d2481383a6ccb67c23`
+tại `local/runs/qa1222-captain-six-current-r1/qa_report.json`.
+
+FAIL/BLOCKED lịch sử của Captain-SIX vẫn được giữ; kết quả này không suy rộng
+sang Captain-SIX-CONTACT, Ready sớm, map khác hoặc client EN/KO.
