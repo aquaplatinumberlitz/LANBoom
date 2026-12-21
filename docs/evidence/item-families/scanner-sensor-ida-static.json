@@ -1,0 +1,49 @@
+{
+  "schema": "lanboom.item-scanner-sensor-ida-static.v1",
+  "source": "kr_runtime_static",
+  "status": "confirmed_static_candidate_runtime_unknown",
+  "client": {
+    "path": "/home/admin/boom/clients/kr-00967/CA.exe",
+    "sha256": "a52545c14b1fea423de655c3163d6360b628d61c1cd472b46fdbc8a9ffe15f4e",
+    "ida_database": "/home/admin/boom/repos/boomkr-re/out/kr-full.exe.i64"
+  },
+  "findings": {
+    "scanner_asset": {
+      "string": "Item/ItemScanner",
+      "address": "0x1745040",
+      "catalog_xref": "sub_11E9A20 @ 0x11e9f81"
+    },
+    "sensor_assets": [
+      {"string": "Item/ItemSensor", "address": "0x176c118"},
+      {"string": "Game/Sensor", "address": "0x176c128"},
+      {"string": "Game/Sensor_Alien", "address": "0x176c134"}
+    ],
+    "sensor_map_flag": {
+      "string": "kCPlayMap_IsShowSensorEffect",
+      "address": "0x17953a8",
+      "xref": "0x1262463"
+    },
+    "sensor_constructor": {
+      "function": "sub_EB2110",
+      "address": "0xeb2110",
+      "observations": [
+        "loads Item/ItemSensor twice for map-side state",
+        "installs Game/Sensor and five Game/Sensor_Alien assets",
+        "initializes a 300x300 local sensor render region"
+      ]
+    },
+    "related_wave_assets": [
+      "Wave/Itm_KartNitro",
+      "Wave/Itm_PutBond",
+      "Wave/Itm_PutTrap",
+      "Wave/Itm_UseBond",
+      "Wave/Itm_UseTrap",
+      "Wave/Ntc_KartRefuel"
+    ]
+  },
+  "limits": [
+    "IDA/static evidence does not establish Sensor duration, expiry, charge count, peer visibility or server authority.",
+    "IDA/static evidence does not establish Scanner runtime range beyond the separately pinned two-tile semantic run.",
+    "No runtime verdict is upgraded by this record alone."
+  ]
+}

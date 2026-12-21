@@ -21,6 +21,17 @@ Report SHA-256 `05d7236e7f6ee9dfdf756de1174c50e39d9594988750e84a96282e9fabda572c
 Đây là PASS cho cơ chế Khiên và fixture đã ghim, không suy rộng sang Sensor,
 Scanner hoặc các item khác.
 
+### Scanner/Sensor IDA static follow-up · KR 00967 · 21/12/2026
+
+Đã ghi bằng chứng tĩnh tự sở hữu tại
+[`evidence/item-families/scanner-sensor-ida-static.json`](../evidence/item-families/scanner-sensor-ida-static.json).
+IDA xác nhận asset `Item/ItemScanner`, `Item/ItemSensor`, `Game/Sensor`,
+`Game/Sensor_Alien`, cờ `kCPlayMap_IsShowSensorEffect` và constructor
+`sub_EB2110` khởi tạo vùng render Sensor 300×300. Bằng chứng này củng cố
+identity/asset mapping nhưng không chứng minh duration, expiry, charge, peer
+visibility hay server authority; `ITEM-SENSOR-USE` và `ITEM-SCANNER-RUNTIME`
+vẫn giữ **BLOCKED** cho đến khi runtime đo được các thuộc tính đó.
+
 ### Item/catalog static regression · current HEAD `c6452771` · 21/12/2026
 
 Lượt `qa1221-item-static-current-codex-r1` chạy T1 trên archive
