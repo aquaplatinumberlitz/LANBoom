@@ -4800,6 +4800,18 @@ Ba ca lifecycle tiếp theo được giữ nguyên kết quả chặn để khô
 Ba lượt này không mở trận hoặc không đủ oracle để chấm hành vi; không quy kết
 thành lỗi gameplay và không ghi đè các FAIL/BLOCKED lịch sử.
 
+Sau khi dùng golden `local/runs/qa-fixtures/four782-refs.json` đã có sẵn,
+`qa1227-pvp-quit-followup-r2` đạt **PVP-QUIT PASS**: host rời trận, vòng chỉ
+kết thúc khi điều kiện loại cuối xảy ra, bốn stream/UI và DB khớp. Report SHA-256
+`840281b8a6ed76cec83c8c447123b65cf7d038dd686237e6093caa52a4730490`.
+
+`qa1227-pvp-draw-followup-r2` đạt **PVP-DRAW PASS**: hai phía bị loại, hai
+lượt hòa, mỗi người nhận đúng một payment và bốn nhãn `HÒA` khớp golden. Report
+SHA-256 `1a55fdf91ad9afe7fc029bddbdb445eb5f0e14258086399824fba260a4edeba6`.
+Hai report nằm tương ứng trong `local/runs/qa1227-pvp-quit-followup-r2/` và
+`local/runs/qa1227-pvp-draw-followup-r2/`; các lượt r1 thiếu golden vẫn giữ
+nguyên lịch sử BLOCKED.
+
 `qa1227-boss-defeat-followup-r1` kiểm nhánh thua sau chuyển Boss → Golem và
 đạt **BOSS-DEFEAT PASS**: hai client cùng hoàn tất mười hit Boss, chuyển sang
 Golem, đặt bom tách nhau, nhận HELP marker/bảng thua và settlement đúng một
