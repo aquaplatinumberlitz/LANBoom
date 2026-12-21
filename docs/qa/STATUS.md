@@ -1,5 +1,15 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
+### Sensor runtime regression trên main `cccbfa49` · 21/12/2026
+
+`qa1221-main-sensor-r1` chạy bằng hai client Wine và fixture Sensor cô lập.
+`CATALOG` đạt `373` map / `8.165` stock. Runtime quan sát đủ sáu lần
+`127/sub0 kind=152`, charge cạn đúng sau lần thứ sáu, không disconnect; ảnh
+board trước/sau, peer capture và trạng thái sau 30 giây được giữ trong evidence.
+Chưa có golden KR xác nhận duration, expiry hoặc hiệu ứng nhìn từ peer nên giữ
+**BLOCKED**, không suy PASS từ việc packet và charge đã đúng. Report SHA-256
+`f6dd5c1a76936a0af5bcd7df7301aab9c7934a606b2a053e538b4f48c73cb966`.
+
 ### Item runtime probes trên main `cccbfa49` · 21/12/2026
 
 `qa1221-main-scanner-r1` chạy lại bằng Wine thật với namespace đúng và fixture
