@@ -41,7 +41,9 @@ chưa chứng minh được mệnh đề gameplay từ golden Namu bằng hành 
 | `qa1221-item-scanner-followup-r1` | `ITEM-SCANNER-RUNTIME` | dùng `kind=146`; chưa chứng minh đồ ẩn trong phạm vi 2 ô, reset và peer view | `d39d0409b02e80508b77b35deee45abdf0a9a9f80794b5a9dd2c2f4270a3e365` |
 | `qa1221-item-scanner-codex-r2` | `ITEM-SCANNER-RUNTIME` | **BLOCKED** — Wine thật với fixture semantic đã chứng minh ô ẩn cách 2 ô đổi trạng thái cục bộ (`target_delta_mean=8.016`), nhưng chưa đủ bằng chứng duration, reset vòng và hiệu ứng ở peer; report `99e02c6b8accca458aa6e09a14894963a496251113bbe7826dfaefdaae28e3a9`. |
 | `qa1221-item-bond-followup-r1` | `ITEM-BOND-TRAP-RUNTIME` | đặt/dùng Bond `kind=224`; chưa chứng minh slow, nước/Potion gỡ và đồng bộ peer | `2df93e56049453e28d1393f4c017012c43e40eadcd4af39955606c773ed9e17a` |
+| `qa1221-item-bond-codex-r1` | `ITEM-BOND-TRAP-RUNTIME` | **BLOCKED** — Wine thật đã ghi placement `139` và dùng Bond `kind=224`; chưa chứng minh trigger, slow/gỡ, expiry, charge hoặc peer view | `24d36dcfc7d2cdfb94fc19ff2ed0dbe8ab52829121da51d3bdafdbe93629194b` |
 | `qa1221-item-trap-followup-r1` | `ITEM-BOND-TRAP-RUNTIME` | đặt/dùng Trap `kind=225`; chưa chứng minh người đi qua bị nhốt, bom không gỡ, hai charge và cứu hộ | `8f9466079dbddb129162e351345c45e1c3086f34c144de5229026167ce3cea88` |
+| `qa1221-item-trap-codex-r1` | `ITEM-BOND-TRAP-RUNTIME` | **BLOCKED** — Wine thật đã ghi placement `139` và dùng Trap `kind=225`; chưa chứng minh người đi qua bị nhốt, bom không gỡ, hai charge, expiry hoặc peer view | `0d3b9cc2e575f0cfee9fd8ee559dc21ac9e2266bef71edd89a2bef3875028385` |
 
 Các lượt này chỉ đóng phần **đường packet và lifecycle không crash**. Bước tiếp theo
 là bổ sung route semantic trên fixture map có ô hộp/bẫy cố định, rồi chạy lại hai
