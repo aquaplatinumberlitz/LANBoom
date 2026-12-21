@@ -1,5 +1,14 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
+### T1 hiện trạng sau item runtime probes · HEAD `4bacf2ec` · 21/12/2026
+
+Lượt `qa1221-item-t1-current-codex-r2` chạy lại trên archive RC4
+`release-bundle-v1.0.2-rc4/BoomServer-Linux.tar.gz`: CATALOG **PASS** với 21
+map geometries và 8.165 stock rows, L10N **PASS**, Rust **PASS 46/46**.
+Report JSON nằm tại `local/runs/qa1221-item-t1-current-codex-r2/qa_report.json`;
+đây chỉ là xác nhận T1 trên HEAD hiện tại, không nâng các ca runtime
+`BLOCKED`/`NOT TESTED` và không kế thừa PASS từ build lịch sử.
+
 ### Item/catalog static regression · current HEAD `c6452771` · 21/12/2026
 
 Lượt `qa1221-item-static-current-codex-r1` chạy T1 trên archive
