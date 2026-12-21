@@ -153,6 +153,20 @@ vẫn đúng nhưng LuckyCard che result panel của B/C/D. Giữ nguyên verdic
 **BLOCKED** lịch sử cho full F6; control PASS này không thay thế nghiệm thu
 LuckyCard/result integration.
 
+### PVP-FOUR LuckyCard timing probe · candidate F6 · 21/12/2026
+
+Lượt `qa1226-pvp-four-lucky-autopick-r1` chạy lại cùng server/fixture F6 để
+kiểm giả thuyết driver bấm sớm. `CATALOG` đạt **PASS** và settlement PvP
+được ghi đủ `100/30/100/30`, nhưng sau khi chờ cửa sổ auto-pick, cả bốn ảnh
+result vẫn không đọc được; lượt này không ghi `C→S 216` hay grant LuckyCard.
+Report SHA-256 `82b14b88487a2a60d55adef97e3fda01a591b0587579bb90faafaaf3522081b3`
+tại `local/runs/qa1226-pvp-four-lucky-autopick-r1/`.
+
+Đây là **BLOCKED harness/timing**, không phải PASS hay FAIL gameplay mới.
+Thử nghiệm driver không được giữ lại trong source; các run LuckyCard cũ,
+semantic settlement và blocker visual lịch sử vẫn bất biến. Cần một ca riêng
+đo thời điểm result banner hoàn tất trước khi chấm lại overlay.
+
 ### Item/catalog static regression · HEAD `c8934c2a` · 21/12/2026
 
 Lượt `qa1221-item-full-static-r1` chạy T1 trên candidate server archive
