@@ -1,5 +1,28 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
+### Item runtime regression sau merge QA automation · HEAD `9fe3f723` · 21/12/2026
+
+`qa1221-item-vehicle-current-r2` chạy lại Vehicle trên Wine thật bằng archive
+`qa1221-item-vehicle-bspawn.tar.gz` (SHA-256
+`4ba0ab85c841367d053351fdba9599561d4b756062acbe2cc9ba9c1e8298c403`) và fixture
+SHA-256 `2da6233705dd780450ee27b2afc4fda298a8bdf357c078c848ed2cde1fa81bc5`.
+CATALOG đạt `373` map / `8.165` stock; pickup, di chuyển, mất vehicle sau hit
+đầu, chết theo hit kế và settlement đều **PASS**. Report SHA-256
+`d87ebdb1c34c933322daff201cb6c5e0d6e7e58872b4cc837e4eb7400052971f`.
+
+Lượt `qa1221-item-vehicle-current-r1` giữ **BLOCKED harness** do lần chạy đầu
+đã giữ trùng lease Wine bên ngoài runner; không dùng để chấm gameplay. Archive
+Dart/Spring B-spawn cũ cũng được giữ nguyên với các lượt preflight lỗi
+`qa1221-item-dart-current-r1/r2/r3` và `qa1221-item-spring-current-r1/r2/r3`.
+Sau khi tái đóng gói bản sao QA với manifest/mode đúng, hai lượt hiện tại đạt:
+
+| Run | Ca | Kết quả | Bằng chứng |
+|---|---|---|---|
+| `qa1221-item-dart-current-r4` | `ITEM-DART-RUNTIME` | **PASS** — pickup, `127/sub0 kind=143`, `138`, peer `172` | Report `e216a4ec02fb5d0be266192d40907de0a8a0b11291373eb03240b32eb6df8b3c`; archive `2c43e2baf05efd5261aa0784aa6e242fc7e938a07476e2ce553e723fa65e7436` |
+| `qa1221-item-spring-current-r4` | `ITEM-SPRING-RUNTIME` | **PASS** — pickup, `127/sub2`, peer `spring170` | Report `4eac6b50e6dfb01f3e3bfc8d7f09e446cfea9620ed16d99a749e25a5a954894a`; archive `c57ee77ff4f7b568c0d693e42d4dcdcdebfb5e521f2db09ad5ebc7a72fa38c96` |
+
+Các archive mới chỉ là bản sao fixture QA và không thay đổi client/server nguồn.
+
 ### Sensor runtime regression trên main `cccbfa49` · 21/12/2026
 
 `qa1221-main-sensor-r1` chạy bằng hai client Wine và fixture Sensor cô lập.
