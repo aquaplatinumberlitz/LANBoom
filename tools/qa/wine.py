@@ -1727,10 +1727,32 @@ class Batch:
                     and e.get("opcode") in (127, 139)]
         guest.snap("bond-trap-after-use")
         host.snap("bond-trap-peer-after-use")
+        # A fixture may provide a bounded peer route through the placed cell.
+        # Walk it as a QA-only semantic probe and retain the native trigger
+        # and peer evidence.  This does not infer PASS from a static claim;
+        # fixtures without the route keep the original placement-only scope.
+        oracle = self.cfg.get("semantic_oracle")
+        route = oracle.get("bond_trap_host_route") if isinstance(oracle, dict) else None
+        trigger_rows = []
+        if route:
+            trigger = self.mark(host.name, "bond-trap-trigger")
+            for key, duration in route:
+                if key == "sleep":
+                    time.sleep(float(duration))
+                else:
+                    host.hold(key, float(duration))
+                if key in {"Up", "Down", "Left", "Right"}:
+                    host.snap(f"bond-trap-route-{key.lower()}")
+            host.snap("bond-trap-trigger-after")
+            trigger_rows = self.events()[trigger:]
         save(self.dest / "bond-trap-observation.json", {
             "requests": requests,
             "group11_reports": [e for e in requests if e.get("item_kind") in {224, 225, 226, 227}],
             "peer_packets": [e for e in rows if e.get("event") == "native_tls_room_s2c"],
+            "trigger_route": route,
+            "trigger_events": trigger_rows,
+            "trigger_requests": [e for e in trigger_rows if e.get("event") == "native_tls_room_request"],
+            "trigger_peer_packets": [e for e in trigger_rows if e.get("event") == "native_tls_room_s2c"],
             "expected": {"kinds": [224, 225, 226, 227], "place_opcode": 139,
                          "unresolved": ["trigger", "effect", "expiry", "peer view", "charge"]},
         })

@@ -26,6 +26,27 @@ Lô `qa1221-item-bondtrap-head-codex-r1` dùng Bond archive cho ca kết hợp v
 dừng ở **FAIL harness** (`no game window`); giữ riêng, không dùng để kết luận
 gameplay và không ghi đè các BLOCKED trước đó.
 
+### Bond/Trap trigger route probe · HEAD `de7f2b44` · 21/12/2026
+
+Runner `tools/qa/wine.py` được bổ sung route semantic giới hạn: khi fixture
+khai báo đường đi, peer thật đi qua ô Bond/Trap đã đặt và runner lưu ảnh cùng
+packet trigger. Hai lượt Wine mới dùng server archive riêng và fixture không
+đụng dữ liệu nguồn:
+
+* `qa1221-item-bond-trigger-r1`: pickup `kind=224`, placement `139`, route
+  hoàn tất, quan sát một `S→C 170/departure170-19`; report SHA-256
+  `148ea76cf47a4b61adc094d61063cd1697028b737b4ea20600bf4d553c61c937`,
+  observation `6ee39e002290a06387ad193c7e96c315d55f62cce829b81c842a0567a8b8fa6d`.
+* `qa1221-item-trap-trigger-r1`: pickup `kind=225`, placement `139`, route
+  hoàn tất, cùng packet `170/departure170-19`; report SHA-256
+  `7148fabe73153fa48b735f899ee95722575d3670e806afe7f7a05902c3091dde`,
+  observation `da78a19b2edc5fd6e05e2d2fff9d5979b5fcbb553c69c8eb740e90b54fe7ca40`.
+
+Đây là bằng chứng peer đã đi qua route và server phát packet rời trạng thái,
+nhưng chưa chứng minh chắc chắn hiệu ứng Bond/Trap, thời hạn, số charge hoặc
+đồng bộ hình ảnh. Cả hai ca tiếp tục **BLOCKED**; không nâng PASS từ packet
+`170` hoặc ảnh đơn lẻ.
+
 ### PVP-FOUR LuckyCard control · current HEAD `e13db427` · 21/12/2026
 
 Lượt `qa1221-pvp-four-current-r3-core` chạy trên cùng candidate 100 ms với
