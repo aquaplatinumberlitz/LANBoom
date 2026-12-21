@@ -4260,3 +4260,8 @@ Lượt `qa1221-item-bond-main-r1` giữ nguyên **FAIL harness** do `AddrInUse`
 trước khi Ready; không tính là lỗi gameplay và không bị ghi đè. Rust item
 policy regression sau merge đạt **9/9 PASS**; bằng chứng server này không
 được dùng để nâng các verdict runtime trên.
+
+`qa1221-item-shield-main-r1` tiếp tục regression P0 trên cùng bundle sau merge:
+**PASS**. Khiên chặn đúng stream đầu khi đang armed, stream thứ hai sau thời
+gian ứng viên đi theo đường chết/kết quả thông thường và settlement hoàn tất.
+Report SHA-256 `dd631368932e187e88a5b2b191726be00c431600199f6a08376b51efd3744b4a`.
