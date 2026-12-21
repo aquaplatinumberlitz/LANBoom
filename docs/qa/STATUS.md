@@ -4543,3 +4543,15 @@ thêm fixture, oracle và ca runtime trước khi đưa weight khác 0.
 (`local/runs/qa1221-gebug015-runtime-codex-r1/qa_report.json`); QA phân loại
 lượt này là **BLOCKED / fixture-schema**, chưa có gameplay evidence để kết luận
 level/medal. Không lặp lại cùng DB cho đến khi fixture được migrate đúng schema.
+
+### GE-BUG-015 runtime regression after fixture repair · candidate current · 21/12/2026
+
+Đã tạo fixture mới từ `r34/test.sqlite`, chỉ chỉnh level player A/B thành `16/31`
+(vẫn giữ ledger/economy hợp lệ; DB SHA-256
+`5487dd15c19f87c9e9a549a24f28c264b74c5ea87d6122b20069401a21ca0e57`). Lượt
+`qa1221-gebug015-runtime-codex-r2` đạt `CATALOG PASS` và **GE-BUG-015 PASS**:
+hai client hiển thị room medal level 16 và item `1600040` level 31 khớp nhau,
+không văng hoặc mất đồng bộ. Report SHA-256
+`1e5e9a62a6a92215ef6d8025cdec7d20774d1aab17a2e401aa539e9ec2fbd515` tại
+`local/runs/qa1221-gebug015-runtime-codex-r2/`. Lượt r1 giữ nguyên raw
+`FAIL`/fixture-schema và không bị ghi đè.
