@@ -4920,3 +4920,14 @@ Kết luận hiện tại: WDA HTTP đã trả `/camarble2.pak`, nhưng resource
 client nhận dạng hoặc format pack chưa đúng. Không merge các patch `flag=0`
 hoặc alias; source đã trả về baseline. Control `BOOM_F6_DISABLED=camarble`
 vẫn PASS câu cá + logout/relogin và là đường chạy ổn định tạm thời.
+
+Probe `qa1227-plaza-fishing-logout-probe-bytecode-r1` đã thử cùng pack với
+Lua 5.0.3 bytecode (`e4cdeb4dd642ee2fb307b16ea5f9e630074df2d9820d9c8075db74ec63c42fd9`);
+modal vẫn tái hiện. Candidate tiếp theo bổ sung entry root canonical
+`CAMarble2(.luc/.lua)` (`qa1227-plaza-fishing-logout-probe-root-r1`, archive
+`e8ff7f01ff31aafe60cdb240dc1a6ba7bf370e16867a0f0af100161bd1926b29`) cũng
+giữ process sống và vẫn hiện modal. IDA xác nhận client đăng ký tên
+`CAMarble2.luc` tại WDA list `0x1A7CA40`; hai candidate này chỉ là thử nghiệm,
+không merge và không thay đổi verdict FAIL/BLOCKED.
+
+Follow-up bytecode contract probe `qa1227-plaza-fishing-logout-probe-bytecode-contract-r1` thử PAK chứa Lua 5.0.3 bytecode đã strip (SHA-256 bytecode `635ce13b95900eba4a3208144e3f2365294cba283b03c0311f6ff611bbd24d73`; server binary `adb18e128215e9ef0e71e4fbb1b2ad9ecf2c8c59ebb66e8fa121554804aff532`; archive `5822f8a11a7d093cf485cb45ba6eaca29951be1cc25eb0c5f7eab2ba09f3b1a4`). Client vẫn tải `/camarble2.pak`, nhưng modal `CAMarble2.luc` còn nguyên, process không thoát sau Back/Enter (`final_returncode=null`). Vì vậy loại trừ thêm giả thuyết source-vs-bytecode; không merge candidate và đã khôi phục `build_camarble2_pak_bytes()` về baseline stub. Blocker vẫn là client-side resource acceptance/pack contract hoặc state/asset phụ chưa tái dựng; control `BOOM_F6_DISABLED=camarble` giữ nguyên đường chạy ổn định.
