@@ -4239,3 +4239,24 @@ thiếu opcode `158`, không phải lỗi gameplay đã được chứng minh tr
 đây chúng có thể rơi vào chuỗi phòng chung và tạo PASS giả chỉ vì vào trận được.
 Không thay đổi verdict lịch sử; cần bổ sung fixture và recipe semantic riêng
 trước khi chạy runtime.
+
+### Item runtime rerun after QA automation merge · 21/12/2026
+
+Sau khi hợp nhất `main` vào nhánh F6 tại commit `6dc63b3f`, các recipe item
+dùng chung được chạy lại trên Wine thật trong `unshare -Urn`. `CATALOG` đạt
+PASS ở cả ba lượt (373 map, 8.165 stock rows).
+
+* `qa1221-item-sensor-main-r2`: **BLOCKED**, sáu lần `127/sub0 kind=152`,
+  không disconnect; chưa có golden KR đủ để kết luận duration, expiry và
+  hiệu ứng peer. Report SHA-256 `ef72f58cefb57091fedfbbaccd49cff0467b194fcc727e35297c30de58ab1818`.
+* `qa1221-item-scanner-main-r1`: **BLOCKED**, pickup/use `kind=146` và ảnh
+  semantic đã được ghi; range, duration, peer view và reset chưa có oracle.
+  Report SHA-256 `d6b9437154942b96c3a1ae942dc5da810c57307f1d7cadb844e560a57d7a7ef5`.
+* `qa1221-item-bond-main-r2`: **BLOCKED**, placement Bond/Trap được quan sát;
+  trigger, effect, expiry, peer view và charge chưa được chứng minh. Report
+  nằm trong `local/runs/qa1221-item-bond-main-r2/qa_report.json`.
+
+Lượt `qa1221-item-bond-main-r1` giữ nguyên **FAIL harness** do `AddrInUse`
+trước khi Ready; không tính là lỗi gameplay và không bị ghi đè. Rust item
+policy regression sau merge đạt **9/9 PASS**; bằng chứng server này không
+được dùng để nâng các verdict runtime trên.
