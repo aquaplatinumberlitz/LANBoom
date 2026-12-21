@@ -4750,3 +4750,11 @@ Build: client `a94eb884…`, pack `4b24d062…`, VI; report SHA-256
 `2f0117793b6cc7ab1eeb904b6cc9cdab783a385027fded890f885a303758da05` tại
 `local/runs/qa1227-golem-sync-followup-r2/`. Kết quả chỉ áp dụng cho bundle,
 fixture và client hash này; các FAIL/BLOCKED lịch sử vẫn giữ nguyên.
+
+`qa1227-boss-golem-followup-r1` tiếp tục ngay sau đó trên cùng bundle và
+fixture schema 19, đạt **BOSS-GOLEM PASS**: mười hit, HP/phase và Golem
+transition được hai client nhận đồng bộ, relay không mất gói, về lobby và DB
+hoàn tất. CATALOG vẫn `373` map / `8.165` stock. Report SHA-256
+`eccab8373b586844f9cc94aaaa2b894eba653c205e389f66644ca3b193c2f083` tại
+`local/runs/qa1227-boss-golem-followup-r1/`; verdict chỉ áp dụng cho hash hiện
+tại và không ghi đè các FAIL/BLOCKED lịch sử.
