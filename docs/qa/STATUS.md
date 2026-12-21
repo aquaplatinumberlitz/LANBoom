@@ -3507,7 +3507,11 @@ report SHA-256 `2e0c9fe1aa921d2787074b4bca5d4c95e232de7d43474fa935934b405310193b
 SHA-256 `96a8e8fd7c49f3281705cde49bbc906b44482f269dada839cdf3307e2d05f9e5`.
 Các PASS này chỉ áp dụng cho VI và bundle tương ứng; chưa suy rộng sang EN/KO,
 Windows, expiry hoặc mọi map. Potion chưa đóng: `qa1221-item-potion-current-r2`
-thoát S1 trước Ready, nên chưa có bằng chứng hành vi item.
+thoát S1 trước Ready, nên chưa có bằng chứng hành vi item. Log server cho thấy
+nguyên nhân là preflight từ chối `Floor F1 có ô hoặc item ngoài phạm vi`; do đó
+verdict tổng hợp là **BLOCKED (fixture/package)**, không phải lỗi gameplay Potion.
+Raw report `FAIL` vẫn giữ nguyên. Cần tạo fixture hợp lệ theo giới hạn Floor F1
+rồi mới chạy lại chuỗi nhặt → dùng → xóa Bond → relogin.
 
 ### Quyết định phạm vi item ingame trước Open Beta · 21/12/2026
 
