@@ -4204,3 +4204,12 @@ runtime events SHA-256 `31af50952c87e7bab810208b858d49986f0fccd8d477d4580beb535d
 server bundle SHA-256 `bcfc771d3e11d1cfb17ed3585f080eac28fbe256605a1651c5f9ff7e1bfb3f80`.
 Các FAIL lịch sử vẫn được giữ nguyên: nguyên nhân của lượt đó là allowlist telemetry
 thiếu opcode `158`, không phải lỗi gameplay đã được chứng minh trên build này.
+
+### Item runner guard · 21/12/2026
+
+Đã sửa runner để năm ca chưa có recipe/fixture (`ITEM-OXYGEN-RUNTIME`,
+`ITEM-NITRO-RUNTIME`, `ITEM-FUEL-RUNTIME`, `ITEM-HOLLOW-BOMB-RUNTIME` và
+`ITEM-COOKIE-ROLLER-RUNTIME`) dừng ở **NOT TESTED** trước khi mở Wine. Trước
+đây chúng có thể rơi vào chuỗi phòng chung và tạo PASS giả chỉ vì vào trận được.
+Không thay đổi verdict lịch sử; cần bổ sung fixture và recipe semantic riêng
+trước khi chạy runtime.

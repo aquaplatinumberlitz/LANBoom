@@ -60,6 +60,18 @@ BAG_PAGE_KEYS = {
     **{key: 10 for key in (1601684, 1601822, 1601825, 1601845, 1601847)},
 }
 
+# These cases are registered in the coverage matrix, but do not yet have a
+# semantic Wine recipe or a pinned fixture.  They must stop before opening a
+# client rather than falling through to the generic lifecycle walk: entering a
+# room without exercising the item would otherwise create a false PASS.
+ITEM_RUNTIME_NOT_IMPLEMENTED = {
+    "ITEM-OXYGEN-RUNTIME": "no hazard-map fixture or runtime recipe",
+    "ITEM-NITRO-RUNTIME": "no vehicle fixture or runtime recipe",
+    "ITEM-FUEL-RUNTIME": "no vehicle fixture or runtime recipe",
+    "ITEM-HOLLOW-BOMB-RUNTIME": "no authoritative fixture or runtime recipe",
+    "ITEM-COOKIE-ROLLER-RUNTIME": "no map fixture or runtime recipe",
+}
+
 
 def _targeted_ocr(frame, roi):
     """Read one Shop title region for the bounded Pet purchase probe.
@@ -4185,6 +4197,15 @@ class Batch:
         offset = self.mark("-", "start")
         audit_from = offset
         try:
+            if case.id in ITEM_RUNTIME_NOT_IMPLEMENTED:
+                reason = ITEM_RUNTIME_NOT_IMPLEMENTED[case.id]
+                save(dest / "not-tested.json", {
+                    "case": case.id,
+                    "status": "NOT TESTED",
+                    "reason": reason,
+                    "catalog_static_scan": "required separately",
+                })
+                return "NOT TESTED", reason
             unlock = case.recipe in {"room-medals", "level", "gold", "xu", "pet", "email", "toolbar", "choices", "all-label", "empty-bag", "profile-218", "profile-switch", "profile-remove", "decor-switch"}
             if unlock != self.cfg.get("unlock", False):
                 raise FileNotFoundError(

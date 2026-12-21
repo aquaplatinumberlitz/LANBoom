@@ -151,6 +151,10 @@ thắng/thua hoặc chết → relogin; thêm đường thất bại khi thiếu
 oracle duration/expiry/peer giữ BLOCKED; thiếu pickup giữ BLOCKED theo harness và không
 được ghi thành FAIL gameplay giả.
 
+Các ca đã đăng ký nhưng chưa có recipe runtime hoặc fixture (hiện gồm Oxygen,
+Nitro, Fuel, HollowBomb và CookieRoller) phải dừng ở `NOT TESTED` trước khi mở
+Wine. Runner không được chạy chuỗi phòng chung rồi suy PASS từ việc vào trận.
+
 
 ### Quyền tự duyệt golden và tháo gỡ BLOCKED
 
