@@ -5047,3 +5047,14 @@ nhãn kết quả/thanh toán đúng và DB chỉ ghi một settlement. Ca
 Report SHA-256 `26c012c8da60d86f618697f49b3afb25c25aa816d34f0020ee376099c3b9fb61`
 tại `local/runs/qa1222-captain-six-idle-current-r2/qa_report.json`. Giữ raw
 setup error r1 và các verdict lịch sử; chưa suy rộng sang map khác hoặc EN/KO.
+
+### PVP-COLORS current bundle retry · 22/12/2026
+
+`qa1222-pvp-colors-current-r1` chỉ lỗi fixture path trước runtime và được giữ
+riêng. Retry `qa1222-pvp-colors-current-r2` chạy Forest07 PvP bốn màu trên
+bundle hiện tại; thứ tự loại màu, UI anchors, action window, result/DB và
+thanh toán đều khớp. `PVP-COLORS` **PASS** trong phạm vi hash này.
+
+Report SHA-256 `169f074e13ba85e6a17e2ae039773a4b4d6ba5167984504a5cc5f6a305178fc0` tại
+`local/runs/qa1222-pvp-colors-current-r2/qa_report.json`; raw r1 và các
+FAIL/BLOCKED lịch sử vẫn giữ nguyên.
