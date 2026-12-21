@@ -59,6 +59,29 @@ bundle, DB schema 19 và CATALOG `373` map / `8.165` stock. `SHOP-OPEN` và
 `2f6061d3563d3b7181cc7c0392d54387d570ea736a603d90847bc3dcbacc75cd` và
 `3a7936f3b33b128c2c4f1fd4fc39a0b8cc57256f73824980757095bec814943d`.
 
+### Runtime follow-up sau lỗi thiếu result panel · 22/12/2026
+
+Runner `tools/qa/four.py` đã đổi cách chụp bảng kết quả: các client được lấy
+mẫu đồng thời, giữ ảnh trong bộ nhớ, chờ chữ số ổn định rồi mới ghi file. Điều
+này sửa lỗi harness làm mất ảnh ghế D ở lượt trước; không thay đổi protocol,
+gameplay hay oracle. Unit runner đạt `38/38 PASS`.
+
+Trên bundle server `qa1227-f6-orderfix-package-r2.tar.gz`, client 100 ms và
+fixture schema 19 hiện hành:
+
+* `qa1222-panels-r1` đạt **CAPTAIN-DUO PASS** với UI, action window và DB.
+  Report SHA-256 `4943d0a26e3a33920b47af1c9f73e5884cb0d580bbd753cfde079362687d7d72`.
+* Cùng lô, `PVP-SIX` **FAIL harness** trước gameplay ở `D: expected room` khi
+  vào phòng. Không dùng lượt này để kết luận panel sáu người; giữ FAIL riêng,
+  cần sửa lifecycle vào phòng trước khi chạy lại.
+* `qa1222-boss-loss-r1` đạt **BOSS-LOSS-HOST PASS** và
+  **BOSS-LOSS-GUEST PASS**: chuyển Boss → Golem, người còn lại thua thật,
+  HELP/result/DB settlement đúng một lần. Report SHA-256
+  `ee319ecd3812ad7e30c85c2fc55ee22b6cd5ad17228c9bb9092f0eed06f96f17`.
+
+Các verdict chỉ áp dụng cho đúng hash bundle/client/fixture trên; không ghi đè
+FAIL/BLOCKED lịch sử hoặc suy rộng sang sáu ghế.
+
 ### PVP-FOUR full F6 result-settle rerun · 21/12/2026
 
 `qa1227-pvp-four-orderfix-r4-settle4` chạy bốn client Wine thật trên bundle
@@ -4935,3 +4958,52 @@ Follow-up bytecode contract probe `qa1227-plaza-fishing-logout-probe-bytecode-co
 Control probe `qa1227-plaza-fishing-logout-probe-attendance-control-r1` reused the exact known-good `AttendanceKing` Lua payload under `Quest/cCAMarble2*` names (server binary `46aee7487a0f95a7472d0df924918e4764533bb852c389bdec9dd3f3fc7ce189`, archive `f7b64925207838c32b8f5248503cc4f4b4249063b6cdcff4137c305d83bae04c`). `/camarble2.pak` was served and the client still showed `CAMarble2.luc`; `final_returncode=null`. This rejects the Lua script body/bytecode contract as the primary cause. The candidate was not merged and `build_camarble2_pak_bytes()` is back at the baseline stub. Remaining investigation must target CAMarble-specific WDA metadata/assets or client state, with no further script variants until such evidence exists.
 
 Follow-up `qa1227-plaza-fishing-logout-probe-multi-entry-r1` thử PAK CAMarble chứa đồng thời bốn nhóm canonical mà IDA đăng ký (`CAMarble2`, `CAMarble3`, `CAMarble4`, `CAMarbleLobby2`, mỗi nhóm `.luc/.lua` và root). Package manifest verification PASS; archive SHA-256 `79e8228f40c00cee31a7927cd6229858a2d028f0509e9ea9b05a87c16fff85aa`. Runtime vẫn chỉ nhận `/camarble2.pak`, modal `CAMarble2.luc` còn nguyên và process không thoát (`final_returncode=null`). Candidate không merge; source đã khôi phục baseline. Bằng chứng này loại trừ giả thuyết thiếu sibling entries trong cùng PAK. Không tiếp tục tạo thêm biến thể PAK nếu chưa có asset/metadata nguyên bản mới.
+
+IDA follow-up trên cùng `kr-full.exe.i64` (instance `9c422b746991`) xác nhận client đăng ký `CAMarble2.luc` qua `sub_436FD0` và `CAMarbleLobby2` qua `sub_437060`; `sub_D7D480` chỉ mở luồng CAMarble khi registry tìm thấy đúng resource, còn `sub_72BBF0`/`sub_BCB0B0` hiển thị `OpenErrCAMarble` khi kiểm tra đó thất bại. `sub_13B6900`/`sub_13B5750` xác nhận đường WDA phải nhận dạng gói `PACK0001` rồi mount cặp `.idx`/`.idd`; đây là contract tĩnh, chưa phải oracle runtime cho candidate. Vì vậy các probe trước đã đi đúng hướng điều tra resource acceptance, nhưng chưa có căn cứ để tạo fixture hoặc nâng PASS. Giữ `FAIL/BLOCKED`, không thêm biến thể script/Pак cho đến khi có bằng chứng metadata/asset hoặc ghi nhận chính xác response write của HTTP listener.
+
+Hai candidate lifecycle tiếp theo thử hủy `S→C 273` đang chờ khi nhận các biến thể exit `79/86`. Candidate archive `qa1227-camarble-cancel-r1` (SHA-256 `5f574ff0f9fb9f55251131c55cd18a4d8ff1db1e48f05149df35dd5021be1674`) và `qa1227-camarble-cancel-r2` (SHA-256 `bd6d82f528b8c228141e112d5da66e075925dc574ca674708968aefdc0fcec10`) đều chạy Wine thật nhưng vẫn tái hiện `CAMarble2.luc`, `final_returncode=null`; log không ghi nhận nhánh hủy trước khi modal xuất hiện. Regression `kr-service` sau bản vá thử nghiệm đạt `48 passed, 1 ignored`, nhưng vì runtime không cải thiện nên toàn bộ hunks lifecycle đã revert khỏi source. Không merge candidate; blocker vẫn là resource/asset contract của CAMarble hoặc trạng thái client, không phải bằng chứng đủ để sửa thứ tự logout.
+
+Control package follow-up `qa1227-plaza-fishing-package-f6-r1` đã chạy một lần có giới hạn với gói F6 `qa1220-f6-stage/LANBoom-Linux.tar.gz` (SHA-256 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`) thay cho gói cũ `qa1217-v13-package` (SHA-256 `95d411566146a026d1d81bda3ef3a657be222588f985b1a276f79a55bbabf9b3`). Gói F6 ghép hoàn chỉnh có ba entry tĩnh `Quest/cCAMarble2`, `.luc`, `.lua`, mỗi entry là stub `function Init() return 0 end` và manifest/build hash `0226419340b7c897a71cb329dde9d0794bffc0523c79c86290ff2a3a7589afd1` / client `a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`. Runtime vẫn hiện modal `CAMarble2.luc`; ba lần xác nhận và `Return` đều giữ process sống (`final_returncode=null`). Report SHA-256 `c473f9b785be4d48730cabed87d056e84338bf19e4512c2462861576e79bd190` tại `local/runs/qa1227-plaza-fishing-package-f6-r1/PLAZA-FISHING/1/logout-probe.json`. Bằng chứng này loại trừ riêng giả thuyết “chỉ thiếu entry tĩnh trong gói F6”, nhưng chưa xác định byte-level WDA acceptance; giữ `FAIL`, không merge và không suy ra lỗi của các mode khác.
+
+### PVP-SIX room-entry retry · 22/12/2026
+
+Lượt `qa1222-pvp-six-r1` vẫn giữ **FAIL harness/lifecycle** ở `D: expected
+room`; ảnh cuối cho thấy D vào phòng muộn, nhưng lượt đó dừng trước gameplay.
+Không dùng nó để kết luận PVP-SIX.
+
+Retry giới hạn `qa1222-pvp-six-r2` dùng cùng bundle
+`qa1227-f6-orderfix-package-r2.tar.gz` (server SHA-256
+`6e9490c730df437b643dfd870c9a49218e99f58247195ef3f5bee338c63972bd`), client
+100 ms, fixture schema 19 hiện hành. Cả sáu client vào phòng và chơi Forest07
+2v2v2 thật; bốn lần tự loại theo thứ tự, sáu stream nhận result, ảnh nhãn/tiền
+đọc được, DB ghi một match `complete/elimination` và sáu ledger đúng
+`100/30`, sau đó tất cả về sảnh. `PVP-SIX` **PASS** trong phạm vi hash này.
+Report SHA-256 `b34f667129a11d228b900f87f7aa0e2c25ebaaf0d776f729ef643e82a490ecb0`
+tại `local/runs/qa1222-pvp-six-r2/qa_report.json`.
+
+Kết quả này chỉ sửa kết luận của lượt retry hiện tại; FAIL r1 và mọi
+FAIL/BLOCKED lịch sử vẫn được giữ nguyên. Tiếp theo ưu tiên kiểm lại Rank và
+Tournament trên đúng bundle hiện tại, rồi mới mở rộng các ca Shop/item.
+
+### Current bundle multiplayer retry · 22/12/2026
+
+Sau khi `PVP-SIX` retry đạt PASS, đã chạy lại Rank và Tournament trên cùng
+bundle server `qa1227-f6-orderfix-package-r2.tar.gz` (SHA-256
+`6e9490c730df437b643dfd870c9a49218e99f58247195ef3fbee338c63972bd`), client
+100 ms `a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`,
+VI, DB schema 19.
+
+* `qa1222-ranked-current-r1`: Rank queue → bot room → Ready → trận thật →
+  `175/180`, kết quả UI, logout/relaunch và sidecar giữ ELO `1000 → 983`,
+  một history, không thưởng kép. Đây là **PASS_CORE / RELOGIN_PASS** cho một
+  người chơi với bot trên hash hiện tại; chưa thay thế yêu cầu full multiplayer
+  Rank thắng/thua nhiều người hoặc mùa/promotion.
+* `qa1222-tournament-current-r1`: mở `TournamentElim695`, nhận `519`, vào
+  trận hai stream, đặt bom, `175/180`, kết quả và thoát sạch. Đây là
+  **PASS_CORE round-0** trên hash hiện tại; chưa đóng full QF/SF/Final,
+  champion, reward và reconnect trên chính hash này.
+
+Các kết quả trước ở hash khác không được kế thừa PASS; FAIL/BLOCKED lịch sử
+vẫn giữ nguyên. Evidence mới nằm tại `local/runs/qa1222-ranked-current-r1/`
+và `local/runs/qa1227-tournament-r4-schema19/runtime/` (events SHA-256
+`72012fc5a592fd7b9ff19572192d9eb64b0ce75de029457b2bd91dcb117b2a5c`).
