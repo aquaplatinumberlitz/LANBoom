@@ -84,6 +84,19 @@ trình tự; `PVE-BOSS` đạt **PASS** trong phạm vi hash hiện tại. Repor
 `8defa6c95df189949ea1b773b5f93bf9012ffeeb32b678bb8222c30f9e6c80f5` tại
 `local/runs/qa1227-pve-boss-full-f6-r1/qa_report.json`.
 
+### PVP-FOUR full F6 follow-up · current HEAD `b17ce957` · 21/12/2026
+
+Lượt `qa1227-pvp-four-full-f6-r1` chạy bốn client trên cùng candidate F6 và
+fixture `four782`. Trận Forest07 hoàn tất semantic settlement: hai người thắng
+`100/100`, hai người thua `30/30`, cả bốn stream nhận kết quả và DB ghi đúng
+một trận. LuckyCard cũng ghi nhận một claim `+1500` có idempotency key hợp lệ.
+Tuy nhiên bảng result của B/C/D bị LuckyCard/transition che trước khi runner
+đọc được golden UI; ca giữ **BLOCKED visual/lifecycle**, không phải FAIL PvP
+lõi. Report SHA-256
+`379f570368da108582e50fc0df2ffb62feb3ca55c2c066da728a5fae814ecd4d` tại
+`local/runs/qa1227-pvp-four-full-f6-r1/qa_report.json`. Đây là cùng họ blocker
+với `PVE-MOBS` full F6; các PASS core chạy với LuckyCard tắt vẫn được giữ riêng.
+
 ### T1 hiện trạng sau item runtime probes · HEAD `4bacf2ec` · 21/12/2026
 
 Lượt `qa1221-item-t1-current-codex-r2` chạy lại trên archive RC4
