@@ -233,6 +233,11 @@ không chứng minh được các SKU dùng chung một đường xử lý. Thay
    item map-specific phải được kiểm trên map sinh ra nó. Provenance ứng viên
    nằm ở `docs/qa/golden/item-runtime-sources.json`; chưa có bằng chứng runtime
    thì giữ `BLOCKED`.
+   `ItemPotion` (kind `147`) hiện chỉ có bằng chứng catalog/drop. Nó chưa có
+   `ItemUseKind`, parser `127/sub0` hoặc policy charge trong server battle hiện
+   tại, nên không được ép vào fixture trận để tạo PASS giả. Giữ kiểm dữ liệu
+   Shop/drop và mở ca runtime riêng chỉ khi có bằng chứng client KR về một
+   đường packet/effect hợp lệ.
 4. **Biến thể còn lại:** những SKU chỉ khác sprite, tên, màu hoặc thời hạn có
    thể dùng pairwise representative sau khi catalog và ánh xạ sprite đã PASS.
    Mỗi nhóm vẫn phải có một SKU vĩnh viễn, một SKU thuê/hết hạn (nếu có), một
