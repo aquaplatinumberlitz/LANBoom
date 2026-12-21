@@ -7,6 +7,8 @@ Lượt `qa1221-item-full-static-r1` chạy T1 trên candidate server archive
 với `373` map geometries và `8.165` stock rows; L10N đạt **PASS** giới hạn
 giao diện tĩnh; Rust đạt **PASS 46/46** regression được runner chọn. Report
 SHA-256 `89e17bd0fc68aeb58b3ffe3aa3a9ead3f23f29f17e813d4ba457b6936ddbbe72`.
+Kiểm tra bộ công cụ sau đó đạt `test_kr_pack_items 10/10`,
+`tools.test_run_qa 36/36`, và `check_docs.py OK`.
 Đây là bằng chứng dữ liệu/lint/server, không nâng các ca runtime item đang
 `BLOCKED` hoặc `NOT TESTED` thành PASS.
 
