@@ -1,5 +1,24 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
+### PVP-FOUR LuckyCard control · current HEAD `e13db427` · 21/12/2026
+
+Lượt `qa1221-pvp-four-current-r3-core` chạy trên cùng candidate 100 ms với
+LuckyCard tắt bằng `BOOM_F6_DISABLED=luckycard`, để tách lỗi overlay khỏi lõi
+trận. CATALOG đạt **PASS** (`373` map geometries, `8.165` stock rows); bốn
+client chơi Forest07, nhận đủ `S→C 175` và `180`, action window/UI anchors,
+settlement và ledger DB đúng, không thưởng kép. Ca `PVP-FOUR` đạt **PASS**
+trong phạm vi core gameplay này. Client/pack/server/companion hashes lần lượt
+`a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`,
+`0226419340b7c897a71cb329dde9d0794bffc0523c79c86290ff2a3a7589afd1`,
+`6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`,
+`420d8768d8c13341be7e73b9a4a1d6f020f1bc57bd5c1a77983f26b72f54cf62`;
+report SHA-256 `c43f9235ce24b5921dcff0471573b2dff8a3b57a46a06c13eb56233bc87c0229`.
+
+Lượt đầy đủ `qa1221-pvp-four-current-r2` tái hiện blocker visual: settlement
+vẫn đúng nhưng LuckyCard che result panel của B/C/D. Giữ nguyên verdict
+**BLOCKED** lịch sử cho full F6; control PASS này không thay thế nghiệm thu
+LuckyCard/result integration.
+
 ### Item/catalog static regression · HEAD `c8934c2a` · 21/12/2026
 
 Lượt `qa1221-item-full-static-r1` chạy T1 trên candidate server archive
