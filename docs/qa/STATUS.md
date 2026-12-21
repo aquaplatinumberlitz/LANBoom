@@ -4881,3 +4881,21 @@ hoàn tất. CATALOG vẫn `373` map / `8.165` stock. Report SHA-256
 `eccab8373b586844f9cc94aaaa2b894eba653c205e389f66644ca3b193c2f083` tại
 `local/runs/qa1227-boss-golem-followup-r1/`; verdict chỉ áp dụng cho hash hiện
 tại và không ghi đè các FAIL/BLOCKED lịch sử.
+
+
+### PLAZA-FISHING / CAMarble logout follow-up · 21/12/2026
+
+Trên bundle hiện tại, gameplay câu cá vẫn đạt: vào Pond1, cast → bite → catch,
+`+500 Lucci`, lần kéo thứ hai không nhân đôi thưởng. Khi CAMarble bật, logout
+hiện modal `CAMarble2.luc` và game không thoát: `qa1227-plaza-fishing-current-r1`
+và candidate gửi sync một lần đều **FAIL**. Control `BOOM_F6_DISABLED=camarble`
+đạt đầy đủ câu cá + logout/relogin.
+
+Candidate `qa1227-f6-camarble-order-r1.tar.gz` (server binary
+`boom-server` SHA-256 `b0371dd336f8cea76cc193e77f9a9a0131ff34b0f6f6efd2c0bdb74d95c4ed1c`,
+archive SHA-256 `931744e23711bc87d042a9f953ffbe813f535b35f1a6256d06b30cc966ef7df8`)
+đã trì hoãn `S→C 273` tới sau HTTP `/camarble2.pak`; log xác nhận thứ tự đã
+đúng, nhưng `qa1227-plaza-fishing-camarble-order-r4` vẫn **FAIL** với cùng
+modal. Điều này loại trừ replay/ordering đơn thuần; còn nghi vấn format hoặc
+script stub `.luc` không được client thực thi. Không nâng PASS, không ghi đè
+FAIL lịch sử. Evidence tại `local/runs/qa1227-plaza-fishing-camarble-order-r4/`.
