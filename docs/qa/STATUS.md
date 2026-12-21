@@ -1,5 +1,21 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
+### PVP-FOUR full F6 result-settle rerun · 21/12/2026
+
+`qa1227-pvp-four-orderfix-r4-settle4` chạy bốn client Wine thật trên bundle
+LuckyCard order-fix SHA-256 `6e9490c730df437b643dfd870c9a49218e99f58247195ef3f5bee338c63972bd`,
+DB schema 19 fixture SHA-256 `ec329ee21157893c2708f9d32b72ac376689eabb02791903296fab9f1b064eed`.
+Forest07 hoàn tất hai thắng `100/100`, hai thua `30/30`; bốn stream nhận
+`175 → 180`, ảnh result đọc đủ chữ số và DB ghi đúng một settlement. `PVP-FOUR`
+**PASS** trong phạm vi hash này. Report SHA-256
+`8abc0226cb6bcf88daf39803e5b2d0ac730bb58d7d967442b8f036518df11970` tại
+`local/runs/qa1227-pvp-four-orderfix-r4-settle4/qa_report.json`.
+
+Runner `tools/qa/four.py` đã bổ sung giải mã digit 0–9 và chờ ba mẫu result
+liên tiếp ổn định trước khi chốt ảnh; unit runner vẫn `38/38 PASS`. Hai lượt
+r4 dùng fixture schema 13 dừng ở preflight `Error::Schema`, được giữ riêng và
+không tính là FAIL gameplay.
+
 ### Chính sách coverage item hiện hành · HEAD `0fd7f453` · 21/12/2026
 
 Đối với item dùng trong trận, không chạy runtime thủ công từng SKU. Trước mỗi
@@ -74,6 +90,17 @@ gameplay. Report SHA-256
 `1179d8c625b2f3353953e2b968b0aeeb1033910863a5586f5a4e892f6cbfb7b5` tại
 `local/runs/qa1227-pve-mobs-full-f6-r1/qa_report.json`; raw
 `settlement.json`, `f6-lucky-card.json` và `panel-times.json` được giữ nguyên.
+
+Lượt `qa1227-pve-mobs-full-f6-r2-settle` chạy lại trên bundle order-fix SHA-256
+`6e9490c730df437b643dfd870c9a49218e99f58247195ef3f5bee338c63972bd` và DB
+schema 19 fixture SHA-256 `62215e10ea7d4597159f6e30cdd2ee84d0919933735e60ed2d30c24cdf5c80e8`.
+Runner mới lấy được các khung result trong cả chuỗi Monster; hai client ghi nhận
+spawn/AI, damage sync, nhánh thắng/thua, `175 → 180`, settlement và trở về sảnh.
+`PVE-MOBS` **PASS** trong phạm vi hash này. Report SHA-256
+`1ae000dcf4e24c16aef73e9e1d15263fbbca5671463e0d472547184666d6e6fd` tại
+`local/runs/qa1227-pve-mobs-full-f6-r2-settle/qa_report.json`. Bằng chứng LuckyCard
+không phát sinh ledger trong lượt này, vì vậy verdict này không thay thế các ca
+LuckyCard riêng.
 
 ### PVE-BOSS full F6 runtime regression · current HEAD `b17ce957` · 21/12/2026
 

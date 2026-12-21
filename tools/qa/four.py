@@ -486,8 +486,19 @@ def digit(frame, x, y):
     points = ((2, 0), (0, 2), (5, 2), (2, 4), (0, 6), (5, 6), (2, 8))
     bits = "".join("1" if min(frame.getpixel((x + i, y + j))[:2]) > 123 else "0"
                    for i, j in points)
-    return {"0000000": " ", "1110111": "0", "0010010": "1",
-            "1011101": "2", "1011011": "3"}.get(bits, "?")
+    return {
+        "0000000": " ",
+        "1110111": "0",
+        "0010010": "1",
+        "1011101": "2",
+        "1011011": "3",
+        "0111010": "4",
+        "1101011": "5",
+        "1101111": "6",
+        "1010010": "7",
+        "1111111": "8",
+        "1111011": "9",
+    }.get(bits, "?")
 
 
 def gold_text(frame, units, y):
@@ -684,10 +695,10 @@ def eliminate_teams(batch, seats, start, captain, colors):
 
 
 def return_to_room(batch, seats, start):
-    time.sleep(2)
-    # A LEVEL UP animation can obscure one client's rows despite a valid
-    # result header. Capture everyone first; retry only unreadable frames,
-    # never a readable score that disagrees with the expected value.
+    # The native result banner can be shorter than two seconds, especially
+    # when another seat receives the LuckyCard dialog. Capture immediately
+    # after S->C 175 and retry only unreadable frames; an initial sleep here
+    # loses valid result panels before the harness can inspect them.
     obscured = []
     for who in seats:
         frame = who.frame()
@@ -698,6 +709,13 @@ def return_to_room(batch, seats, start):
             who.click(324, 420)
             time.sleep(1.0)
             frame = who.frame()
+        # Result digits animate upward. Keep the immediate frame as evidence,
+        # then let the counter settle before saving the authoritative result
+        # image used by label/payment checks. This bounded delay is shorter
+        # than the result window and avoids reading 3 while 30 is still rising.
+        if readable_result(who, frame):
+            who.snap("result-early", frame)
+            frame = settle_result_digits(who, frame)
         if readable_result(who, frame):
             who.snap("result", frame)
         else:
@@ -735,6 +753,43 @@ def readable_result(who, frame):
     return who.visible("result", frame) and all(
         "?" not in value for pair in scores(frame) for value in pair
     )
+
+
+def settle_result_digits(who, frame, *, timeout=1.8):
+    """Wait for the native reward counter to stop animating before capture."""
+    started = time.monotonic()
+    previous = result_signature(who, frame)
+    stable = 0
+    latest = frame
+    while time.monotonic() - started < timeout:
+        time.sleep(.12)
+        latest = who.frame()
+        if lucky_card_overlay(latest):
+            who.snap("lucky-card", latest)
+            who.click(200, 350)
+            time.sleep(.8)
+            who.click(324, 420)
+            time.sleep(.25)
+            latest = who.frame()
+        current = result_signature(who, latest)
+        if current is not None and current == previous:
+            stable += 1
+            if stable >= 3:
+                return latest
+        else:
+            previous = current
+            stable = 0
+    return latest
+
+
+def result_signature(who, frame):
+    if not readable_result(who, frame):
+        return None
+    amounts = [gold_text(frame, 493, 154 + 25 * i) for i in range(4)]
+    amounts.append(gold_text(frame, 486, 365))
+    if any("?" in value for value in amounts):
+        return None
+    return tuple(tuple(row) for row in scores(frame)), tuple(amounts)
 
 
 def lucky_card_overlay(frame):
