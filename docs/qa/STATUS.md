@@ -4288,3 +4288,27 @@ policy regression sau merge đạt **9/9 PASS**; bằng chứng server này khô
 **PASS**. Khiên chặn đúng stream đầu khi đang armed, stream thứ hai sau thời
 gian ứng viên đi theo đường chết/kết quả thông thường và settlement hoàn tất.
 Report SHA-256 `dd631368932e187e88a5b2b191726be00c431600199f6a08376b51efd3744b4a`.
+
+### PvP four-seat rerun và phạm vi item runtime · HEAD `abb22df9` · 21/12/2026
+
+`qa1221-priority-pvp-four-current-r1` chạy trên candidate 100 ms với server
+SHA-256 `6edac8b39bdb9cbd4d59ea52d4378e250d5d519481ed5f43a0dec04ea245bb23`
+và fixture SHA-256
+`a298b29a56363a11ef69b29a04057f22aea2f3dc317e508da1bc80c16cfa19d`. Hai đội
+đã chơi đủ chuỗi loại người chơi, nhận `175/180`, settlement, ledger `30/30`
+và `100/100` đều đúng. Tuy nhiên chỉ client A còn ảnh bảng kết quả; B, C, D
+đã ở lobby khi runner chụp (`049-A-result.png`, `051-B-overlay.png`,
+`052-C-overlay.png`, `053-D-overlay.png`). Verdict giữ **BLOCKED** với lý do
+`semantic settlement passed but result visual unavailable: B, C, D`. Chưa kết
+luận đây là lỗi client hay tương tác LuckyCard; cần một lượt kiểm soát có mốc
+chụp sớm hơn/không LuckyCard trước khi sửa runner hoặc code game.
+
+Phạm vi item trước Open Beta được khóa như sau: quét tĩnh **100%** catalog và
+drop data; runtime kiểm **mọi cơ chế khác nhau**, không chạy thủ công mọi SKU.
+SKU riêng phải chạy riêng nếu có opcode, timing, expiry, map/nhân vật, sprite,
+crash history hoặc điều kiện giao dịch khác. Mỗi cơ chế dùng chuỗi
+`pickup → use → effect → charge/stack → peer view → result → relogin/reset`.
+PASS của một SKU chỉ áp dụng cho fixture và cơ chế đã ghim, không lan sang toàn
+bộ catalog. Sensor, Scanner và Bond/Trap vẫn **BLOCKED** vì thiếu oracle runtime
+về hiệu ứng/thời hạn/peer; Potion vẫn **BLOCKED** ở preflight kind `147`, còn
+Drill và RemoteBomb chỉ dùng verdict PASS của các run đã ghim hash riêng.
