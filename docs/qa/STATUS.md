@@ -21,6 +21,23 @@ Report SHA-256 `05d7236e7f6ee9dfdf756de1174c50e39d9594988750e84a96282e9fabda572c
 Đây là PASS cho cơ chế Khiên và fixture đã ghim, không suy rộng sang Sensor,
 Scanner hoặc các item khác.
 
+### Scanner semantic runtime regression · HEAD `b58b9781` · 21/12/2026
+
+Runner đã chuyển Scanner sang oracle KR phù hợp: đây là hiệu ứng dò cục bộ
+trong bán kính hai ô, một charge, không phát hiệu ứng item sang peer. Offline
+checks đạt `38/38 PASS`. Lượt Wine thật
+`qa1221-item-scanner-semantic-r9-codex` đạt **PASS** trên fixture negative
+control: ô cách hai tile đổi (`target_delta_mean=8.016`), ô cách ba tile giữ
+nguyên (`1.076`), lần dùng thứ hai không phát lại `kind=146`, và không có
+peer Scanner packet. Report SHA-256
+`f3b391fb0de720c2bc2a2a2bd7c28d78a8a01f35c0b1bdef994ce7fdfa04199e`;
+server archive SHA-256
+`39b79e4622afa02797253ce5b26b6633c6a83faed51e30338eb4be658e3ba3be`;
+fixture SHA-256
+`f59053d92dc57560062a327bd272515082e26d704d424d43946d99d7d4073823`.
+PASS chỉ áp dụng cho Scanner local-reveal fixture này; round reset riêng chưa
+được kiểm và Sensor/Bond/Trap không kế thừa verdict.
+
 ### Scanner/Sensor IDA static follow-up · KR 00967 · 21/12/2026
 
 Đã ghi bằng chứng tĩnh tự sở hữu tại

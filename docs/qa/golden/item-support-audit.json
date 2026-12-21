@@ -70,9 +70,9 @@
       "display_name": "Scanner",
       "group": 24,
       "wire_kind": 146,
-      "runtime": "BLOCKED",
+      "runtime": "PASS",
       "case": "ITEM-SCANNER-RUNTIME",
-      "basis": "packet path observed; reveal/range/duration/peer/reset oracle missing"
+      "basis": "Wine semantic fixture proves local reveal at two tiles, negative range control, one-charge consumption and no peer item-effect packet; round reset remains separate"
     },
     {
       "client_kind": 119,
