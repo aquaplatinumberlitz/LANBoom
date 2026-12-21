@@ -4812,6 +4812,13 @@ Hai report nằm tương ứng trong `local/runs/qa1227-pvp-quit-followup-r2/` v
 `local/runs/qa1227-pvp-draw-followup-r2/`; các lượt r1 thiếu golden vẫn giữ
 nguyên lịch sử BLOCKED.
 
+`qa1227-pvp-rewards-followup-r1` đạt **PVP-REWARDS PASS**: hai trận Forest07
+liên tiếp dùng cùng receipt, mỗi trận cập nhật kết quả/thưởng đúng một lần,
+không nhân đôi mutation sau khi trở lại phòng. CATALOG vẫn `373` map / `8.165`
+stock. Report SHA-256
+`2105e92aed2fa2043a8efe180b3a8ac0fe94dafafdae4d5d7e6de97e90156ed6` tại
+`local/runs/qa1227-pvp-rewards-followup-r1/`.
+
 `qa1227-boss-defeat-followup-r1` kiểm nhánh thua sau chuyển Boss → Golem và
 đạt **BOSS-DEFEAT PASS**: hai client cùng hoàn tất mười hit Boss, chuyển sang
 Golem, đặt bom tách nhau, nhận HELP marker/bảng thua và settlement đúng một
