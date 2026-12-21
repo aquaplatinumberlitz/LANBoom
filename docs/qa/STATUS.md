@@ -4819,6 +4819,15 @@ stock. Report SHA-256
 `2105e92aed2fa2043a8efe180b3a8ac0fe94dafafdae4d5d7e6de97e90156ed6` tại
 `local/runs/qa1227-pvp-rewards-followup-r1/`.
 
+`PVP-SIX` được chạy lại hai lượt trên bundle hiện tại
+(`qa1227-pvp-six-followup-r1/r2`). Cả hai đều **BLOCKED** ở cùng điểm quan
+sát: runner thiếu ảnh result của seat A ở round 1. Raw evidence cho thấy trận
+đã `complete` và DB có đủ sáu ledger (`100/30` đúng theo đội), nên không quy
+thành lỗi settlement; vẫn chưa đủ bằng chứng hình ảnh để đóng PASS toàn ca.
+Report hashes lần lượt `b62a759c1f9c508be3f6da87d7016c38ce91f7d69b254a820c862243999b850c`
+và `f5386da4e45a350df284f3be266d61a85f0702d9ffbbd2b74ed3ed428c2720e6`.
+Không lặp lượt thứ ba cho đến khi có cách chụp result seat A khác.
+
 `qa1227-boss-defeat-followup-r1` kiểm nhánh thua sau chuyển Boss → Golem và
 đạt **BOSS-DEFEAT PASS**: hai client cùng hoàn tất mười hit Boss, chuyển sang
 Golem, đặt bom tách nhau, nhận HELP marker/bảng thua và settlement đúng một
