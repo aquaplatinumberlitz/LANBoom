@@ -4780,6 +4780,13 @@ không settlement thưởng sai và hai phía về lobby. CATALOG vẫn `373` ma
 `8bd744a96bf8012a1748abd95e4c8b0494bf7d4429a8322617c0b7ef3f847e79` tại
 `local/runs/qa1227-boss-host-quit-followup-r1/`.
 
+`qa1227-boss-guest-quit-followup-r1` đạt **BOSS-GUEST-QUIT PASS**: host tạo
+hit Boss trước khi guest rời, tiếp tục hai hit từ cùng vị trí, HP được giữ đúng,
+không settlement thưởng sai và hai phía về lobby. CATALOG vẫn `373` map /
+`8.165` stock. Report SHA-256
+`63b13dfa8eb01bd3a1449e65e75659a9a97fdc7c1fe25feae6b5f42703aee075` tại
+`local/runs/qa1227-boss-guest-quit-followup-r1/`.
+
 `qa1227-boss-defeat-followup-r1` kiểm nhánh thua sau chuyển Boss → Golem và
 đạt **BOSS-DEFEAT PASS**: hai client cùng hoàn tất mười hit Boss, chuyển sang
 Golem, đặt bom tách nhau, nhận HELP marker/bảng thua và settlement đúng một
