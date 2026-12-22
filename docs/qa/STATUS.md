@@ -3613,28 +3613,57 @@ Dragoni thật và projection LevelChanger category 29; nhóm hồi quy hiện t
 
 <!-- counts -->
 
-**Candidate aggregate (100 ms, exact archive pair):** 54 priority gameplay IDs were reviewed across VI/EN/KO: 42 PASS, 4 FAIL and 8 BLOCKED. Seven additional catalog/diagnostic IDs remain outside this priority table. The new P0 follow-up is listed separately and is not double-counted.
+**Kiểm kê đủ 209 ID đăng ký** (tính tự động từ `tools/qa/cases.py::registry()` và
+`tools/qa/inventory.py`). Không dùng aggregate 54/61/93 của candidate cũ.
+Report đã quét: 1.868 `qa_report.json`; retry được gộp theo ID. Hai bằng chứng
+ngoài report đủ điều kiện được thêm ở lớp lịch sử: `RANKED-SUPER`
+(`qa1222-rankpair-v2-r1/r2`, semantic + result + relogin) và
+`TOURNAMENT-BRACKET` (`qa1219-tournament-win-chain-current-r8`, full chain +
+reconnect trên candidate lịch sử). Evidence mới không thay thế verdict hash khác.
 
-| Mức | ID đã chạy | PASS | FAIL | FLAKY | BLOCKED |
-|---|---:|---:|---:|---:|---:|
-| P0 | 37 | 31 | 2 | 0 | 4 |
-| P1 | 17 | 11 | 2 | 0 | 4 |
-| P2 | 0 | 0 | 0 | 0 | 0 |
-| **Tổng** | **54** | **42** | **4** | **0** | **8** |
+| Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| P0 | 103 | 97 | 99 | 98 | 1 | 1 | 0 | 3 |
+| P1 | 95 | 73 | 73 | 69 | 4 | 3 | 0 | 19 |
+| P2 | 11 | 8 | 8 | 7 | 1 | 1 | 0 | 2 |
+| **Tổng** | **209** | **178** | **180** | **174** | **6** | **5** | **0** | **24** |
 
-**P0 follow-up, chưa cộng vào bảng:** `qa1217-peer-bombs-v13` trên server `3ae2e3de…` và client `95d41156…`: CATALOG PASS, BOMB-COLLIDE PASS, GOLEM-LANE-HOST PASS, GOLEM-LANE-GUEST PASS, GOLEM-MISS PASS, BOMB-HOLD FAIL (tiêu chí cũ yêu cầu tự lặp khi giữ Space). Bằng chứng giữ tại `local/runs/qa1217-peer-bombs-v13/`.
+Invariant: `103+95+11=209`; `PASS+FAIL+BLOCKED+FLAKY+NOT TESTED=209`;
+`Đã test=PASS+FAIL+FLAKY=180`. Coverage tích lũy theo ID duy nhất là
+174 PASS, 6 FAIL, 5 BLOCKED, 24 NOT TESTED. Sáu FAIL chưa từng PASS:
+`GOLEM-HOLD`, `ITEM-SENSOR-USE`, `ITEM-BOND-TRAP-RUNTIME`, `MAP-EARLY`,
+`GE-BUG-011`, `ITEM-POTION-RUNTIME`. Năm BLOCKED chưa từng PASS:
+`ITEM-BOND-TRAP-RUNTIME` đã có FAIL nên được tính FAIL ở lịch sử; các blocker
+thuần hiện còn `GE-BUG-007`, `PLAZA-SQUARE`, `SHOP-CATEGORIES`, `GE-BUG-016`,
+`SHOP-TEXT`. Danh sách mở đầy đủ còn 35 ID và được xuất bởi
+`python3 -m qa.inventory local/runs --external local/runs/qa-inventory-external.json`;
+24 ID NOT TESTED được giữ nguyên, không biến “thiếu recipe” thành blocker tự động.
 
-Lượt `qa1217-captain-contact-v13-r2` trên cùng cặp candidate FAIL tại `round start`: packet `196` đã tới đủ sáu luồng nhưng screenshot HUD A là màn đen trước bước chơi. Đây là lỗi khởi động/điều khiển Wine chưa chứng minh lỗi luật Captain; giữ raw FAIL ngoài bảng và chạy lại với golden HUD/fixture được kiểm tra, không nâng thành BLOCKED vô thời hạn.
+**Verdict candidate hiện hành:** server Ranked v2 `d4bb140f279fcd72d8c5f5987188c7d7cda2ffb714b708eeea79f921c65b850a`,
+client `a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`,
+pack `0226419340b7c897a71cb329dde9d0794bffc0523c79c86290ff2a3a7589afd1`,
+DB fixture `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`.
+`RANKED-SUPER` PASS cho hai người thật Tomb12, cả hai chiều thắng/thua và
+relogin; semantic tool `f68089bf`, evidence r1/r2 trong
+`local/runs/qa1222-rankpair-v2-*/runtime/`. `TOURNAMENT-BRACKET` trên hash
+hiện hành chưa đóng: full-chain PASS chỉ áp dụng candidate lịch sử
+`qa1219-tournament-win-chain-current-r8`; probe Cup v2 không nhận `519` và
+được giữ BLOCKED harness. Các ca P0 khác không được suy rộng từ Rank.
+
+**Thay đổi đợt này:** 2 ID mới được đóng PASS nhờ evidence ngoài report; 1
+regression fixture Ranked được sửa và PASS; 2 lượt human-vs-human regression
+chạy lại để xác nhận bản sửa. 24 ID NOT TESTED vẫn cần môi trường/fixture/oracle
+riêng, trong đó tiếp theo ưu tiên `CAPTAIN-START`, `WIN10-2K`, `NET-M8`, rồi
+`ITEM-OXYGEN-RUNTIME`, `ITEM-NITRO-RUNTIME`, `ITEM-FUEL-RUNTIME`.
 
 <details><summary>Nguyên tắc đếm</summary>
 
-Mỗi ID chỉ tính một lần trên đúng cặp server/player, ngôn ngữ và fixture. PASS lịch sử không được kế thừa khi đổi build; FAIL/BLOCKED/FLAKY vẫn giữ nguyên.
+Mỗi ID chỉ tính một lần. Retry cùng ID không tăng mẫu số. PASS lịch sử không
+được dùng làm PASS candidate khi đổi server/client/DB/fixture; FAIL/BLOCKED
+lịch sử không bị xóa. `qa-inventory-209-with-external.json` là artifact local
+để tái lập số liệu, không chứa credential.
 
 </details>
-
-
-
-**Bổ sung cùng candidate, không cộng trùng vào aggregate:** `GE-BUG-015`, `LEVEL-EXPIRED` và `GEAR-PEER` PASS trong các run r3/r5 nêu trên. Raw run trước vẫn được giữ.
 
 <!-- end counts -->
 
@@ -5250,3 +5279,57 @@ Cả bốn client có result, receipt và về lobby. DB: hai match
 Đợt này: P0 tự động 4 PASS (Forest02/12), 1 probe Ranked BLOCKED; P1
 tự động 1 PASS (Captain hòa); không chạy P2. Không suy rộng sang relogin
 hoặc bản sửa Ranked. Kế tiếp: retry cặp Ranked, rồi Tournament full bracket.
+
+### RANKED-SUPER · hai người thật, Tomb12 · 22/12/2026
+
+Cùng client VI, pack, DB schema 19 và refs với r5 ở trên. Gói QA dựng
+từ `db8d4670` trong worktree riêng, thay hai binary server và kiểm manifest;
+không kế thừa verdict của order-fix. Thư mục bằng chứng:
+`local/runs/qa1222-rankpair-<lượt>/runtime/`; fixture nằm trong probe riêng
+`local/runs/qa1222-rankpair-<lượt>.py` (SHA bên dưới). Ảnh, packet,
+snapshot trước/sau và log gắn từng lượt, không cộng dồn giữa hai gói.
+
+- v1 server `0d48ac959dbefc6f00c3a5fcfcd5541d479e200e9541e5f24233d0758e588a33`.
+  `v1-r1` (probe `7aaedee7a1caf4d329f22dabc1b306ac4a0de762ae5e0b169c5e150cf2351ad2`):
+  đã có hai `519 → 82 → setup` cùng phòng nhưng hai bên đều đỏ, client
+  đổi map sang Forest07 qua `96`. **FAIL** setup đội/map; events-closed
+  `6a14e07ba4dd9e3f19f1224739563221a96c986bf0554cc0369685c99ad03858`.
+- `v1-r2` (probe `5abf4a1b4093bb2f150742b50e802081c7bf37d7f2426309392dba52a4b7fc16`):
+  B đổi đội thủ công, Forest07 có hai chuỗi `196 → 175 → 180`, ELO
+  1016/984. **BLOCKED** ảnh result/relogin: ảnh overlay sau panel, tìm
+  cửa sổ X quá 4 giây. Settlement
+  `2b542c824ac0f376e72d4907619b3ab99d69dbe1f1e6c1a0d2c138f9b544117e`.
+  Runner thử lại riêng thao tác tìm cửa sổ trong deadline cũ và lấy mẫu
+  hai panel đồng thời sau `175`.
+- v2 server `d4bb140f279fcd72d8c5f5987188c7d7cda2ffb714b708eeea79f921c65b850a`.
+  CATALOG `qa1222-rankpair-catalog-v2` PASS 373 hình học/8.165 dòng.
+  Phòng riêng gắn hai kết nối; người vào trước làm host, khách xanh.
+  Giữ map của queue, không lấy kết quả phòng khác để tính ELO cặp này.
+
+**P0 PASS giới hạn hai người thật Tomb12 trên v2**, hai chiều độc lập,
+mỗi lượt DB mới từ cùng fixture. Hai đích `519` cùng (1,1), hai `82`,
+setup, ready, `121`, mỗi luồng `196 → 175 → 180` và return. Ảnh
+`*-panel-6-*.png` hai phía: PERFECT!!/THUA!! khớp slot và vàng 100/30.
+DB match 3 `complete/elimination`, EXP/vàng 100/100 và 30/30, thêm
+500/150 Lucci Ranked, đúng hai dòng `cajjang_672` cùng match 1000. Sau
+relaunch hai client mở lại bảng Rank; snapshot settlement và relogin trùng
+SHA. Không suy ra ELO hiển thị bằng số trên UI, promotion, mùa hay map khác.
+
+| Lượt | SHA-256 probe | SHA-256 events-closed | SHA-256 settlement = relogin |
+|---|---|---|---|
+| v2-r1 host A thắng 1016/984 | `5b95a52fbc5e2a4449a367171171c12083d2475496362918d6f6bb433c6b0070` | `65dc427cdf391ffb77874fe41deda26ed448985f5f8ce1b57d5e756ccc58c240` | `7753cb9ec55a2289a5b7447c9013be8d597d6e33187ff119d40d2f29fec64f2d` |
+| v2-r2 guest B thắng 984/1016 | `cec96bc607d4157af4b2bdcf35591c3985f0cc825816e44c3af3686dcb0f3aa6` | `c7fcfc7e23ab41ba314c31b6f80d0e3d4d67664ca7aea81ac1a3152cf8148454` | `889c0b475d67c87b2d6eff35f0693368e1b5440d42098484a9e7d74ad6c05a67` |
+
+Replay semantic: `PYTHONPATH=tools python3 -m qa.ranked local/runs/qa1222-rankpair-v2-r1/runtime Tomb12`
+(cũng chạy r2). Hai probe tự động riêng, chưa chuyển registry manual thành
+PASS tự động. Kiểm âm sai phòng, trùng history, thiếu 180, thiếu thưởng,
+đổi số dư khi relogin đều bị từ chối. Công cụ `f68089bf`; không đổi P1/P2.
+
+Source Ranked v2 `17a2d80e` trên `fix/rank-pair-1222`. Regression
+`qa1222-rankbot-v2-r1` trên cùng gói/client/DB/refs: probe
+`c751d5d7f4304d9a9d8e6454de7d983979e3a5f68a4a8fc8f4fb0f077f62d49e`.
+**PASS core + relogin phía người chơi**, không nâng visual/bot receipt:
+hai `175`, một `180` ở luồng người chơi; mở lại lobby, sidecar một dòng
+thua `1000 → 983`. Events-closed
+`c79361bb19e9b500451898993d250fe1415b0642c10a063b1fdbf14c1bbae3a0`,
+rank-sidecar-after `f1a180fa2ab05d02efa03650aee2beacdfc666db4697d522dc76bf2e46c2e675`.

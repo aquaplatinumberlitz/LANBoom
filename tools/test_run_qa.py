@@ -30,6 +30,16 @@ from qa.report import Report
 
 
 class RunnerTests(unittest.TestCase):
+    def test_registry_inventory_denominator_and_priority_partition(self):
+        from qa.cases import registry
+        rows = registry()
+        self.assertEqual(len(rows), 209)
+        self.assertEqual(sum(c.priority == "P0" for c in rows), 103)
+        self.assertEqual(sum(c.priority == "P1" for c in rows), 95)
+        self.assertEqual(sum(c.priority == "P2" for c in rows), 11)
+        self.assertEqual(len({c.id for c in rows}), len(rows))
+        self.assertEqual(sum(bool(c.recipe) for c in rows), 178)
+
     def test_window_search_retries_transient_timeout_before_focus(self):
         import subprocess
         import time
