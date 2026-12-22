@@ -5333,3 +5333,23 @@ hai `175`, một `180` ở luồng người chơi; mở lại lobby, sidecar m�
 thua `1000 → 983`. Events-closed
 `c79361bb19e9b500451898993d250fe1415b0642c10a063b1fdbf14c1bbae3a0`,
 rank-sidecar-after `f1a180fa2ab05d02efa03650aee2beacdfc666db4697d522dc76bf2e46c2e675`.
+
+### Tournament room-binding regression · 22/12/2026
+
+Control trước sửa đã tái hiện lỗi: mở Cup nhận `519` ở room `(1,1)`, rời
+phòng, chơi PvP thường ở room `(2,2)`, nhưng `round_stage` đổi `0→1` do
+`175` được gửi vào bracket cũ. Raw control giữ tại
+`local/runs/qa1222-cup-control-v2-r2/runtime/`.
+
+Bản sửa branch `fix/rank-pair-1222` commits `b256158b` và `87bbabbd` lưu
+`(player,tournament,round,public room key)` cho mỗi bot round và truyền
+`Session::public_room_key()` vào settlement. Regression Rust
+`tournament_result_from_unrelated_room_does_not_advance_bracket` PASS.
+Control Wine sau sửa trên server archive SHA
+`a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`:
+Cup room `(1,1)` nhận `519`; PvP thường room `(2,2)` hoàn tất
+`175/180`; `round_stage` giữ `0`, không advance. Evidence
+`local/runs/qa1222-cup-control-v4-r1/runtime/`, `before-leave.json` và
+`after-pvp.json` cùng chứng minh. Đây là blocker sai-room đã giải quyết,
+chưa phải full-bracket PASS trên candidate mới; cần chạy lại QF/SF/Final và
+champion/reconnect trên archive này.
