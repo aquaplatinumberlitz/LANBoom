@@ -5085,3 +5085,36 @@ sang các ca quit/drop hoặc map khác; FAIL/BLOCKED lịch sử vẫn giữ ng
 - 22/12/2026 — `qa1228-item-shield-current-r1` trên bundle order-fix hiện tại đạt CATALOG nhưng dừng **FAIL harness/fixture-route** ở `native_tls_room_request 124` ngay sau khi vào trận; không có placement/pickup Khiên hợp lệ trong bundle nên chưa quan sát effect/charge/peer. Đây không phải FAIL gameplay và không kế thừa PASS Khiên ở hash khác. Report SHA-256 `3cb8de6a4b01b5ee3812944283ff7fcb7c5b9ec5407a56d4529341b023cec996`; giữ raw evidence và chuyển item có route đã được chứng minh.
 
 - 22/12/2026 — `qa1228-item-scanner-current-r1` chạy trên bundle order-fix hiện tại: CATALOG PASS, nhưng **BLOCKED** vì client không phát pickup opcode 124 cho Scanner; không thể đánh giá local reveal/charge/peer. Đây là thiếu route/fixture, không phải PASS hay FAIL gameplay; report SHA-256 `7d123ee263ed1d9d8aac6f56401029ec76dc28039f1fed00a2c11516e8f5dc9d`. Giữ nguyên BLOCKED lịch sử và không tạo thêm biến thể item khi chưa có placement hợp lệ.
+
+### Item fixture route closure on current order-fix bundle · 22/12/2026
+
+Hai ca route item trước đó bị chặn/FAIL vì `Forest07.json` của bundle hiện tại có
+`placements: []`; các report lịch sử vẫn giữ nguyên. Tôi tạo candidate QA-only từ
+server archive hiện tại, không sửa source server/client: mỗi archive chỉ thay bản
+sao `Forest07.json` và `Forest07.rules.json`, ghim placement tại `(x=1,y=11)` và
+fixed floor đúng kind. Catalog của cả hai candidate vẫn PASS `373` map / `8.165`
+stock; package verifier PASS.
+
+* `qa1228-item-scanner-fixture-r5`: **ITEM-SCANNER-RUNTIME PASS** trên Wine thật.
+  Scanner pickup `124`, use `kind=146`, ô mục tiêu cách hai tile đổi cục bộ,
+  negative control cách ba tile không đổi, một charge và không có peer Scanner
+  packet. Server bundle nguồn SHA-256
+  `6e9490c730df437b643dfd870c9a49218e99f58247195ef3fbee338c63972bd`, client
+  `a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`, candidate
+  archive SHA-256 `38b5cc90d0c8da35223ea41f548c8e7d6a0a88c885947a1b507862748701b72a`,
+  report SHA-256 `42baa69fa44ed24204f2509c8a035311e609045a42cdb31c97968334010bc96a`.
+* `qa1228-item-shield-fixture-r2`: **ITEM-SHIELD-BLOCK PASS** trên Wine thật.
+  Fixed Shield kind `151` được nhặt, stream đầu bị chặn khi armed; sau expiry,
+  stream thứ hai chết/settle bình thường, không disconnect. Candidate archive
+  SHA-256 `0dc99c6953a4141fd9bc899e93d1ab90ffea363e73ef4f6e2db93f11e7a68f02`,
+  report SHA-256 `50c2fe21098c4087d4c93fa3ec2dbebef1ed80e5ced6eee031611f7aff446a51`.
+
+Candidate metadata nằm trong `local/runs/qa1228-item-forest07-fixtures-r3/` và
+`...-r4/`; đây là bằng chứng fixture QA, không phải bundle phát hành và không
+được suy rộng PASS sang SKU khác. Các lượt `qa1228-item-scanner-fixture-r1/r2`
+(harness mode/pickup route) và `qa1228-item-shield-fixture-r1` (nhầm fixed kind
+146) giữ nguyên raw FAIL/BLOCKED, không cộng vào verdict gameplay.
+
+- 22/12/2026 — `qa1228-item-sensor-fixture-r1` chạy Sensor/La bàn trên candidate QA-only từ bundle order-fix hiện tại. Catalog `373/8.165` PASS; fixed kind `152` được nhặt và sáu activation `127/sub0` quan sát được. Ca giữ **BLOCKED** vì duration, expiry và peer-visible effect chưa có KR golden đủ để kết luận; không suy PASS từ packet. Report SHA-256 `884915a47a386cb369b7e2995cb90e2767382e615b67e615dbd0bf5db3f0186f`. Candidate archive SHA-256 `ccf5c105f6dc065b9613440a569345e97155cf59beb7378fcebaedadb3fe29cc`; metadata `local/runs/qa1228-item-forest07-fixtures-r5/sensor-metadata.json`. Giữ raw BLOCKED và chuyển ca cơ chế item độc lập.
+
+- 22/12/2026 — `qa1228-item-bond-fixture-r1` chạy Bond/Trap trên candidate QA-only hiện tại, fixed kind `224` tại Forest07. Pickup/placement và activation được quan sát, nhưng trigger/effect/expiry/peer view/charge chưa có KR oracle đủ mạnh; ca giữ **BLOCKED**, không suy PASS từ packet. Report SHA-256 `284224cc3ed220b5d2c06f636a9700c84c1f56716b4afad5384bf2821ebb6d90`; archive candidate SHA-256 `ee738f06b3c5331969c8f14ef2a1cfff2737e4a0fa0f71ad67b7f8ee24ae6cf7`.
