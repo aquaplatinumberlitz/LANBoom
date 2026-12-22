@@ -38,7 +38,7 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(sum(c.priority == "P1" for c in rows), 95)
         self.assertEqual(sum(c.priority == "P2" for c in rows), 11)
         self.assertEqual(len({c.id for c in rows}), len(rows))
-        self.assertEqual(sum(bool(c.recipe) for c in rows), 178)
+        self.assertEqual(sum(bool(c.recipe) for c in rows), 179)
 
     def test_window_search_retries_transient_timeout_before_focus(self):
         import subprocess

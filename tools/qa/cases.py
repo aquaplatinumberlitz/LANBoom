@@ -100,7 +100,7 @@ PVP-STALEMATE|P1|C|create team start result return_room leave|Forest07 120s HUD 
 PVP-TIME-FOREST12|P1|C|create map team start result return_room leave|Forest12 two-minute HUD and draw on both clients, one reward per player|pvp-time-forest12
 CAPTAIN-TIME-FOREST12|P1|C|create map team start result return_room leave|Captain Forest12 two-minute HUD and draw on both clients, one reward per player|captain-time-forest12
 CAPTAIN-STALEMATE|P1|C|create team start result return_room leave|Captain Forest07 120s HUD on both seats, timeout, two draws, one payment each and four HÒA labels|captain-stalemate
-CAPTAIN-START|P0|C|create team ready play quit_match|Captain Forest07: both clients reach a playable arena and see both leaders|
+CAPTAIN-START|P0|C|create team ready play quit_match|Captain Forest07: both clients reach a playable arena and see both leaders|captain-start
 CAPTAIN-TRANSFER-DROP|P0|C|create team start result return_room start drop_battle login join ready leave_ready|Forest07 Captain 2v2: after D pops A, losing host B must not end the rematch while D survives|captain-transfer-four-drop
 CAPTAIN-FOUR-DROP|P0|C|create team start drop_battle login join ready leave_ready|Forest07 Captain 2v2: captain disconnect ends the round despite a teammate, three results and same-room rejoin|captain-four-drop
 PVP-FOUR-DROP|P0|C|create team start drop_battle login join ready leave_ready|Forest07 PvP 2v2: host disconnect leaves play active until last teammate dies, three results and same-room rejoin|pvp-four-drop

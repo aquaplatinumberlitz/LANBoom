@@ -3614,7 +3614,8 @@ Dragoni thật và projection LevelChanger category 29; nhóm hồi quy hiện t
 <!-- counts -->
 
 **Kiểm kê đủ 209 ID đăng ký** (tính tự động từ `tools/qa/cases.py::registry()` và
-`tools/qa/inventory.py`). Không dùng aggregate 54/61/93 của candidate cũ.
+`tools/qa/inventory.py`). Recipe hiện tại 179 sau khi thêm `CAPTAIN-START`; mẫu
+số ID không đổi. Không dùng aggregate 54/61/93 của candidate cũ.
 Report đã quét: 1.868 `qa_report.json`; retry được gộp theo ID. Hai bằng chứng
 ngoài report đủ điều kiện được thêm ở lớp lịch sử: `RANKED-SUPER`
 (`qa1222-rankpair-v2-r1/r2`, semantic + result + relogin) và
@@ -3623,10 +3624,10 @@ reconnect trên candidate lịch sử). Evidence mới không thay thế verdict
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 103 | 97 | 99 | 98 | 1 | 1 | 0 | 3 |
+| P0 | 103 | 98 | 99 | 98 | 1 | 1 | 0 | 3 |
 | P1 | 95 | 73 | 73 | 69 | 4 | 3 | 0 | 19 |
 | P2 | 11 | 8 | 8 | 7 | 1 | 1 | 0 | 2 |
-| **Tổng** | **209** | **178** | **180** | **174** | **6** | **5** | **0** | **24** |
+| **Tổng** | **209** | **179** | **180** | **174** | **6** | **5** | **0** | **24** |
 
 Invariant: `103+95+11=209`; `PASS+FAIL+BLOCKED+FLAKY+NOT TESTED=209`;
 `Đã test=PASS+FAIL+FLAKY=180`. Coverage tích lũy theo ID duy nhất là
@@ -3655,6 +3656,13 @@ regression fixture Ranked được sửa và PASS; 2 lượt human-vs-human regr
 chạy lại để xác nhận bản sửa. 24 ID NOT TESTED vẫn cần môi trường/fixture/oracle
 riêng, trong đó tiếp theo ưu tiên `CAPTAIN-START`, `WIN10-2K`, `NET-M8`, rồi
 `ITEM-OXYGEN-RUNTIME`, `ITEM-NITRO-RUNTIME`, `ITEM-FUEL-RUNTIME`.
+
+`CAPTAIN-START` vừa được thêm recipe tự động `captain-start` (mẫu số ID không đổi,
+recipe tăng 178→179). Ba lượt Wine trên fixture hiện hành đều chưa PASS:
+r3/r4 dừng ở `round start`, r5 sau thử Ready hai phía dừng ở thiếu
+`native_tls_room_ready_written`. Đây là FAIL harness/fixture lifecycle, giữ
+raw `local/runs/qa1222-captain-start-r3..r5/`, chưa kết luận lỗi luật Captain;
+cần fixture Captain có chuỗi Ready/start được đo trước khi chạy lại.
 
 <details><summary>Nguyên tắc đếm</summary>
 

@@ -1043,7 +1043,7 @@ class Batch:
         return start
 
     def _item_start(self, host, guest):
-        """Start the normal two-player Forest07 item fixture.
+        """Start the normal two-player item fixture pinned by the case data.
 
         The item cases use a QA-only server archive whose Forest07 pack has
         fixed placements.  Keeping the ordinary room path here is deliberate:
@@ -1051,8 +1051,30 @@ class Batch:
         placement manifest makes pickup deterministic and reproducible.
         """
         opened = host.create()
-        if self.event(opened, "native_tls_room_map_selected").get("map_name") != "Forest07":
-            raise FileNotFoundError("item fixture requires the default Forest07 room")
+        expected_map = self.cfg.get("item_map", "Forest07")
+        selected = self.event(opened, "native_tls_room_map_selected")
+        if selected.get("map_name") != expected_map:
+            if expected_map != "CAhero119":
+                raise FileNotFoundError(f"item fixture requires {expected_map} room")
+            # The historical CAhero119 fixture selected the first row in the
+            # two-entry wire table after opening the ordinary map picker.
+            # Keep this bounded route local to the private item fixture; the
+            # production map UI and room protocol are unchanged.
+            marker = self.mark(host.name, "item-map-cahero")
+            host.click(709, 457)
+            time.sleep(0.35)
+            host.click(497, 300)
+            time.sleep(0.35)
+            # Current Wine desktop is 800x600; the historical 1024x768
+            # controller used y=651 for the same OK button.
+            host.click(400, 558)
+            selected = self.event(marker, "native_tls_room_map_selected")
+            # The VI client exposes the same first wire row as
+            # CaJJ_RetroForest07 (code 164), while the private CAhero fixture
+            # aliases that row to CAhero119 in the server catalog.
+            alias_ok = expected_map == "CAhero119" and selected.get("map_code") == 164
+            if selected.get("map_name") != expected_map and not alias_ok:
+                raise FileNotFoundError(f"item fixture requires {expected_map} room")
         # A normal two-player room needs a team before the host can start.
         # Monster/co-op rooms assign this during their mode setup, but the
         # item probes deliberately use the ordinary PvP room path.
@@ -1150,7 +1172,7 @@ class Batch:
         })
         return False
 
-    def _item_settlement(self, host, guest, start, before, *, reason="elimination"):
+    def _item_settlement(self, host, guest, start, before, *, reason="elimination", map_name="Forest07"):
         ids = self.cfg["players"]
         lucky_before = self.sql(
             "SELECT id,player_id,lucci_delta,sku_id,idempotency_key FROM ledger_entries "
@@ -1175,7 +1197,8 @@ class Batch:
         # `high` is the current maximum after settlement, so use the latest
         # complete match row rather than assuming an ID sequence.
         match = self.sql(
-            "SELECT id,state,reason FROM matches WHERE map_name='Forest07' ORDER BY id DESC LIMIT 1"
+            "SELECT id,state,reason FROM matches WHERE map_name=? ORDER BY id DESC LIMIT 1",
+            map_name,
         )
         ledger = self.sql(
             "SELECT match_id,player_id,exp_delta,lucci_delta FROM ledger_entries "
@@ -1237,24 +1260,27 @@ class Batch:
         host.leave()
 
     def item_needle(self, host, guest, before):
+        map_name = self.cfg.get("item_map", "Forest07")
+        actor, peer_client = (guest, host) if map_name == "CAhero119" else (host, guest)
+        route = [("Left", 1.10), ("Left", 0.77)] if map_name == "CAhero119" else None
         start = self._item_start(host, guest)
-        self._item_pickup(host, "needle")
-        trap = self.mark(host.name, "needle-trap")
+        self._item_pickup(actor, "needle", route=route)
+        trap = self.mark(actor.name, "needle-trap")
         # Match the bounded KR recipe (95 ms) so the trap transition is
         # observed before the rescue input; this is a harness timing choice,
         # not a gameplay/protocol change.
-        host.hold("space", .095)
+        actor.hold("space", .095)
         self.event(trap, "native_tls_room_request", 118, 6)
         self.event(trap, "native_tls_room_request", 127, 8)
         if not any(e.get("subtype") == 17 for e in self.events()[trap:]):
             raise AssertionError("Needle probe never reached trapped state")
-        use = self.mark(host.name, "needle-use")
+        use = self.mark(actor.name, "needle-use")
         # CP113/CP114 used an X11 Control_L keydown/keyup for the KR
         # self-rescue.  Use that measured path here; the newer native-input
         # helper is retained for cases that need Win32-only mouse/key input.
-        host.xdo("keydown", "Control_L")
+        actor.xdo("keydown", "Control_L")
         time.sleep(0.11)
-        host.xdo("keyup", "Control_L")
+        actor.xdo("keyup", "Control_L")
         time.sleep(0.35)
         self.event(use, "native_tls_room_request", 127, 8)
         rows = self.events()[use:]
@@ -1264,29 +1290,29 @@ class Batch:
         rows = self.events()[use:]
         if not any(e.get("subtype") == 0 and e.get("item_kind") == 145 for e in rows):
             raise AssertionError("Needle use report did not identify kind 145")
-        peer = [e for e in rows if e.get("event") == "native_tls_room_s2c" and e.get("opcode") == 170]
+        peer_packets = [e for e in rows if e.get("event") == "native_tls_room_s2c" and e.get("opcode") == 170]
         # The telemetry label is derived from the source C→S report, so a
         # consume report is labelled life170-0 even though room_io forwards
         # the staged subtype-1 prefix as the S→C body.  The Rust regression
         # test asserts that exact prefix; runtime must still observe the peer
         # opcode and stream delivery here.
-        if not any(e.get("label") in {"life170-0", "life170-1"} for e in peer):
+        if not any(e.get("label") in {"life170-0", "life170-1"} for e in peer_packets):
             raise AssertionError("peer did not receive Needle life170 delivery")
         save(self.dest / "needle-peer-delivery.json", {
             "source_reports": [e for e in rows if e.get("event") == "native_tls_room_request"],
-            "peer_packets": peer,
+            "peer_packets": peer_packets,
             "payload_semantics": "life170-0 telemetry label carries staged subtype-1 prefix",
         })
-        guest.snap("needle-peer-after")
-        host.snap("needle-rescued")
+        peer_client.snap("needle-peer-after")
+        actor.snap("needle-rescued")
         # A second trap proves the charge was consumed and that the rescued
         # player remains in the same round long enough to settle normally.
-        death = self.mark(host.name, "needle-after-use")
-        host.hold("space", .16)
+        death = self.mark(actor.name, "needle-after-use")
+        actor.hold("space", .16)
         self.event(death, "native_tls_room_request", 118, 6)
         death_report = self.event(death, "native_tls_room_request", 127, 12, subtype=19)
         self.event(death, "native_tls_room_s2c", 175, 18)
-        self._item_settlement(host, guest, start, before)
+        self._item_settlement(host, guest, start, before, map_name=map_name)
         return "PASS", "pickup, trap, one Needle self-rescue, peer clear, charge exhaustion and settlement"
 
     def item_shield(self, host, guest, before):
@@ -4308,7 +4334,7 @@ class Batch:
                 self.client("B")
                 for key in ("CDEF" if six else "CD"):
                     self.client(key, guest=True)
-            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "chardeco-layers", "gear-cycle", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "pve-boss", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold", "custom-map", "item-needle", "item-shield", "item-sensor", "item-scanner", "item-bond-trap", "item-vehicle", "item-dart", "item-spring", "item-drill", "item-remote-bomb", "item-potion"}
+            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "chardeco-layers", "gear-cycle", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "captain-start", "pve-boss", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold", "custom-map", "item-needle", "item-shield", "item-sensor", "item-scanner", "item-bond-trap", "item-vehicle", "item-dart", "item-spring", "item-drill", "item-remote-bomb", "item-potion"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -4434,6 +4460,21 @@ class Batch:
                 self.coop_timeout(a, b, "MonWarsBBR" if case.recipe == "boss-timeout" else "MonSnowBear07")
             elif case.recipe == "golem-miss":
                 self.golem_miss(a)
+            elif case.recipe == "captain-start":
+                a.create(captain=True)
+                b.join()
+                b.ready(a, coop=True)
+                a.ready(b, coop=True)
+                start = self.mark(a.name, "captain-start")
+                b.start_match(a, direct_clock=True)
+                a.screen("captain_hud", 8)
+                b.screen("captain_hud", 8)
+                save(self.dest / "captain-start.json", {
+                    "streams": sorted({e["stream_id"] for e in self.events()[start:] if e.get("opcode") == 196}),
+                    "hud": ["A", "B"],
+                })
+                b.quit_match()
+                a.quit_match()
             elif case.recipe == "role-contact":
                 self.match(a, b, 2, False, ("Gumiho01", "Zombie04"), contact=True)
             elif case.recipe == "role-timeout":
