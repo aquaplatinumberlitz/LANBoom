@@ -5162,3 +5162,91 @@ bundle order-fix/100 ms hiện hành (full Rank, Tournament bracket/reward/
 reconnect, mode/map/lifecycle còn mở), sau đó mới mở rộng Shop/item. Các
 FAIL/BLOCKED lịch sử không bị xóa hoặc kế thừa PASS. Đây là checkpoint trạng
 thái, không thay đổi chính sách coverage hay tạo verdict mới.
+
+### Ranked full multiplayer follow-up · 22/12/2026
+
+Build QA cho ba mục sau và Forest02: HEAD `db8d467006e186fed0837fc8300591252b15c65a`,
+server `6e9490c730df437b643dfd870c9a49218e99f58247195ef3f5bee338c63972bd`,
+client archive `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`.
+Ranked r5 DB `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`,
+fixture nhúng trong probe SHA `05f9c38362987b08ea487ff7ca9f9cf2b646e3cffd2595777c15a8f1d0e05c7e`,
+refs `3bef5230b5c7468edebca16b0856a3f7b402c484ae64d1de931b330ba623e027`.
+
+Giữ nguyên `PASS_CORE / RELOGIN_PASS` của `qa1222-ranked-current-r1` cho một người
+với bot. Các probe `qa1222-ranked-multiplayer-current-r1..r3` chỉ mở chi tiết hoặc
+chọn ô nhưng chưa bấm đúng nút bắt đầu; raw evidence không bị xóa. `r4` đã chọn ô
+và bấm sai vùng nút, được giữ riêng như harness probe. Retry `qa1222-ranked-multiplayer-current-r5`
+chạy hai Wine client A/B thật trên cùng fixture schema 19 và bundle order-fix hiện
+hành: client `a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`,
+pack `0226419340b7c897a71cb329dde9d0794bffc0523c79c86290ff2a3a7589afd1`.
+
+Hai client chọn ô 1 và bấm Start. Log ghi 4 dispatch `672` (subtype `4294967295`,
+bao gồm thao tác mở bảng; không xác định số Start riêng),
+nhưng không có `native_tls_f6_target519_delivery`/room setup; ảnh cuối A trở lại bảng Rank, DB sidecar vẫn `ELO=1000`, history rỗng. Ca giữ **BLOCKED
+(P0 integration)**: queue/packet start đã vào server nhưng human pair chưa có room
+host/`S→C 519`; chưa đánh giá thắng/thua, result, settlement hay relogin của trận
+multiplayer và không được nâng PASS từ đây. Evidence raw tại
+`local/runs/qa1222-ranked-multiplayer-current-r5/runtime/` (events SHA-256
+`0fce660367d6e2a7ada66532b84cb823ee85e28926aecd83fe1ad4cfdbdc9352`, probe
+`96ee942eb7ac33e2c1ac5bdb4b259c865d5e356cb3b958e143614b7ba00fb78c`). Bước kế
+tiếp là bổ sung đường host/target room cho human pair, rồi chạy lại đúng ca gốc và
+regression thắng/thua; trong lúc đó tiếp tục Tournament bracket hoặc P0 runtime độc lập.
+
+### CAPTAIN-STALEMATE current bundle retry · 22/12/2026
+
+`qa1222-captain-stalemate-current-r1` chạy hai client Wine thật trên bundle
+order-fix hiện hành, client `a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`,
+fixture schema 19 `dc8987a024e0c82b08d033e602f4606636458f8d0f765572aa03d4056b662c29`.
+DB `be1cd651674f0c4ee572d91524c85e8b7864c0e4cf60f35b45648063ebad2087`.
+Forest07 Captain giữ clock 120 giây ở cả hai HUD, clock-final xuất hiện trước timeout,
+cả hai phía nhận nhãn HÒA, stream `196 → 175 → 180`, DB ghi một match
+`complete/timeout` và hai ledger `50/50`, rồi cùng trở về phòng. Ca
+`CAPTAIN-STALEMATE` **PASS** trong phạm vi hash này.
+
+Report SHA-256 `329347f9c0b9138af3ada46978ed0b269eef7d71340300682bc611acfe25b938`
+tại `local/runs/qa1222-captain-stalemate-current-r1/qa_report.json`; events SHA-256
+`533a90604b90e9ab405715114377a2e7dde90704f3d9eaf5c5ead77377f3d6aa`. Các
+FAIL/BLOCKED lịch sử vẫn giữ nguyên và kết quả không suy rộng sang map hoặc ngôn
+ngữ khác. Tiếp theo chạy P0 `PVP-FOREST12` và `CAPTAIN-FOREST12` trên cùng
+bundle/fixture hiện hành.
+
+### Forest12 multiplayer current bundle retry · 22/12/2026
+
+`qa1228-forest12-current-r1` chạy bốn client Wine thật trên bundle order-fix hiện
+hành `6e9490c730df437b643dfd870c9a49218e99f58247195ef3f5bee338c63972bd`, client
+`1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, fixture
+DB `ec329ee21157893c2708f9d32b72ac376689eabb02791903296fab9f1b064eed`,
+schema 19 `471bb6b791c2d674d2b5b6937198f8785ad89df4052c9a08a471d53e4b5f78d4`.
+
+- `PVP-FOREST12` **PASS**: Forest12 2v2 loại đúng hai người đỏ; một match
+  `complete/elimination`, bốn result/receipt, DB ledger thắng `100/100` và thua
+  `30/30`, visual result anchors đầy đủ. Settlement SHA-256
+  `28615c273853acced72ae21974f9b2b7dabb67a40c1d9b816eeb0a00965bd7da`.
+- `CAPTAIN-FOREST12` **PASS**: Captain HUD đủ bốn phía, đội đỏ (0) thắng,
+  đội xanh (5) thua; một match `complete/elimination`, bốn result/receipt
+  và ledger `100/100` đối với đỏ, `30/30` đối với xanh, visual anchors đầy đủ.
+  Settlement SHA-256 `785e4f3fc103d34d50deca57ca6b8398cd57f1eb4cdddf33bbf58ca234009931`.
+
+Report SHA-256 `7a7f5b55fd5a413ecc58d27862f787becaf856a8b023bdf16cbe313151f45cbb`
+tại `local/runs/qa1228-forest12-current-r1/qa_report.json`; events lần lượt
+`8b59675e457bc67bedd714cb15eb668d8220af914f249bf13c2c539de95b20b2` và
+`3861aded1e6adaa0a25c11e50e1e5fbae922c629db0ed56ae05662887d2399e5`. Verdict
+chỉ áp dụng cho đúng hash này; FAIL/BLOCKED lịch sử không bị ghi đè và không suy
+rộng sang map/ngôn ngữ khác.
+
+### Forest02 multiplayer current bundle retry · 22/12/2026
+
+Cùng build, client, DB và fixture như Forest12. Hai ca tự động P0 đã chạy
+trong `local/runs/qa1228-forest02-current-r1/`, report SHA-256
+`d028b262d3c9ccb8f28ae51665cdd83a0b43708a5b9f7f3ff79de01764daaad1`.
+Cả bốn client có result, receipt và về lobby. DB: hai match
+`complete/elimination`, mỗi trận bốn dòng ledger thắng `100/100`, thua `30/30`.
+
+- `PVP-FOREST02` **PASS**: xanh thắng (match 3), settlement
+  `3061fbc767a5570f958d6ea35131f315f628cb26acd88a518136e033ca5b6580`.
+- `CAPTAIN-FOREST02` **PASS**: đỏ thắng (match 4), settlement
+  `1a89bcaa3a5a6dbc33f1e3516dfaca82729128664b33432519aa071f6b68afd4`.
+
+Đợt này: P0 tự động 4 PASS (Forest02/12), 1 probe Ranked BLOCKED; P1
+tự động 1 PASS (Captain hòa); không chạy P2. Không suy rộng sang relogin
+hoặc bản sửa Ranked. Kế tiếp: retry cặp Ranked, rồi Tournament full bracket.
