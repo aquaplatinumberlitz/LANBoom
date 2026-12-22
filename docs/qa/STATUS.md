@@ -5142,3 +5142,23 @@ Candidate metadata nằm trong `local/runs/qa1228-item-forest07-fixtures-r3/` v�
 - 22/12/2026 — `qa1222-pvp-contact-current-r1` cũng **BLOCKED trước gameplay** do thiếu `normal_hud`; không kết luận luật credit KILL. Report SHA-256 `329beae1dc9c7c190fdcccc39201a5ea6590f7ab4ab91f6fc72d4a50699874bc`; gộp việc bổ sung ref với nhóm rescue, không tạo thêm retry mù.
 - 22/12/2026 — `qa1222-rescue-current-r3` dùng fixture refs package-matched `four782-refs.json` (fixture SHA-256 `dc8987a024e0c82b08d033e602f4606636458f8d0f765572aa03d4056b662c29`) và đóng cả `PVP-CONTACT`, `PVP-RESCUE`, `CAPTAIN-RESCUE` **PASS** trên Wine thật. KILL/SAVE credit, điều kiện round tiếp tục, captain rescue, result/receipt/payment và DB khớp; report SHA-256 `12074520e9bbcab67e95f758dc32552210afba846ad90970fff9b9aeb956ddbb`. Giữ raw blocker r1 và preflight r2, không cộng trùng.
 - 22/12/2026 — `qa1222-pvp-draw-current-r1` **PASS** trên Wine thật: hai phía cùng bị loại, panel HÒA và settlement/payment mỗi người đúng một lần, sau đó về sảnh. Report SHA-256 `ec52d949f8ecdff711c2930512a625e7b24df05bce2cf709bb9deafec45be115`.
+
+### QA handoff checkpoint · 22/12/2026 20:15 JST
+
+Đã đối chiếu checkout và evidence hiện tại. Verdict QA mới nhất được ghi trong
+file này là `qa1222-pvp-draw-current-r1`, commit `87ac2bb2` (15:26 JST). Sau
+commit đó chưa có verdict runtime mới được ghi nhận. Branch đang kiểm tra là
+`qa/f6-festa-runtime-1220`; worktree còn thay đổi chưa commit tại
+`rust/crates/kr-service/src/ingame_tls.rs`,
+`rust/crates/kr-service/src/ingame_tls/tests.rs`, `tools/qa/four.py`,
+`tools/qa/wine.py`, cùng các thư mục chưa theo dõi `9/` và `research/`.
+Session tiếp theo phải giữ nguyên các thay đổi này, kiểm tra job/Wine đang chạy
+trước khi chỉnh sửa và không dùng chúng làm PASS khi chưa có report/hash.
+
+F6-12 CCFesta vẫn là **PASS (offline adapter)** theo commit `e940e213` đã được
+ghi nhận ở phần F6-12; evidence vote/relogin và giới hạn client KR nguyên bản
+được giữ nguyên. Ưu tiên tiếp theo vẫn là runtime multiplayer còn thiếu trên
+bundle order-fix/100 ms hiện hành (full Rank, Tournament bracket/reward/
+reconnect, mode/map/lifecycle còn mở), sau đó mới mở rộng Shop/item. Các
+FAIL/BLOCKED lịch sử không bị xóa hoặc kế thừa PASS. Đây là checkpoint trạng
+thái, không thay đổi chính sách coverage hay tạo verdict mới.
