@@ -120,7 +120,12 @@ class Client:
 
         def find_window():
             self.check_running("window search")
-            return self.xdo("search", "--onlyvisible", "--name", "Crazy Arcade", optional=True).splitlines()
+            try:
+                return self.xdo("search", "--onlyvisible", "--name", "Crazy Arcade", optional=True).splitlines()
+            except subprocess.TimeoutExpired:
+                # X may stall briefly during Wine relaunch. Only repeat the
+                # read-only search, within the existing window deadline.
+                return []
 
         self.window = wait(find_window, self.until(48), "no game window")[0]
         self.xdo("windowfocus", self.window)

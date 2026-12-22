@@ -30,6 +30,22 @@ from qa.report import Report
 
 
 class RunnerTests(unittest.TestCase):
+    def test_window_search_retries_transient_timeout_before_focus(self):
+        import subprocess
+        import time
+        from unittest.mock import Mock
+        from qa.actions import Client
+
+        batch = Mock(deadline=time.monotonic() + 10)
+        process = Mock()
+        process.poll.return_value = None
+        with patch.object(Client, "xdo", side_effect=[
+            subprocess.TimeoutExpired("search", 4), "17\n", ""
+        ]) as xdo:
+            client = Client(batch, "A", ":1", process)
+        self.assertEqual(client.window, "17")
+        self.assertEqual([call.args[0] for call in xdo.call_args_list], ["search", "search", "windowfocus"])
+
     def test_scanner_semantic_negative_control_is_required_when_pinned(self):
         from qa.wine import Batch
 
