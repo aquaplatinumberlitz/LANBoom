@@ -3624,16 +3624,16 @@ reconnect trên candidate lịch sử). Evidence mới không thay thế verdict
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 103 | 98 | 99 | 98 | 1 | 1 | 0 | 3 |
+| P0 | 103 | 98 | 101 | 98 | 2 | 1 | 0 | 2 |
 | P1 | 95 | 73 | 73 | 69 | 4 | 3 | 0 | 19 |
 | P2 | 11 | 8 | 8 | 7 | 1 | 1 | 0 | 2 |
-| **Tổng** | **209** | **179** | **180** | **174** | **6** | **5** | **0** | **24** |
+| **Tổng** | **209** | **179** | **181** | **174** | **7** | **5** | **0** | **23** |
 
 Invariant: `103+95+11=209`; `PASS+FAIL+BLOCKED+FLAKY+NOT TESTED=209`;
-`Đã test=PASS+FAIL+FLAKY=180`. Coverage tích lũy theo ID duy nhất là
-174 PASS, 6 FAIL, 5 BLOCKED, 24 NOT TESTED. Sáu FAIL chưa từng PASS:
+`Đã test=PASS+FAIL+FLAKY=181`. Coverage tích lũy theo ID duy nhất là
+174 PASS, 7 FAIL, 5 BLOCKED, 23 NOT TESTED. Bảy FAIL chưa từng PASS:
 `GOLEM-HOLD`, `ITEM-SENSOR-USE`, `ITEM-BOND-TRAP-RUNTIME`, `MAP-EARLY`,
-`GE-BUG-011`, `ITEM-POTION-RUNTIME`. Năm BLOCKED chưa từng PASS:
+`GE-BUG-011`, `ITEM-POTION-RUNTIME`, `CAPTAIN-START` (recipe mới; FAIL harness round-start/Ready). Năm BLOCKED chưa từng PASS:
 `ITEM-BOND-TRAP-RUNTIME` đã có FAIL nên được tính FAIL ở lịch sử; các blocker
 thuần hiện còn `GE-BUG-007`, `PLAZA-SQUARE`, `SHOP-CATEGORIES`, `GE-BUG-016`,
 `SHOP-TEXT`. Danh sách mở đầy đủ còn 35 ID và được xuất bởi
@@ -3651,7 +3651,7 @@ hiện hành chưa đóng: full-chain PASS chỉ áp dụng candidate lịch s�
 `qa1219-tournament-win-chain-current-r8`; probe Cup v2 không nhận `519` và
 được giữ BLOCKED harness. Các ca P0 khác không được suy rộng từ Rank.
 
-**Thay đổi đợt này:** 2 ID mới được đóng PASS nhờ evidence ngoài report; 1
+**Thay đổi đợt này:** 2 ID mới được đóng PASS nhờ evidence ngoài report; `CAPTAIN-START` đã chạy lần đầu nhưng FAIL harness; 1
 regression fixture Ranked được sửa và PASS; 2 lượt human-vs-human regression
 chạy lại để xác nhận bản sửa. 24 ID NOT TESTED vẫn cần môi trường/fixture/oracle
 riêng, trong đó tiếp theo ưu tiên `CAPTAIN-START`, `WIN10-2K`, `NET-M8`, rồi
