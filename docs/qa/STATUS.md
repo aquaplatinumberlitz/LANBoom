@@ -155,6 +155,23 @@ events `67994372e05ef787b363266ff39b6025cc635867877627a792c50b3e10b5fe0d`,
 `4d53c0bab755bf3c26d96d379e64a10f7233513d3e1a65899e3e9bc53d6c4e09`.
 Đây là fixture kế tiếp, không nâng candidate exact cũ và không xóa raw r1.
 
+### Monster roster/hit bounded batch · `qa1231` · 23/12/2026
+
+Trên cùng server `a1354ff4…`, client `1cec7ae3…`, DB schema-19 và fixture kế
+tiếp `820187e7…`, một lô Wine gom chín ca P0/P1 cùng refs đã chạy. PASS:
+`PEN-ROSTER`, `SEAL-ROSTER`, `TURTLE-ROSTER`, `SNOW-ROSTER`, `SNOW-HIT`,
+`SNOW-COLUMN`, `TURTLE-HIT`, `PEN-HIT`. Bằng chứng gồm delegation/HUD hai phía,
+removal streams và giới hạn rõ không suy ra AI/victory/visual count ngoài
+acceptance từng ca. `SEAL-HIT` giữ **BLOCKED** vì route hiện tại làm người chơi
+chết trước khi có hit MonSeal01 an toàn; không quy lỗi gameplay và không retry
+cho tới khi có placement/route fixture riêng.
+
+Report `qa1231-monster-roster-next-r1` SHA-256
+`c5486592862db54af16c173fbed7d90e33c91d4ff204347261d92a9bd139816d`; events
+theo từng ID được giữ tại `local/runs/qa1231-monster-roster-next-r1/*/1/`.
+Đây là fixture kế tiếp, nên candidate exact cũ vẫn giữ `53 PASS / 14 BLOCKED /
+142 NOT TESTED`; các ID đã từng PASS khác hash không cộng lại coverage lịch sử.
+
 ### Audit 30 ID chưa có recipe tự động · `registry()` · 23/12/2026
 
 `registry()` hiện có 30 ID chưa có recipe (5 P0, 22 P1, 3 P2), không thay đổi
