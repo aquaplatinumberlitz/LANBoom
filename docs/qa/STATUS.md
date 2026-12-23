@@ -5,11 +5,11 @@
 Kiểm kê tự động bằng `tools/qa/inventory.py` từ `tools/qa/cases.py::registry()`,
 toàn bộ `local/runs/*/qa_report.json` và manifest external
 `docs/qa/external-evidence.json` giữ mẫu số **P0 103, P1 95, P2 11, tổng 209;
-179 có recipe**. Coverage tích lũy theo ID duy nhất là **181 PASS, 5 FAIL,
-3 BLOCKED, 0 FLAKY, 20 NOT TESTED; đã test 186**. Năm PASS external (GE-BUG-007,
-TOURNAMENT-BRACKET, NET-M8, WINDOW-SCALE, PLAZA-SQUARE) có scope/hash/evidence riêng và không nâng verdict
+179 có recipe**. Coverage tích lũy theo ID duy nhất là **182 PASS, 5 FAIL,
+3 BLOCKED, 0 FLAKY, 19 NOT TESTED; đã test 187**. Sáu PASS external (GE-BUG-007, TOURNAMENT-BRACKET, NET-M8, WINDOW-SCALE,
+PLAZA-SQUARE, REGISTER) có scope/hash/evidence riêng và không nâng verdict
 candidate exact. Invariant `PASS+FAIL+BLOCKED+FLAKY+NOT TESTED=209` và
-`tested=PASS+FAIL+FLAKY=186` được kiểm mỗi lần chạy. `WIN10-2K` đã PASS trên
+`tested=PASS+FAIL+FLAKY=187` được kiểm mỗi lần chạy. `WIN10-2K` đã PASS trên
 Windows 10 thật; verdict
 candidate exact vẫn không đổi vì bundle Windows có hash khác bộ nghiệm thu.
 
@@ -27,8 +27,8 @@ Bảng tổng kiểm kê hiện hành (mỗi ID một ô verdict, retry không c
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 103 | 103 | 0 | 0 | 0 | 0 |
 | P1 | 95 | 73 | 75 | 71 | 4 | 2 | 0 | 18 |
-| P2 | 11 | 8 | 8 | 7 | 1 | 1 | 0 | 2 |
-| **Tổng** | **209** | **179** | **186** | **181** | **5** | **3** | **0** | **20** |
+| P2 | 11 | 8 | 9 | 8 | 1 | 0 | 0 | 1 |
+| **Tổng** | **209** | **179** | **187** | **182** | **5** | **3** | **0** | **19** |
 
 Invariant: `PASS + FAIL + BLOCKED + FLAKY + NOT TESTED = 209`;
 `Đã test = PASS + FAIL + FLAKY = 186`. Nguồn là `tools/qa/inventory.py` chạy trên
@@ -309,11 +309,29 @@ mẫu số 209. Đã đối chiếu từng ID với report/fixture hiện có; t
 | Desktop/language | `EN-SMOKE`, `KO-SMOKE`, `VISUAL` | NOT TESTED | dùng Windows/desktop thật và golden ngôn ngữ tương ứng |
 | Desktop scale | `WINDOW-SCALE` | PASS external | đã có Windows 10 F11/resize evidence; không nâng candidate exact |
 | Gear/catalog | `GEAR-OWNER`, `GEAR-HORN`, `GE-BUG-001`, `GE-BUG-002`, `GE-BUG-004`, `GE-BUG-005`, `GE-BUG-006`, `GE-BUG-008`, `GE-BUG-009` | NOT TESTED | ghim SKU, tab, peer oracle rồi thêm recipe chung |
-| Bot/PVE/account | `BOT-PREFERENCE`, `PVE-HERO`, `REGISTER` | NOT TESTED | cần fixture account/map/objective riêng, sau đó chạy probe ngắn |
+| Bot/PVE/account | `BOT-PREFERENCE`, `PVE-HERO` | NOT TESTED | cần fixture account/map/objective riêng, sau đó chạy probe ngắn |
+| Registration | `REGISTER` | PASS external | manifest r48 đã đủ registration, recovery, login/lobby, match và cleanup; không nâng candidate exact |
 
 Các ca trong bảng vẫn được tính trong invariant; không gộp retry và không hạ
 priority để cải thiện tỷ lệ. Khi một fixture/oracle đủ chắc chắn, Codex sẽ thêm
 recipe và ghi hash trước khi chạy Wine.
+
+### REGISTER · external evidence composition · 23/12/2026
+
+Đã đối chiếu lại evidence được bàn giao tại `local/runs/e4-4g-cgnat-vps-accept/r48/` và không xóa
+hoặc dọn raw. Manifest `local/runs/e4-r48-register-manifest-r1/manifest.json`
+(hash `37d797a61f791fa982e897dda60db479cd11177897f948df2249970620e3daad`) ghim
+Windows 10 Pro 19045 non-admin, Linux Wine 10.20, server source commit
+`8c56cfdbcf942ec881f4fc6192f0a6d8bc3ed9d2`, server archive SHA
+`4dd4c3f0110f2aeb44923f4df14d593038fba28d6d33954342c165431c00634c`, cùng
+ảnh modal/timeout/recovery của hai phía, login/lobby, cleanup và `vps-db-summary.json`.
+
+Acceptance đã được Codex duyệt gồm: modal đăng ký hiển thị trên Windows và Linux;
+S1 TLS tạo recovery code một lần và chuỗi timeout/recovery; hai tài khoản đăng nhập,
+vào lobby, tạo phòng, hoàn tất trận; kiểm tra process/job/uninstall Windows không cần
+admin/UAC. Đây là **PASS external** cho coverage tích lũy; không nâng verdict
+candidate exact, không bao phủ mọi nhãn bản địa hóa hoặc biến thể duplicate-account,
+và chưa thêm runner recipe.
 
 ### Coverage tích lũy lịch sử theo ID duy nhất
 

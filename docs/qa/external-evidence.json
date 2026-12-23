@@ -70,5 +70,24 @@
       "clean return to lobby and relogin without lost session"
     ],
     "limit": "Codex-composed external PASS from four compatible bounded probes; only LobbySquare and the observed Square-to-Caffe portal are covered. Other portals and fishing persistence remain separate. The old probes lacked qa_report.json, so the DB/refs identity is recorded as a reconstructed fixture basis in the manifest. This does not establish the exact current candidate verdict."
+  },
+  {
+    "id": "REGISTER",
+    "status": "PASS",
+    "scope": "e4-r48-register-manifest-r1",
+    "evidence": "local/runs/e4-r48-register-manifest-r1/manifest.json",
+    "manifest_sha256": "37d797a61f791fa982e897dda60db479cd11177897f948df2249970620e3daad",
+    "build": {
+      "server_source_commit": "8c56cfdbcf942ec881f4fc6192f0a6d8bc3ed9d2",
+      "server_archive": "4dd4c3f0110f2aeb44923f4df14d593038fba28d6d33954342c165431c00634c",
+      "windows_setup": "7eddd473969676cbfa6e8b70ef7db34c3ca3b88f68776ff83e080b681c08c489"
+    },
+    "acceptance": [
+      "Windows 10 and Linux registration modals rendered with retained screenshots",
+      "S1 TLS registration produced one-time recovery code; timeout/recovery lifecycle captured",
+      "Both accounts logged in, reached lobby, created a room and completed a match; VPS DB summary retained",
+      "Windows install/process/job/cleanup checks passed without admin or UAC escalation"
+    ],
+    "limit": "Historical external evidence only; closes cumulative REGISTER coverage and first-login lifecycle on the recorded r48 build. It does not establish the exact current candidate verdict, every localized label, or duplicate-account rejection variants; no runner recipe was added."
   }
 ]
