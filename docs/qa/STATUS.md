@@ -1,5 +1,41 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
+### Kiểm kê 209 ID và tối ưu quy trình · 23/12/2026
+
+Kiểm kê lại từ `tools/qa/cases.py::registry()` và toàn bộ `local/runs/*/qa_report.json`
+cho thấy mẫu số không đổi: **P0 103, P1 95, P2 11, tổng 209; 179 có recipe**.
+Coverage lịch sử hiện hành là **176 PASS, 5 FAIL, 7 BLOCKED, 0 FLAKY,
+21 NOT TESTED; đã test 181**. Invariant vẫn giữ `PASS+FAIL+BLOCKED+FLAKY+NOT
+TESTED=209` và `tested=PASS+FAIL+FLAKY=181`.
+
+| Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| P0 | 103 | 98 | 100 | 100 | 0 | 3 | 0 | 0 |
+| P1 | 95 | 73 | 73 | 69 | 4 | 3 | 0 | 19 |
+| P2 | 11 | 8 | 8 | 7 | 1 | 1 | 0 | 2 |
+| **Tổng** | **209** | **179** | **181** | **176** | **5** | **7** | **0** | **21** |
+
+Đợt này không đăng ký ID mới, không đóng PASS mới và không giải quyết blocker.
+Đã chạy ba bounded retry Tournament `qa1224-tournament-full-current-r4/r5/r7`
+trên server archive SHA-256 `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`,
+client `a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`,
+pack `0226419340b7c897a71cb329dde9d0794bffc0523c79c86290ff2a3a7589afd1`,
+DB fixture `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`,
+refs `3fe81c59918c27c9cc1a3971c35b1dda6f488b4e7ae7ffeda2421d64f1215c10`.
+Round-0 thu đủ `196 → 175 → 180` trên hai stream và `match_players`; sidecar
+vẫn `round_stage=0`, `champion_name=NULL`, `rewarded=0`. Các retry r4/r5/r7
+dừng ở fixture/lifecycle: r4 thiếu anchor `find`, r5/r7 sau khi return result
+không mở được `choose` cho vòng kế tiếp. Đây là **BLOCKED harness/fixture**;
+không nâng PASS và không quy lỗi gameplay. Evidence result SHA lần lượt
+`7fcd7313e70cac9eff1d0143436cc889cedfd9befeaeaa7325764c9800c222e2`,
+`490404059f614081d71e33c5ca5e9c5c71acab5d1a67def97e7e0a7a71e946ad`,
+`6ac024f44f2a14b81798b33d86b8c20db239074c717338c5176450f419ca8a69`.
+
+Để giảm thời gian chết và tăng độ chính xác, runner có `--preflight --plan`:
+kiểm tra manifest golden và đường dẫn ảnh trước khi mở Wine, regression mới
+đạt **45/45**. Không chạy regression hàng loạt ca đã PASS; đợt kế tiếp quay lại
+Rank human-vs-human hoặc P0 chưa test độc lập sau khi có fixture lifecycle mới.
+
 ### Follow-up ghi nhận sau lô F6 order-fix · 21/12/2026
 
 Hai ca chạy trên HEAD `f2b419b0` với server hash

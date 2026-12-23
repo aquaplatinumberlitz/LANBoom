@@ -78,6 +78,20 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(row["history"], "BLOCKED")
             self.assertEqual(row["statuses"], ["BLOCKED"])
 
+    def test_preflight_catches_missing_ui_anchor_before_wine(self):
+        from types import SimpleNamespace
+        from qa.preflight import required_reference_keys, validate_references
+
+        case = SimpleNamespace(recipe="pvp", steps="create join ready play result return_room leave")
+        self.assertEqual(set(required_reference_keys([case])),
+                         {"login", "lobby", "choose", "find", "room", "ready", "match", "result"})
+        with tempfile.TemporaryDirectory() as d:
+            refs = Path(d) / "refs.json"
+            refs.write_text(json.dumps({"login": [str(refs), []]}))
+            missing = validate_references(refs, [case])
+            self.assertEqual({row["key"] for row in missing},
+                             {"lobby", "choose", "find", "room", "ready", "match", "result"})
+
     def test_captain_start_recipe_uses_host_team_and_host_start(self):
         source = (Path(__file__).resolve().parent / "qa" / "wine.py").read_text()
         branch = source.split('elif case.recipe == "captain-start":', 1)[1].split(

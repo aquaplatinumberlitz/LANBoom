@@ -347,6 +347,15 @@ quái trên cả hai máy và thắng thật; xem [chương C3](../protocol/r44-
 
 ## Tận dụng phiên game và bằng chứng
 
+### Preflight fixture trước Wine
+
+Để tránh mất một lượt Wine chỉ vì thiếu golden UI, chạy `tools/run_qa.py` với
+`--preflight --plan` và cùng `--fixture`, `--case`, `--server` như lượt thật.
+Runner sẽ kiểm tra các anchor `login/lobby/choose/find/room/ready/match/result`
+được suy ra từ recipe, cùng đường dẫn ảnh trong manifest; nếu thiếu sẽ trả mã 2
+trước khi khởi động server hoặc client. Preflight không tạo verdict runtime và
+không thay thế acceptance evidence.
+
 - Trước Wine, đối chiếu toàn bộ map và Shop với KR 00967 cùng build. Báo riêng
   số mã đúng dữ liệu, đúng sprite, mua/dùng được. So theo ID, nhóm, giá, tiền,
   ô mặc, nhân vật, thời hạn. Ảnh/clip có nguồn giúp đối chiếu mẫu; không ngoại

@@ -41,6 +41,8 @@ def options():
     p.add_argument("--seed", type=int, default=967)
     p.add_argument("--seconds", type=int)
     p.add_argument("--plan", action="store_true", help="write test plan only")
+    p.add_argument("--preflight", action="store_true",
+                   help="validate fixture UI anchors before starting Wine")
     args = p.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9][\w.-]{0,79}", args.run):
         p.error("invalid run ID")
@@ -144,6 +146,19 @@ def main():
         raise ValueError("private fixture must use chmod 600")
     if args.language and fixture:
         fixture["language"] = args.language
+    if args.preflight:
+        if not fixture.get("refs"):
+            print(json.dumps({"ok": False, "missing": [{"key": "refs", "reason": "fixture has no refs"}]},
+                             ensure_ascii=False))
+            return 2
+        from qa.preflight import required_reference_keys, validate_references
+
+        missing = validate_references(fixture["refs"], cases)
+        print(json.dumps({"ok": not missing, "refs": fixture["refs"],
+                          "required": list(required_reference_keys(cases)),
+                          "missing": missing}, ensure_ascii=False))
+        if missing:
+            return 2
     language = fixture.get("language", args.language or "vi")
     if language not in ("vi", "en", "ko"):
         raise ValueError("unsupported QA language")
