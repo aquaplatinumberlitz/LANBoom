@@ -110,5 +110,23 @@
       "before.json equals after.json; no wallet/inventory mutation"
     ],
     "limit": "Codex-composed historical external PASS from preserved GEAR-PEER r2; closes observed Badge/IDDeco/room peer projection only and does not establish exact current candidate or every gear/catalog rule."
+  },
+  {
+    "id": "GEAR-HORN",
+    "status": "PASS",
+    "scope": "qa-fanfare-1117 / CP414",
+    "evidence": "local/runs/qa-fanfare-1117-manifest-r1/manifest.json",
+    "manifest_sha256": "0ba0932896745bf645790ebb3b992915eb7f88d4412cef665a5c41ecee1db4b9",
+    "build": {
+      "server": "978f297dd9d973d63a72993adc8fe45a5a1be5cdb48c0716a26cfc791c3f4ef8",
+      "client": "72da8be5ee640d50e4dfd737b6a8c7c050085d83d53d79387a1bb4d3e21e5790",
+      "runtime": "Wine 10.0 CachyOS"
+    },
+    "acceptance": [
+      "peer sees entry fanfare on/off/on",
+      "timed rental is visible before expiry and absent after expiry",
+      "slot 216 is empty after expiry while unrelated slots remain"
+    ],
+    "limit": "Codex-composed external PASS from CP414; covers fanfare 1600276 and timed rental 1600420 on the recorded historical build. Does not establish exact current candidate, audio, purchase dialog, O1/launcher or other fanfare variants."
   }
 ]

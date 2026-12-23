@@ -1,5 +1,20 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
+### GEAR-HORN · compose external evidence từ CP414 · 24/12/2026
+
+Đã kiểm tra lại raw `local/runs/qa-fanfare-1117/` và record CP414 trước khi
+retry. Bằng chứng Wine thật ghi Kèn `1600276` hiển thị trên máy peer theo chuỗi
+bật → tháo → bật; bản thuê `1600420` còn hạn hiển thị, sau khi rút hạn còn 12
+giây thì không còn hiệu ứng, mở lại ô 216 trống trong khi các ô khác giữ nguyên.
+Packet/event trace, 100 ảnh mỗi trạng thái, DB state và lifecycle được ghim trong
+`local/runs/qa-fanfare-1117-manifest-r1/manifest.json` (SHA-256
+`0ba0932896745bf645790ebb3b992915eb7f88d4412cef665a5c41ecee1db4b9`), dựa trên
+CP414 record SHA-256 `bd3b859c92b02aabd3fed963f3366df7d402ee0e6e3c4c6ae5ddef896cd07c7a`.
+`GEAR-HORN` được đóng **PASS external** tích lũy; candidate exact không đổi.
+Giới hạn: chưa kiểm âm thanh, dialog mua, O1/launcher hoặc biến thể Kèn khác.
+Inventory giảm còn **23 ID mở**, tổng tích lũy **186 PASS / 5 FAIL / 2 BLOCKED /
+0 FLAKY / 16 NOT TESTED**, đã test 191; mẫu số vẫn 209.
+
 ### Regression matcher GE-BUG-001 · 24/12/2026
 
 Đã bổ sung regression Rust `f2_map_family_matching_covers_every_catalogued_family_map`
@@ -10,20 +25,20 @@ F2 đều được `special_mode_for_map_name` phân giải, đồng thời ki�
 đối chứng không match. Đây là regression static dispatch, không nâng verdict Wine
 hoặc candidate exact. Lệnh kiểm: `cargo test --manifest-path rust/Cargo.toml
 --locked -p kr-service room_io::tests::f2_map_family_matching -- --nocapture` —
-**2/2 PASS**. Mẫu số giữ nguyên **209 ID / 181 recipe** và verdict tích lũy
-**185 PASS / 5 FAIL / 2 BLOCKED / 0 FLAKY / 17 NOT TESTED**; không có runtime
-retry hay ID mới trong đợt này.
+**2/2 PASS**. Mẫu số giữ nguyên **209 ID / 181 recipe**. Regression này không nâng verdict
+runtime; coverage tích lũy hiện tại là **186 PASS / 5 FAIL / 2 BLOCKED / 0 FLAKY /
+16 NOT TESTED**, đã test 191 ID; `GE-BUG-001` vẫn mở vì chưa có runtime oracle.
 
 ### Kiểm kê 209 ID và tối ưu quy trình · 23/12/2026
 
 Kiểm kê tự động bằng `tools/qa/inventory.py` từ `tools/qa/cases.py::registry()`,
 toàn bộ `local/runs/*/qa_report.json` và manifest external
 `docs/qa/external-evidence.json` giữ mẫu số **P0 103, P1 95, P2 11, tổng 209;
-181 có recipe**. Coverage tích lũy theo ID duy nhất là **185 PASS, 5 FAIL,
-2 BLOCKED, 0 FLAKY, 17 NOT TESTED; đã test 190**. Bảy PASS external (GE-BUG-007, TOURNAMENT-BRACKET, NET-M8, WINDOW-SCALE,
-PLAZA-SQUARE, REGISTER, GE-BUG-016) có scope/hash/evidence riêng và không nâng verdict
+181 có recipe**. Coverage tích lũy theo ID duy nhất là **186 PASS, 5 FAIL,
+2 BLOCKED, 0 FLAKY, 16 NOT TESTED; đã test 191**. Tám PASS external (GE-BUG-007, TOURNAMENT-BRACKET, NET-M8, WINDOW-SCALE,
+PLAZA-SQUARE, REGISTER, GE-BUG-016, GEAR-HORN) có scope/hash/evidence riêng và không nâng verdict
 candidate exact. Invariant `PASS+FAIL+BLOCKED+FLAKY+NOT TESTED=209` và
-`tested=PASS+FAIL+FLAKY=190` được kiểm mỗi lần chạy. `WIN10-2K` đã PASS trên
+`tested=PASS+FAIL+FLAKY=191` được kiểm mỗi lần chạy. `WIN10-2K` đã PASS trên
 Windows 10 thật; verdict
 candidate exact vẫn không đổi vì bundle Windows có hash khác bộ nghiệm thu.
 
@@ -33,26 +48,28 @@ Candidate exact hiện hành lọc theo server
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
 **53 PASS, 14 BLOCKED, 142 NOT TESTED** trên candidate exact; verdict dùng trạng thái mới nhất của từng ID,
-không kế thừa PASS khác hash. Sáu blocker mới đều được phân loại fixture/oracle/anchor cụ thể trong đợt này. Preflight VPS
+không kế thừa PASS khác hash. Các blocker trong candidate exact đều được phân loại
+fixture/oracle/anchor; preflight VPS/VM chỉ là kiểm tra môi trường và không tạo PASS.
 
 Bảng tổng kiểm kê hiện hành (mỗi ID một ô verdict, retry không cộng thêm):
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 103 | 103 | 0 | 0 | 0 | 0 |
-| P1 | 95 | 75 | 78 | 74 | 4 | 1 | 0 | 16 |
+| P1 | 95 | 75 | 79 | 75 | 4 | 1 | 0 | 15 |
 | P2 | 11 | 8 | 9 | 8 | 1 | 0 | 0 | 1 |
-| **Tổng** | **209** | **181** | **190** | **185** | **5** | **2** | **0** | **17** |
+| **Tổng** | **209** | **181** | **191** | **186** | **5** | **2** | **0** | **16** |
 
 Invariant: `PASS + FAIL + BLOCKED + FLAKY + NOT TESTED = 209`;
-`Đã test = PASS + FAIL + FLAKY = 190`. Nguồn là `tools/qa/inventory.py` chạy trên
+`Đã test = PASS + FAIL + FLAKY = 191`. Nguồn là `tools/qa/inventory.py` chạy trên
 `registry()` và toàn bộ `local/runs/*/qa_report.json`, không dùng aggregate candidate cũ.
 
-Đợt hiện tại đóng mới 3 ID (`EN-SMOKE`, `KO-SMOKE`, `GE-BUG-016`), trong đó hai ID
-đầu có runtime Wine candidate-next và `GE-BUG-016` là external evidence đã đối chiếu;
-đã chạy 2 regression có lý do (EN fixture sau sửa DB path, KO sau sửa EOF teardown),
-giảm 1 BLOCKED lịch sử bằng bằng chứng gear peer. Không có blocker gameplay nào được
-coi là đã sửa; 24 ID còn mở được liệt kê bởi `inventory.py --audit`.
+Các đợt gần nhất đã đóng mới 4 ID (`EN-SMOKE`, `KO-SMOKE`, `GE-BUG-016`,
+`GEAR-HORN`); hai ID đầu có runtime Wine candidate-next, hai ID sau là external
+evidence đã đối chiếu. Đã chạy 2 regression có lý do (EN fixture sau sửa DB path,
+KO sau sửa EOF teardown), giảm 1 BLOCKED lịch sử bằng bằng chứng gear peer. Không
+có blocker gameplay nào được coi là đã sửa; **23 ID còn mở** được liệt kê bởi
+`inventory.py --audit` và không cộng retry thành ID mới.
 
 ### Audit evidence handoff cũ · 23/12/2026
 
