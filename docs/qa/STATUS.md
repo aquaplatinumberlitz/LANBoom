@@ -3667,6 +3667,8 @@ riêng, trong đó tiếp theo ưu tiên `WIN10-2K`, `NET-M8`, rồi
 179 recipe). Các lượt r3/r4/r5 và opt2–opt5 giữ raw FAIL/BLOCKED harness; opt6
 đã PASS sau bản sửa runner. Không suy rộng verdict này sang map hoặc ngôn ngữ khác.
 
+`qa1223-tournament-role-probe-r2` là bounded probe một vòng trên archive room-binding `a1354ff4…`. Lượt đầu dừng trước gameplay vì refs thiếu ảnh `find`; lượt route trực tiếp vào room đã tạo match đang chạy nhưng chưa có `175/180`, `match_players` còn outcome `NULL`, và không có snapshot `f6_tournament_records` đủ để xác định vai trò thắng/thua. Giữ `TOURNAMENT-BRACKET` **BLOCKED harness/fixture role mapping**; không nâng từ packet `196` hoặc match đang chạy. Evidence `local/runs/qa1223-tournament-role-probe-r2/runtime/` (events SHA-256 `125f8e2def8604c71160277b0d4c5085506c9dac2a3269304bc31cc2820a4cf1`, after SHA-256 `33f9664fd3c13145e5832a05e7fbfd3c49c4351315b74d56f6066ac8fd8809f1`). Bước kế tiếp là fixture có oracle `find` và mapping bot/role trước khi full bracket.
+
 <details><summary>Nguyên tắc đếm</summary>
 
 Mỗi ID chỉ tính một lần. Retry cùng ID không tăng mẫu số. PASS lịch sử không
