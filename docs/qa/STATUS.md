@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**11 PASS, 1 BLOCKED, 197 NOT TESTED**; chín lượt P0/P1 multiplayer mới đã chạy đúng fixture,
+**12 PASS, 1 BLOCKED, 196 NOT TESTED**; mười lượt P0/P1 multiplayer mới đã chạy đúng fixture,
 không kế thừa PASS khác hash. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -170,6 +170,21 @@ Hai client Wine thật trên `MonGolem01` ghi nhận chuyển động arena, rel
 lobby return và DB khớp ở cả hai stream; không suy rộng thành stage clear/reward.
 `GOLEM-SYNC` PASS trong phạm vi fixture hiện hành. Report SHA-256
 `cc219c512bc05d99837abca19c9071d0cbab674ea4932408b8b15315deae3109`.
+
+### CAPTAIN-TRANSFER-DROP candidate exact · `qa1223-captain-transfer-drop-candidate-exact-r1` · 23/12/2026
+
+Ca P0 Captain 2v2 đã kiểm hai vòng: sau khi D hạ captain A, host B bị rớt ở
+rematch nhưng round không kết thúc sớm khi D còn sống; rejoin/Ready, result và
+DB settlement khớp. Verdict **PASS** trong Forest07 và fixture hiện hành, không
+suy rộng sang map Captain khác. Report SHA-256
+`8ea28abf2c1d40865026a95a88eae24fb057b7b093921f143e592fff14be198e`;
+server `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`,
+client `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`,
+DB `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`,
+fixture `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e`,
+refs `28ed061c6f5f1bc6025533ffbb1cea1d64f5d85a413743870d1a443d0de399f4`.
+Đây là 1 ID P0 mới đóng PASS; candidate exact hiện **12 PASS, 1 BLOCKED,
+196 NOT TESTED**.
 
 ### Item probes tiếp nhận trên checkout `f736a01f` · 23/12/2026
 
