@@ -2,7 +2,13 @@
 import argparse, json
 from collections import defaultdict
 from pathlib import Path
-from .cases import registry
+try:
+    from .cases import registry
+except ImportError:  # Allow the documented direct-script invocation as well.
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from qa.cases import registry
 
 STATES=("PASS","FAIL","BLOCKED","FLAKY","NOT TESTED")
 
@@ -51,7 +57,22 @@ def audit_rows(rows):
             "disposition": disposition,
             "next": _next_action({**row, "statuses": statuses}),
         })
-    return out
+    priority_order = {"P0": 0, "P1": 1, "P2": 2}
+    disposition_order = {
+        "attempted-fail": 0,
+        "attempted-blocked": 1,
+        "unseen": 2,
+        "planned-only": 3,
+    }
+    return sorted(
+        out,
+        key=lambda row: (
+            priority_order.get(row["priority"], 99),
+            disposition_order.get(row["disposition"], 99),
+            row["recipe"] is False,
+            row["id"],
+        ),
+    )
 def classify(values):
     values=set(values)
     if "PASS" in values: return "PASS"

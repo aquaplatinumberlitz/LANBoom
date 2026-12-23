@@ -6,6 +6,8 @@ actionable preflight failure while leaving runtime verdicts unchanged.
 """
 
 import json
+import shutil
+import subprocess
 from pathlib import Path
 
 
@@ -50,4 +52,34 @@ def validate_references(refs_path, cases):
         image = Path(value[0])
         if not image.is_file():
             missing.append({"key": key, "path": str(image), "reason": "missing image"})
+    return missing
+
+
+def validate_runtime_environment(*, require_user_namespace=True):
+    """Check cheap host prerequisites before allocating Wine clients.
+
+    A failed user-namespace setup is a harness/environment blocker.  Detect it
+    before booting Wine so a batch records one precise blocker instead of
+    spending minutes repeatedly starting clients that cannot run.
+    """
+    missing = []
+    if require_user_namespace:
+        unshare = shutil.which("unshare")
+        if not unshare:
+            return [{"key": "unshare", "reason": "command not found"}]
+        try:
+            probe = subprocess.run(
+                [unshare, "-Urn", "true"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            return [{"key": "unshare", "reason": f"probe failed: {exc}"}]
+        if probe.returncode:
+            detail = (probe.stderr or "").strip().splitlines()
+            reason = detail[-1] if detail else f"exit {probe.returncode}"
+            missing.append({"key": "unshare", "reason": reason})
     return missing

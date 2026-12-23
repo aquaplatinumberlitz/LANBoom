@@ -22,9 +22,18 @@ FAIL/BLOCKED lịch sử khác.
 
 `tools/qa/inventory.py` nay xuất đồng thời mẫu số registry, coverage lịch sử,
 verdict candidate theo bộ hash và hàng đợi ID mở; retry được gộp theo ID nên
-không làm phình tỷ lệ. Regression QA tooling đạt **47/47 PASS**. Lệnh
+không làm phình tỷ lệ. Regression QA tooling đạt **48/48 PASS**. Lệnh
 `--audit` đã kiểm đủ 209 ID và nêu bước tiếp theo riêng cho recipe, fixture,
 oracle hoặc môi trường.
+Hàng đợi `--audit` được xếp P0 trước, sau đó FAIL cần triage, BLOCKED có thể
+gỡ và cuối cùng mới tới ID chưa có recipe; điều này giảm thời gian chọn ca mà
+không thay đổi verdict hoặc mẫu số.
+
+Để ưu tiên tốc độ và độ chính xác, `tools/qa/preflight.py` nay kiểm tra
+`unshare -Urn true` trước khi tạo Wine client (kể cả khi người gọi quên cờ
+`--preflight`). Host thiếu user namespace sẽ bị chặn ngay với một chẩn đoán
+BLOCKED duy nhất, không lặp boot Wine cho từng ca; kiểm tra này không thay đổi
+verdict gameplay hay cộng thêm lượt test.
 
 Đã chạy một batch preflight ngắn trên candidate hiện hành: server archive
 `qa1222-tournament-bind-v2.tar.gz` SHA-256

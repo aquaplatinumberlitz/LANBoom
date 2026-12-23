@@ -127,6 +127,23 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual({row["key"] for row in missing},
                              {"lobby", "choose", "find", "room", "ready", "match", "result"})
 
+    def test_preflight_catches_unshare_before_wine(self):
+        from qa.preflight import validate_runtime_environment
+
+        with patch("qa.preflight.shutil.which", return_value=None):
+            self.assertEqual(validate_runtime_environment(),
+                             [{"key": "unshare", "reason": "command not found"}])
+
+        class Probe:
+            returncode = 1
+            stderr = "unshare: unshare failed: Operation not permitted\n"
+
+        with patch("qa.preflight.shutil.which", return_value="/usr/bin/unshare"), \
+             patch("qa.preflight.subprocess.run", return_value=Probe()):
+            missing = validate_runtime_environment()
+        self.assertEqual(missing[0]["key"], "unshare")
+        self.assertIn("Operation not permitted", missing[0]["reason"])
+
     def test_captain_start_recipe_uses_host_team_and_host_start(self):
         source = (Path(__file__).resolve().parent / "qa" / "wine.py").read_text()
         branch = source.split('elif case.recipe == "captain-start":', 1)[1].split(

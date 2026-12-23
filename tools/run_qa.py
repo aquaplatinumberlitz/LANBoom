@@ -159,6 +159,14 @@ def main():
                           "missing": missing}, ensure_ascii=False))
         if missing:
             return 2
+        if args.tier != "T1":
+            from qa.preflight import validate_runtime_environment
+
+            environment_missing = validate_runtime_environment()
+            print(json.dumps({"ok": not environment_missing,
+                              "environment": environment_missing}, ensure_ascii=False))
+            if environment_missing:
+                return 2
     language = fixture.get("language", args.language or "vi")
     if language not in ("vi", "en", "ko"):
         raise ValueError("unsupported QA language")
@@ -208,6 +216,8 @@ def main():
     catalog = json.loads((run / "catalog.json").read_bytes()) if (run / "catalog.json").exists() else {}
     live = None
     unavailable = {}
+    # --preflight has already executed the same bounded host probe.
+    runtime_environment_checked = bool(args.preflight and args.tier != "T1")
     try:
         for case in cases:
             if time.monotonic() >= deadline:
@@ -266,6 +276,20 @@ def main():
                 else:
                     if not fixture or not hashes["server"]:
                         raise FileNotFoundError("need --fixture and --server")
+                    # Do this once, before Batch starts Wine.  The explicit
+                    # preflight flag already reports the same diagnostics; this
+                    # guard protects callers that omit it and prevents repeated
+                    # client boots on a host where namespaces are unavailable.
+                    if not runtime_environment_checked:
+                        from qa.preflight import validate_runtime_environment
+
+                        environment_missing = validate_runtime_environment()
+                        if environment_missing:
+                            raise FileNotFoundError(
+                                "runtime environment: "
+                                + "; ".join(f"{row['key']}: {row['reason']}" for row in environment_missing)
+                            )
+                        runtime_environment_checked = True
                     if report.data["cases"]["CATALOG"]["status"] == "FAIL":
                         raise FileNotFoundError("package failed preflight")
                     require_maps(case.recipe, catalog)
