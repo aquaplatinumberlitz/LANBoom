@@ -1,5 +1,46 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
+### Bảng tổng hiện hành · sau `SHOP-CATEGORIES` · 24/12/2026
+
+| Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| P0 | 103 | 98 | 103 | 103 | 0 | 0 | 0 | 0 |
+| P1 | 95 | 76 | 80 | 76 | 4 | 0 | 0 | 15 |
+| P2 | 11 | 8 | 9 | 8 | 1 | 1 | 0 | 1 |
+| **Tổng** | **209** | **182** | **192** | **187** | **5** | **1** | **0** | **16** |
+
+Invariant kiểm tra từ `tools/qa/inventory.py`: `103+95+11=209`,
+`187+5+1+0+16=209` và `192=187+5`. Coverage tích lũy theo ID duy nhất là
+187 PASS / 5 FAIL / 1 BLOCKED / 0 FLAKY / 16 NOT TESTED; 192 ID đã test,
+22 ID còn mở. Candidate exact vẫn giữ 53 PASS / 14 BLOCKED / 142 NOT TESTED
+với hash server `a1354ff4…`, client `1cec7ae3…`, DB `c2c55f00…` và fixture
+`cb702136…`; lượt mới dùng package khác nên không kế thừa verdict candidate.
+
+### SHOP-CATEGORIES bounded runtime · 24/12/2026
+
+Đã bổ sung recipe `shop-visual-extended` cho ID đã đăng ký (mẫu số không đổi),
+dùng chung handler Shop nhưng bỏ bước Pet tooltip không thuộc acceptance của ca
+category. Preflight refs và catalog đạt; hai lượt đầu được giữ nguyên: r1 dừng
+trước Wine vì thiếu `unshare -Urn`, r2 phát hiện fixture thiếu trường account.
+Sau khi bổ sung account/players vào fixture, r3 FAIL ở `pet_target`; đó là lỗi
+harness do recipe dùng chung path Pet. Bản sửa giới hạn Pet cho
+`shop-visual` và regression `tools/test_run_qa.py` kiểm recipe mới.
+
+Lượt authoritative `qa1224-shop-categories-current-r4` chạy Wine thật trong
+namespace với server package SHA-256
+`6e9490c730df437b643dfd870c9a49218e99f58247195ef3fbee338c63972bd`, client
+`1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
+`ca5745c753017858ec239f32107b839e0b5637973d5ded85578d8e72d30ae4c8`, refs
+`bdac864545bb8b9d4f7fa060aba7b1ff1a0098eb2cccd287c02154e3528d29c8`, fixture
+`fd42e382c9cea6a45c294ebdf9e9cb5d9330471965fb7c8b2e248dac4e097256`.
+Catalog ghi 373 map / 8.165 stock; ảnh đại diện Boom, Nón và Áo được đối chiếu
+với refs KR/VI, mở và đóng Shop sạch, account không đổi. Report
+`local/runs/qa1224-shop-categories-current-r4/qa_report.json` SHA-256
+`07df693bdd9ea4acb2fb9f2fce17a4934cdbf328ade8505a983e64996930ff93`.
+`SHOP-CATEGORIES` được đóng PASS tích lũy trong đúng hash này. Phạm vi chưa bao
+phủ toàn bộ 8.165 SKU, mua/đeo, expiry hoặc peer projection; `SHOP-TEXT` vẫn mở
+riêng vì thiếu localization golden.
+
 ### GEAR-HORN · compose external evidence từ CP414 · 24/12/2026
 
 Đã kiểm tra lại raw `local/runs/qa-fanfare-1117/` và record CP414 trước khi
