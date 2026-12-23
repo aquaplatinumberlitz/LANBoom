@@ -20,6 +20,13 @@ Candidate exact hiện hành lọc theo server
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
 **53 PASS, 14 BLOCKED, 142 NOT TESTED** trên candidate exact; verdict dùng trạng thái mới nhất của từng ID,
 không kế thừa PASS khác hash. Sáu blocker mới đều được phân loại fixture/oracle/anchor cụ thể trong đợt này. Preflight VPS
+Đợt tiếp nhận này có **20 ID test lần đầu** trên candidate (inventory `first_tested=55`, baseline 35),
+đóng **18 PASS mới** (PASS 35→53), giữ **0 blocker gameplay đã giải quyết** vì các blocker mới đều là
+fixture/oracle/anchor; đã chạy **2 regression có lý do** (`CAPTAIN-START`, `CAPTAIN-TRANSFER-DROP`) và
+không tính retry thành ID. Các route PASS mới phủ Captain/PvP 2P–2v2v2, màu, reteam, host-drop,
+rescue/contact, Shop/Bag, map switch và PVE/Boss; lifecycle gồm setup, ready, active, quit/drop, result,
+DB settlement và relogin khi acceptance case yêu cầu.
+
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
 khác candidate exact nên không tạo verdict mới.
