@@ -105,6 +105,27 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(out["candidate_reports"], 1)
             self.assertEqual(next(r for r in out["rows"] if r["id"] == "PVP-FOUR")["history"], "PASS")
 
+    def test_inventory_candidate_uses_latest_attempt_for_current_verdict(self):
+        from qa.inventory import inventory
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for name, status, mtime in (("old", "FAIL", 1), ("new", "BLOCKED", 2)):
+                run = root / name
+                run.mkdir()
+                report = run / "qa_report.json"
+                report.write_text(json.dumps({
+                    "identity": {"inputs": {"server": "s", "client": "c", "db": "d"},
+                                 "fixture": "f"},
+                    "cases": {"PVP-FOUR": {"status": status}},
+                }))
+                import os
+                os.utime(report, (mtime, mtime))
+            out = inventory(root, candidate={"server": "s", "client": "c", "db": "d", "fixture": "f"})
+            row = next(r for r in out["rows"] if r["id"] == "PVP-FOUR")
+            self.assertEqual(row["statuses"], ["BLOCKED", "FAIL"])
+            self.assertEqual(row["history"], "BLOCKED")
+
     def test_inventory_audit_collapses_retries_and_preserves_next_action(self):
         from qa.inventory import audit_rows
 

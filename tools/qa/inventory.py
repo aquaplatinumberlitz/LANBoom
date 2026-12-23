@@ -167,7 +167,12 @@ def inventory(root, external=None, candidate=None):
             statuses[key].add(row["status"]); evidence[key].append({"run":path.parent.name,"status":row["status"],"mtime":path.stat().st_mtime,"server":data.get("identity",{}).get("inputs",{}).get("server")})
     rows=[]
     for case in cases.values():
-        hist=classify(statuses[case.id]); latest=max(evidence[case.id],key=lambda x:x["mtime"],default=None)
+        latest=max(evidence[case.id],key=lambda x:x["mtime"],default=None)
+        # Candidate verdicts describe the latest attempt on that exact build.
+        # Keep cumulative status sets for audit/history, but let a later
+        # harness BLOCKED disposition supersede an earlier raw FAIL in the
+        # current-candidate table.  Historical inventory remains cumulative.
+        hist=classify([latest["status"]]) if candidate and latest else classify(statuses[case.id])
         tested_evidence = [e for e in evidence[case.id] if e["status"] in {"PASS", "FAIL", "FLAKY"}]
         first_tested = min(tested_evidence, key=lambda x:x["mtime"], default=None)
         rows.append({"id":case.id,"priority":case.priority,"recipe":bool(case.recipe),"history":hist,"statuses":sorted(statuses[case.id]),"latest":latest,"first_tested_run": first_tested["run"] if first_tested else None,"runs":len(evidence[case.id])})
