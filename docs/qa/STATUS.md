@@ -4,18 +4,19 @@
 
 Kiểm kê lại từ `tools/qa/cases.py::registry()` và toàn bộ `local/runs/*/qa_report.json`
 cho thấy mẫu số không đổi: **P0 103, P1 95, P2 11, tổng 209; 179 có recipe**.
-Coverage lịch sử hiện hành là **176 PASS, 5 FAIL, 7 BLOCKED, 0 FLAKY,
-21 NOT TESTED; đã test 181**. Invariant vẫn giữ `PASS+FAIL+BLOCKED+FLAKY+NOT
-TESTED=209` và `tested=PASS+FAIL+FLAKY=181`.
+Coverage lịch sử hiện hành là **177 PASS, 5 FAIL, 6 BLOCKED, 0 FLAKY,
+21 NOT TESTED; đã test 182**. Invariant vẫn giữ `PASS+FAIL+BLOCKED+FLAKY+NOT
+TESTED=209` và `tested=PASS+FAIL+FLAKY=182`.
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 103 | 98 | 100 | 100 | 0 | 3 | 0 | 0 |
+| P0 | 103 | 98 | 101 | 101 | 0 | 2 | 0 | 0 |
 | P1 | 95 | 73 | 73 | 69 | 4 | 3 | 0 | 19 |
 | P2 | 11 | 8 | 8 | 7 | 1 | 1 | 0 | 2 |
-| **Tổng** | **209** | **179** | **181** | **176** | **5** | **7** | **0** | **21** |
+| **Tổng** | **209** | **179** | **182** | **177** | **5** | **6** | **0** | **21** |
 
-Đợt này không đăng ký ID mới, không đóng PASS mới và không giải quyết blocker.
+Đợt này không đăng ký ID mới; đã đóng PASS mới `GE-BUG-007` và giữ nguyên các
+FAIL/BLOCKED lịch sử khác.
 Đã chạy ba bounded retry Tournament `qa1224-tournament-full-current-r4/r5/r7`
 trên server archive SHA-256 `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`,
 client `a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`,
@@ -35,6 +36,24 @@ không nâng PASS và không quy lỗi gameplay. Evidence result SHA lần lư�
 kiểm tra manifest golden và đường dẫn ảnh trước khi mở Wine, regression mới
 đạt **45/45**. Không chạy regression hàng loạt ca đã PASS; đợt kế tiếp quay lại
 Rank human-vs-human hoặc P0 chưa test độc lập sau khi có fixture lifecycle mới.
+
+### GE-BUG-007 monster roster trên candidate hiện hành · 23/12/2026
+
+Đã gom coverage vào ba batch Wine dùng cùng server archive
+`a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`, client
+binary `a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`,
+DB fixture `62215e10ea7d4597159f6e30cdd2ee84d0919933735e60ed2d30c24cdf5c80e8`.
+`qa1230-gebug007-roster-r1` ghi packet `204` và HUD hai phía đúng roster
+`MonPen01=10`, `MonSeal01=8`, `MonTurtle01=28`, `MonSnowBear07=21` mỗi stream;
+`qa1230-gebug007-golem-r1` đạt hit/clear MonGolem và settlement; batch
+`qa1230-gebug007-hit-r1` đạt hit MonSeal và MonTurtle trên cả hai stream.
+Catalog cùng candidate `373` map / `8.165` stock PASS. Ba report SHA lần lượt
+`e572bbe26fc9dd4441e7ff7989a9ab64fbfbcdc5aeb951acb42ccf2626e7fb68`,
+`b359c734a5735352e1074169f1e22defb7b7c59c9065f3c5962570d0855484b4`,
+`d13b83e7fe81854350c611fdd45988a02a16d1d431dfa7f5a6ee63989e23c3ea`.
+Đủ bằng chứng spawn map-specific năm map và hit đại diện theo golden, nên
+`GE-BUG-007` được nâng **PASS** trong phạm vi candidate này. Không suy rộng
+sang stage chain hoặc các map Monster ngoài năm map đã kiểm.
 
 ### RANKED-SUPER human-vs-human trên candidate hiện hành · 23/12/2026
 
