@@ -133,6 +133,18 @@ candidate exact; cần xác minh timing/result golden trên đúng package trư�
 retry. Lượt đầu sai đường dẫn DB (`qa1231-ai-candidate-next-r1`) giữ nguyên raw
 NOT TESTED và không dùng làm verdict.
 
+`MAP-EARLY` được thử tiếp bằng fixture `qa1223-map-early-current.json` có
+`ai_list` và cùng server/client schema-19. r1 bị **BLOCKED** `missed early picker
+window` (report SHA `fe61784a877d459d7a2a3876174402617d569b9fd4472c22b49395cbe4d63617`).
+Một sửa tạm trong QA runner thử gửi click sớm và giữ 120 ms; unit 53/53 PASS,
+nhưng r2 vẫn **FAIL harness** `A: expected ai_list` (SHA
+`203853da0e48b7398b80169c14f7a995c89c93623b5488b3e25c7f321aeb6a88`) và r3
+lặp có lý do vẫn cùng lỗi (SHA `da77ac0db96da0f4a547de3b6a4eba2ec82188a7569749687bfdf199ab8f0fe1`).
+Event log cho thấy `585`/`96` có mặt nhưng UI không mở picker; thay đổi runner
+đã được hoàn tác vì chưa chứng minh được thứ tự client. Giữ nguyên raw r1–r3,
+không quy lỗi gameplay và chuyển ca này sang BLOCKED cần native desktop/map
+picker oracle trước khi retry.
+
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
 khác candidate exact nên không tạo verdict mới.
