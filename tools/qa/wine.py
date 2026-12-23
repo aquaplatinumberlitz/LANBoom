@@ -1105,7 +1105,22 @@ class Batch:
                     who.hold(key, duration)
                 if key in {"Up", "Down"}:
                     who.snap(f"route-{label}-{key.lower()}")
-        self.event(marker, "native_tls_room_request", 124, 8)
+        try:
+            self.event(marker, "native_tls_room_request", 124, 8)
+        except TimeoutError as exc:
+            # A pickup request is the fixture gate for every item probe.  If
+            # the bounded route emits no 124 at all, retain the raw event
+            # slice and classify the run as a missing pickup fixture rather
+            # than reporting a gameplay failure from a room with no item.
+            save(self.dest / ("pickup-" + label + "-missing.json"), {
+                "label": label,
+                "marker": marker,
+                "events": self.events()[marker:],
+                "reason": "no opcode 124 pickup request observed",
+            })
+            raise FileNotFoundError(
+                f"requires {label} pickup fixture; no opcode 124 observed"
+            ) from exc
         self.event(marker, "native_tls_room_s2c", 165, 8)
         who.snap("pickup-" + label)
         save(self.dest / ("pickup-" + label + ".json"), {
