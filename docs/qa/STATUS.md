@@ -230,6 +230,17 @@ packet/gameplay failure. Reports raw được giữ tại
 Không nâng PASS, không sửa gameplay; cần một tooltip golden/route native đã xác
 nhận trước khi retry. Candidate exact và mẫu số 209 không đổi.
 
+### RC2-GUEST desktop environment gate · `qa1231` · 23/12/2026
+
+Đã ghim fixture exact DB/server và dùng `rc2-desk-anchors.json` (fixture SHA
+`ae491495b60db58ef656a1db4b46a1adfe4e1bcb42d11d97ab0fa934d4b8676e`). Preflight
+refs/catalog đạt, nhưng Wine thật dừng trước khi mở client vì host không có
+`fluxbox` trên `PATH`: `FileNotFoundError: need fluxbox on PATH`.
+Report `local/runs/qa1231-rc2-guest-current-r1/qa_report.json` SHA-256
+`22d9a9ed874b3e3e6cefa0929a3f1696190bd4b559cbbc77477fb563d3900495` giữ
+**BLOCKED môi trường**, không có verdict gameplay. Cần cài/cấp fluxbox trong
+runner image trước khi chạy lại; không retry khi input môi trường chưa đổi.
+
 ### BAG-OPEN và ROOM-HOST candidate exact · `qa1231` · 23/12/2026
 
 Gom hai ca cùng login/lobby preflight. `BAG-OPEN` (24,93 giây) mở túi và quay lại giữ nguyên wallet/equipment;
