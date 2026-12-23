@@ -18,6 +18,11 @@ TESTED=209` và `tested=PASS+FAIL+FLAKY=182`.
 Đợt này không đăng ký ID mới; đã đóng PASS mới `GE-BUG-007` và giữ nguyên các
 FAIL/BLOCKED lịch sử khác.
 
+`tools/qa/inventory.py` hiện xuất thêm metric ID-level `first_tested` và
+`pass_ids_count`. Với external evidence đã xác minh, hai metric hiện là
+**182 ID đã test lần đầu** và **177 ID có PASS**, khớp invariant
+`PASS+FAIL+FLAKY=182`; retry vẫn chỉ tăng `runs`, không tăng mẫu số hay số ID.
+
 ### Tối ưu batch item và kiểm kê theo ba lớp · 23/12/2026
 
 `tools/qa/inventory.py` nay xuất đồng thời mẫu số registry, coverage lịch sử,

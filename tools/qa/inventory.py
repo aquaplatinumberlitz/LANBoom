@@ -101,6 +101,21 @@ def _summary(rows):
     tested = total["PASS"] + total["FAIL"] + total["FLAKY"]
     return {"levels": levels, "total": {"registered": len(rows), "tested": tested, **total}}
 
+
+def _metrics(rows):
+    """Expose ID-level progress without counting retries as extra cases."""
+    first_tested = sorted(
+        row["id"] for row in rows if row.get("first_tested_run") is not None
+    )
+    pass_ids = sorted(row["id"] for row in rows if row["history"] == "PASS")
+    return {
+        "first_tested_ids": first_tested,
+        "first_tested": len(first_tested),
+        "pass_ids": pass_ids,
+        "pass_ids_count": len(pass_ids),
+        "open_ids": sorted(row["id"] for row in rows if row["history"] != "PASS"),
+    }
+
 def _candidate_value(data, key):
     """Read a stable build identity from the slightly different report schemas."""
     identity = data.get("identity", {})
@@ -152,7 +167,9 @@ def inventory(root, external=None, candidate=None):
     rows=[]
     for case in cases.values():
         hist=classify(statuses[case.id]); latest=max(evidence[case.id],key=lambda x:x["mtime"],default=None)
-        rows.append({"id":case.id,"priority":case.priority,"recipe":bool(case.recipe),"history":hist,"statuses":sorted(statuses[case.id]),"latest":latest,"runs":len(evidence[case.id])})
+        tested_evidence = [e for e in evidence[case.id] if e["status"] in {"PASS", "FAIL", "FLAKY"}]
+        first_tested = min(tested_evidence, key=lambda x:x["mtime"], default=None)
+        rows.append({"id":case.id,"priority":case.priority,"recipe":bool(case.recipe),"history":hist,"statuses":sorted(statuses[case.id]),"latest":latest,"first_tested_run": first_tested["run"] if first_tested else None,"runs":len(evidence[case.id])})
     # External evidence is cumulative by design. It has no report identity and
     # therefore must never leak into an exact candidate verdict.
     for item in (() if candidate else (external or [])):
@@ -163,6 +180,8 @@ def inventory(root, external=None, candidate=None):
         row["statuses"].append(item["status"])
         row["history"]=classify(row["statuses"])
         row.setdefault("external",[]).append(item)
+        if item["status"] in {"PASS", "FAIL", "FLAKY"} and row.get("first_tested_run") is None:
+            row["first_tested_run"] = item.get("scope", "external")
     for row in rows:
         # A retry is evidence, not another verdict cell.  Keep the raw run
         # count while making the status list deterministic and duplicate-free.
@@ -170,7 +189,7 @@ def inventory(root, external=None, candidate=None):
     summary = _summary(rows)
     return {"registered":len(rows),"reports":reports,"candidate_reports":candidate_reports,
             "candidate":candidate or {},"recipe":sum(r["recipe"] for r in rows),"rows":rows,
-            "summary":summary,"audit":audit_rows(rows)}
+            "summary":summary,"metrics":_metrics(rows),"audit":audit_rows(rows)}
 def main():
     ap=argparse.ArgumentParser(); ap.add_argument("root",type=Path); ap.add_argument("--json",type=Path); ap.add_argument("--external",type=Path)
     ap.add_argument("--candidate",type=Path, help="JSON identity filter; only exact matching reports form the current verdict")
@@ -185,6 +204,7 @@ def main():
         row = out["summary"]["levels"][level]
         print(level,row["registered"],row["recipe"],"tested",row["tested"],{s:row[s] for s in STATES})
     print("history",out["summary"]["total"] | {"recipe":out["recipe"]})
+    print("metrics", {k: out["metrics"][k] for k in ("first_tested", "pass_ids_count")})
     print("open", ",".join(r["id"] for r in out["rows"] if r["history"]!="PASS"))
     if args.audit or args.focus:
         selected = out["audit"] if not args.focus else [r for r in out["audit"] if r["id"] in set(args.focus)]

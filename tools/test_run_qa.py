@@ -123,6 +123,19 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(audit[1]["disposition"], "unseen")
         self.assertIn("recipe", audit[1]["next"])
 
+    def test_inventory_metrics_count_ids_once(self):
+        from qa.inventory import _metrics
+
+        rows = [
+            {"id": "A", "history": "PASS", "first_tested_run": "r1"},
+            {"id": "B", "history": "FAIL", "first_tested_run": "r2"},
+            {"id": "C", "history": "NOT TESTED", "first_tested_run": None},
+        ]
+        metrics = _metrics(rows)
+        self.assertEqual(metrics["first_tested"], 2)
+        self.assertEqual(metrics["pass_ids_count"], 1)
+        self.assertEqual(metrics["open_ids"], ["B", "C"])
+
     def test_preflight_catches_missing_ui_anchor_before_wine(self):
         from types import SimpleNamespace
         from qa.preflight import required_reference_keys, validate_references
