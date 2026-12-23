@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**40 PASS, 3 BLOCKED, 166 NOT TESTED**; ba mươi tám lượt P0/P1 multiplayer mới đã chạy đúng fixture,
+**42 PASS, 3 BLOCKED, 164 NOT TESTED**; bốn mươi lượt P0/P1 multiplayer mới đã chạy đúng fixture,
 không kế thừa PASS khác hash. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -40,10 +40,21 @@ không tạo thêm ID; PASS khác hash không được kế thừa.
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 103 | 98 | 39 | 39 | 0 | 3 | 0 | 61 |
+| P0 | 103 | 98 | 41 | 41 | 0 | 3 | 0 | 59 |
 | P1 | 95 | 73 | 1 | 1 | 0 | 0 | 0 | 94 |
 | P2 | 11 | 8 | 0 | 0 | 0 | 0 | 0 | 11 |
-| **Tổng** | **209** | **179** | **40** | **40** | **0** | **3** | **0** | **166** |
+| **Tổng** | **209** | **179** | **42** | **42** | **0** | **3** | **0** | **164** |
+
+### PVP-RETEAM và CAPTAIN-RETEAM candidate exact · `qa1231` · 23/12/2026
+
+Gom hai ca reteam cùng fixture và một preflight Wine. `PVP-RETEAM` (169,30 giây) và `CAPTAIN-RETEAM`
+(87,09 giây) đều PASS với reset-ready, đổi màu, action window và DB lifecycle trên Forest07. Đây là 2 ID
+P0 được test lần đầu trong candidate hiện hành và đóng PASS; không suy rộng sang luật reteam khác map.
+
+Report gom lô `local/runs/qa1231-reteam-candidate-exact-r1/qa_report.json` SHA-256
+`d2ad9465a827c2b9a513820ffb8f0fd5b72affc8824ac36e0807c70d57413fde`; coverage
+`809fe9ceb23270b5e1d6edfbd6a0745e532b1d75473dd531d0074700b3d6e799`; proof sheet
+`3f9843dac07dc04a36f743cf36295fe2c1cf4354611f1c9e1134a0ec75b40e42`.
 
 ### CAPTAIN-COLORS-LAST và PVP-COLORS candidate exact · `qa1231` · 23/12/2026
 
