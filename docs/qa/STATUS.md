@@ -41,6 +41,14 @@ lịch sử. Report SHA lần lượt
 `c72653082546495aafed537ce80dcbb69a0825c7fbdcc3e09583970be1cb9baf`.
 Không có ID mới được đóng PASS; blocker này cần chuyển sang host/VM có user
 namespace trước khi retry cùng fixture.
+
+`MAP-EARLY` cũng được preflight trên cùng server/client; runner kiểm đủ
+`login/lobby/choose` rồi dừng trước Wine vì thiếu `unshare -Urn`. DB fixture
+riêng của ca là `ec329ee21157893c2708f9d32b72ac376689eabb02791903296fab9f1b064eed`,
+refs `5c4131990f5b987195071098bae826f67bda0f04c7782c48e7e7a3d5c49ca8ac`,
+report SHA `0c430ac9300be10a07fe37598aa79ab2e9c0d20ee3ab8a36368bc7637f86544d`.
+Giữ nguyên FAIL/BLOCKED lịch sử của `MAP-EARLY`; bước kế tiếp là chạy lại trên
+host có namespace trước khi triage thao tác early-picker.
 Đã chạy ba bounded retry Tournament `qa1224-tournament-full-current-r4/r5/r7`
 trên server archive SHA-256 `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`,
 client `a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`,
