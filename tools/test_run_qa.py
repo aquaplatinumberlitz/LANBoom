@@ -94,6 +94,25 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(out["candidate_reports"], 1)
             self.assertEqual(next(r for r in out["rows"] if r["id"] == "PVP-FOUR")["history"], "PASS")
 
+    def test_inventory_audit_collapses_retries_and_preserves_next_action(self):
+        from qa.inventory import audit_rows
+
+        rows = [{
+            "id": "PVP-FOUR", "priority": "P0", "recipe": True,
+            "history": "FAIL", "statuses": ["NOT TESTED", "FAIL", "FAIL"],
+            "runs": 3,
+        }, {
+            "id": "WINDOW-SCALE", "priority": "P1", "recipe": False,
+            "history": "NOT TESTED", "statuses": [], "runs": 0,
+        }]
+        audit = audit_rows(rows)
+        self.assertEqual([row["id"] for row in audit], ["PVP-FOUR", "WINDOW-SCALE"])
+        self.assertEqual(audit[0]["statuses"], ["FAIL", "NOT TESTED"])
+        self.assertEqual(audit[0]["disposition"], "attempted-fail")
+        self.assertIn("triage", audit[0]["next"])
+        self.assertEqual(audit[1]["disposition"], "unseen")
+        self.assertIn("recipe", audit[1]["next"])
+
     def test_preflight_catches_missing_ui_anchor_before_wine(self):
         from types import SimpleNamespace
         from qa.preflight import required_reference_keys, validate_references

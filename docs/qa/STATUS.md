@@ -17,6 +17,30 @@ TESTED=209` và `tested=PASS+FAIL+FLAKY=182`.
 
 Đợt này không đăng ký ID mới; đã đóng PASS mới `GE-BUG-007` và giữ nguyên các
 FAIL/BLOCKED lịch sử khác.
+
+### Tối ưu batch item và kiểm kê theo ba lớp · 23/12/2026
+
+`tools/qa/inventory.py` nay xuất đồng thời mẫu số registry, coverage lịch sử,
+verdict candidate theo bộ hash và hàng đợi ID mở; retry được gộp theo ID nên
+không làm phình tỷ lệ. Regression QA tooling đạt **47/47 PASS**. Lệnh
+`--audit` đã kiểm đủ 209 ID và nêu bước tiếp theo riêng cho recipe, fixture,
+oracle hoặc môi trường.
+
+Đã chạy một batch preflight ngắn trên candidate hiện hành: server archive
+`qa1222-tournament-bind-v2.tar.gz` SHA-256
+`a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`, client
+`1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
+`62215e10ea7d4597159f6e30cdd2ee84d0919933735e60ed2d30c24cdf5c80e8`, refs
+`0095350b3ad7bb1b4090437ada74823c0032c9b58a8471e9464db56f0563208f`.
+`ITEM-SENSOR-USE`, `ITEM-BOND-TRAP-RUNTIME` và `ITEM-POTION-RUNTIME` đều
+dừng trước khi mở Wine vì môi trường hiện tại thiếu `unshare -Urn`; đây là
+**BLOCKED harness/environment**, không phải lỗi gameplay và không đổi verdict
+lịch sử. Report SHA lần lượt
+`7fd0f97c6b13c24a689ee749195ad2d458995d5f0ee7836786e928601b2e92b5`,
+`ebd1b473c6057276c963aaf6c7bb5868f2ad7ae9b16b34ff6de5438bbcb7a23e`,
+`c72653082546495aafed537ce80dcbb69a0825c7fbdcc3e09583970be1cb9baf`.
+Không có ID mới được đóng PASS; blocker này cần chuyển sang host/VM có user
+namespace trước khi retry cùng fixture.
 Đã chạy ba bounded retry Tournament `qa1224-tournament-full-current-r4/r5/r7`
 trên server archive SHA-256 `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`,
 client `a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`,

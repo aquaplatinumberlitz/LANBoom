@@ -5,6 +5,53 @@ from pathlib import Path
 from .cases import registry
 
 STATES=("PASS","FAIL","BLOCKED","FLAKY","NOT TESTED")
+
+
+def _next_action(row):
+    """Give an actionable disposition without changing the verdict."""
+    statuses = set(row["statuses"])
+    if "FAIL" in statuses:
+        return "triage the reproducible failure, then rerun the original and related cases"
+    if "BLOCKED" in statuses:
+        return "resolve the recorded fixture/oracle/environment blocker, then rerun the original"
+    if not row["recipe"]:
+        return "add a bounded recipe/fixture or record a manual probe"
+    if not statuses:
+        return "schedule the first runtime attempt"
+    return "schedule the next runtime attempt"
+
+
+def audit_rows(rows):
+    """Return a compact work queue for IDs without a historical PASS.
+
+    This is deliberately derived from the registry and reports.  It never
+    changes a verdict and keeps retry rows collapsed to one ID, so the queue
+    can be used to select the next efficient batch without inflating coverage.
+    """
+    out=[]
+    for row in rows:
+        if row["history"] == "PASS":
+            continue
+        statuses=sorted(set(row["statuses"]))
+        if not statuses:
+            disposition="unseen"
+        elif "FAIL" in statuses:
+            disposition="attempted-fail"
+        elif "BLOCKED" in statuses:
+            disposition="attempted-blocked"
+        else:
+            disposition="planned-only"
+        out.append({
+            "id": row["id"],
+            "priority": row["priority"],
+            "recipe": row["recipe"],
+            "history": row["history"],
+            "statuses": statuses,
+            "runs": row["runs"],
+            "disposition": disposition,
+            "next": _next_action({**row, "statuses": statuses}),
+        })
+    return out
 def classify(values):
     values=set(values)
     if "PASS" in values: return "PASS"
@@ -80,12 +127,19 @@ def inventory(root, external=None, candidate=None):
         row["statuses"].append(item["status"])
         row["history"]=classify(row["statuses"])
         row.setdefault("external",[]).append(item)
+    for row in rows:
+        # A retry is evidence, not another verdict cell.  Keep the raw run
+        # count while making the status list deterministic and duplicate-free.
+        row["statuses"] = sorted(set(row["statuses"]))
     summary = _summary(rows)
     return {"registered":len(rows),"reports":reports,"candidate_reports":candidate_reports,
-            "candidate":candidate or {},"recipe":sum(r["recipe"] for r in rows),"rows":rows,"summary":summary}
+            "candidate":candidate or {},"recipe":sum(r["recipe"] for r in rows),"rows":rows,
+            "summary":summary,"audit":audit_rows(rows)}
 def main():
     ap=argparse.ArgumentParser(); ap.add_argument("root",type=Path); ap.add_argument("--json",type=Path); ap.add_argument("--external",type=Path)
     ap.add_argument("--candidate",type=Path, help="JSON identity filter; only exact matching reports form the current verdict")
+    ap.add_argument("--focus", action="append", default=[], help="print an audit row for this registered ID (repeatable)")
+    ap.add_argument("--audit", action="store_true", help="print the open-ID work queue with next actions")
     args=ap.parse_args(); external=json.loads(args.external.read_bytes()) if args.external else []
     candidate=json.loads(args.candidate.read_bytes()) if args.candidate else None
     out=inventory(args.root, external, candidate)
@@ -96,4 +150,16 @@ def main():
         print(level,row["registered"],row["recipe"],"tested",row["tested"],{s:row[s] for s in STATES})
     print("history",out["summary"]["total"] | {"recipe":out["recipe"]})
     print("open", ",".join(r["id"] for r in out["rows"] if r["history"]!="PASS"))
+    if args.audit or args.focus:
+        selected = out["audit"] if not args.focus else [r for r in out["audit"] if r["id"] in set(args.focus)]
+        known = {r["id"] for r in out["rows"]}
+        missing = sorted(set(args.focus) - known)
+        for row in selected:
+            print("audit", row["id"], row["priority"],
+                  "recipe=" + ("yes" if row["recipe"] else "no"),
+                  "history=" + row["history"],
+                  "statuses=" + (",".join(row["statuses"]) or "none"),
+                  "runs=" + str(row["runs"]), row["next"])
+        if missing:
+            raise SystemExit("unknown focus ID(s): " + ", ".join(missing))
 if __name__=="__main__": main()
