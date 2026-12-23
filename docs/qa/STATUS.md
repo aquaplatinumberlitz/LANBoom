@@ -20,12 +20,51 @@ Candidate exact hiện hành lọc theo server
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
 **53 PASS, 14 BLOCKED, 142 NOT TESTED** trên candidate exact; verdict dùng trạng thái mới nhất của từng ID,
 không kế thừa PASS khác hash. Sáu blocker mới đều được phân loại fixture/oracle/anchor cụ thể trong đợt này. Preflight VPS
+
+Bảng tổng kiểm kê hiện hành (mỗi ID một ô verdict, retry không cộng thêm):
+
+| Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| P0 | 103 | 98 | 103 | 103 | 0 | 0 | 0 | 0 |
+| P1 | 95 | 73 | 73 | 69 | 4 | 3 | 0 | 19 |
+| P2 | 11 | 8 | 8 | 7 | 1 | 1 | 0 | 2 |
+| **Tổng** | **209** | **179** | **184** | **179** | **5** | **4** | **0** | **21** |
+
+Invariant: `PASS + FAIL + BLOCKED + FLAKY + NOT TESTED = 209`;
+`Đã test = PASS + FAIL + FLAKY = 184`. Nguồn là `tools/qa/inventory.py` chạy trên
+`registry()` và toàn bộ `local/runs/*/qa_report.json`, không dùng aggregate candidate cũ.
+
 Đợt tiếp nhận này có **20 ID test lần đầu** trên candidate (inventory `first_tested=55`, baseline 35),
 đóng **18 PASS mới** (PASS 35→53), giữ **0 blocker gameplay đã giải quyết** vì các blocker mới đều là
 fixture/oracle/anchor; đã chạy **2 regression có lý do** (`CAPTAIN-START`, `CAPTAIN-TRANSFER-DROP`) và
 không tính retry thành ID. Các route PASS mới phủ Captain/PvP 2P–2v2v2, màu, reteam, host-drop,
 rescue/contact, Shop/Bag, map switch và PVE/Boss; lifecycle gồm setup, ready, active, quit/drop, result,
 DB settlement và relogin khi acceptance case yêu cầu.
+
+### Bounded P0/P1 follow-up sau handoff · 23/12/2026
+
+Trước khi chạy, Codex kiểm tra lại `git status`, worktree, tiến trình Wine/server,
+`registry()` và toàn bộ `local/runs/*/qa_report.json`. Không có job Wine/server QA
+đang chạy; chỉ còn `wineserver`/`winedevice` nền. Hai lượt mới đều giữ raw report,
+không xóa hoặc ghi đè evidence cũ:
+
+- `qa1231-item-needle-candidate-current-r1`: dùng candidate server archive
+  `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`, client
+  `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
+  `62215e10ea7d4597159f6e30cdd2ee84d0919933735e60ed2d30c24cdf5c80e8`, refs
+  `0095350b3ad7bb1b4090437ada74823c0032c9b58a8471e9464db56f0563208f`; CATALOG
+  PASS nhưng runtime dừng **BLOCKED fixture** vì không quan sát `opcode 124` pickup
+  Kim. Không suy lỗi gameplay; PASS `qa1220-item-needle-r20` khác hash vẫn giữ nguyên.
+  Report SHA-256 `c03a3d0ef2afe80b36aecf51ad3ac510f983b8c85a21bd92e0d1e23ccc845ab9`.
+- `qa1231-pvp-time-forest12-candidate-current-r1`: route PVP Forest12 dừng
+  **BLOCKED/FAIL harness** trước Ready (`S1 exited before ready`, server log
+  `preparing the account database: Schema`) sau khi fixture trỏ nhầm tới file 0-byte ở `local/runs/qa1220-rank-f6-lv55-ledger.sqlite`
+  thay vì DB schema-19 trong `local/runs/qa-fixtures/`. Đây không phải verdict gameplay; raw report SHA-256
+  `52be6802314f14819fd68302fe5cf0ee08959530350f0d9a79f4bc3f373f24a1`
+  được giữ để sửa fixture/DB copy trước lượt kế tiếp.
+
+Không có ID mới được đóng PASS và không thay đổi verdict candidate exact
+`53 PASS / 14 BLOCKED / 142 NOT TESTED`.
 
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
