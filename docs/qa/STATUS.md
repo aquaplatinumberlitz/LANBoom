@@ -18,8 +18,8 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**49 PASS, 3 BLOCKED, 157 NOT TESTED**; bốn mươi bảy lượt P0/P1 multiplayer mới đã chạy đúng fixture,
-không kế thừa PASS khác hash. Preflight VPS
+**49 PASS, 9 BLOCKED, 151 NOT TESTED** trên candidate exact; verdict dùng trạng thái mới nhất của từng ID,
+không kế thừa PASS khác hash. Sáu blocker mới đều được phân loại fixture/oracle/anchor cụ thể trong đợt này. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
 khác candidate exact nên không tạo verdict mới.
@@ -40,10 +40,24 @@ không tạo thêm ID; PASS khác hash không được kế thừa.
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 103 | 98 | 48 | 48 | 0 | 3 | 0 | 52 |
-| P1 | 95 | 73 | 1 | 1 | 0 | 0 | 0 | 94 |
+| P0 | 103 | 98 | 48 | 48 | 0 | 8 | 0 | 47 |
+| P1 | 95 | 73 | 1 | 1 | 0 | 1 | 0 | 93 |
 | P2 | 11 | 8 | 0 | 0 | 0 | 0 | 0 | 11 |
-| **Tổng** | **209** | **179** | **49** | **49** | **0** | **3** | **0** | **157** |
+| **Tổng** | **209** | **179** | **49** | **49** | **0** | **9** | **0** | **151** |
+
+### ITEM-SENSOR-USE candidate exact triage · `qa1231` · 23/12/2026
+
+Lượt r1 tái hiện raw FAIL `native_tls_room_request 124`, nhưng raw events không có packet `opcode 124`
+sau route pickup; inventory exact trước đó không có Sensor fixture. Đây là lỗi harness/fixture, không phải
+semantic gameplay. QA runner được sửa ở commit `6f39ec9c` để lưu `pickup-sensor-missing.json` và phân loại
+thiếu pickup thành BLOCKED; test regression r2 giữ đúng bundle và trả BLOCKED `requires sensor pickup
+fixture; no opcode 124 observed`.
+
+Evidence r1 report `local/runs/qa1231-item-sensor-candidate-exact-r1/qa_report.json` SHA-256
+`66c8c5f675f20107c4d260cb6ef6ad65c4d79756e9028ccc8756d55202f714c3`; r2 report
+`local/runs/qa1231-item-sensor-candidate-exact-r2/qa_report.json`; report r1 FAIL lịch sử không bị xóa.
+Inventory exact dùng verdict mới nhất nên ID hiện là **BLOCKED** (P1), không tính FAIL gameplay; cần fixture
+đặt Sensor thật rồi chạy lại ca gốc và regression item liên quan.
 
 ### Native desktop anchor blocker · `qa1231` · 23/12/2026
 
