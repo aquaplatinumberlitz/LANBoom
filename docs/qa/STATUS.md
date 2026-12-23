@@ -211,6 +211,25 @@ gameplay; thêm dữ liệu sẽ đổi fixture hash nên không retry trên exa
 `ROOM-TEAM-EARLY` đã được chạy lại PASS với fixture mở rộng `2d9a572a…`; trạng thái BLOCKED trên exact
 fixture cũ và report ban đầu vẫn được giữ nguyên.
 
+### RC2-PET fixture và route audit · `qa1231` · 23/12/2026
+
+Đã tạo hai DB QA copy từ DB exact để kiểm blocker Unlock All: r1 thêm
+`player_pets` (DB SHA `2b0fdc1e1370dd2a7ccf1cdf39840a92a89b2fb2876e58377283a39cdd4c0492`),
+r2 thêm cả `kr-item-1600281` và `kr-slot-3` (DB SHA
+`ad688117de7eaf151802452a892b45562dfc3616c3468b887d58d59d350d1038`).
+Preflight và Wine thật đều chạy đúng server archive `a1354ff4…`; profile đã hiện
+Mini Bunny trong ảnh r2–r5, nhưng recipe vẫn không thu được tooltip chấp nhận.
+
+Refs exact có ROI `pet_slot` sai (trỏ vào ô trái cây); refs QA r3 sửa bằng golden
+độc lập p534, hash `71d74bc91107862725177174374e3aed106d64483dbf54ce899b334f91d6e355`.
+Sau khi đối chiếu ảnh, route tooltip của recipe cũng đã lỗi thời so với layout
+client hiện hành; r3–r5 đều giữ **FAIL harness/oracle `A: expected pet`**, không có
+packet/gameplay failure. Reports raw được giữ tại
+`local/runs/qa1231-rc2-pet-current-r1..r5/`; report r5 SHA
+`c7f1a801ee21b2e92f75ea8c71d42ce678202b43e4d5475adebf754be297f2d9`.
+Không nâng PASS, không sửa gameplay; cần một tooltip golden/route native đã xác
+nhận trước khi retry. Candidate exact và mẫu số 209 không đổi.
+
 ### BAG-OPEN và ROOM-HOST candidate exact · `qa1231` · 23/12/2026
 
 Gom hai ca cùng login/lobby preflight. `BAG-OPEN` (24,93 giây) mở túi và quay lại giữ nguyên wallet/equipment;
