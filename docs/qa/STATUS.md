@@ -289,6 +289,31 @@ fixture exact là `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17
 Bảng exact 53 PASS/14 BLOCKED/142 NOT TESTED và mẫu số 209 giữ nguyên. Không có
 thay đổi gameplay hay release.
 
+### GE-BUG-011 Dragoni fixture/schema follow-up · `qa1231` · 23/12/2026
+
+Lượt đầu `qa1231-gebug011-expanded-r1` dùng fixture Dragoni cũ và dừng trước
+Wine vì server archive `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`
+từ chối DB ở bước `2/3 (preparing the account database): Schema`. Report SHA-256
+`2dacc30f17d8c3fc90be508b087980b02b5dfd5d5210806c7f3b20601a47e972`; giữ raw,
+không chấm gameplay.
+
+Để kiểm tra riêng cơ chế mua, Codex tạo bản sao QA schema-19 từ
+`qa1220-rank-f6-lv55-ledger.sqlite`, thêm duy nhất `shop_item_overrides` cho
+SKU `4100192`, giá `5000`, tiền Xu, enabled; DB SHA-256
+`1310bf0fb216b6e272e031ebd5c18c38bd647e569c2a9b1406ae937ee6c10ba0`, fixture
+JSON SHA-256 `5aa5b472c7b218f75261d9446dfec706a32865fb478d4a424f542f64f67a3d69`.
+Lượt `qa1231-gebug011-expanded-r2` đạt CATALOG nhưng Wine quét đủ Featured,
+Nhân vật, Trò chơi, Trang trí và Bộ đồ mà không thấy title Dragoni trong card;
+không có `C→S 506`, dialog mua hay delta DB. Verdict giữ **BLOCKED
+(package/catalog fixture)**, report SHA-256
+`327c09eb6ae0a0598126603d13010cab55a6ef64cb6f37e47c942ed3294aaf1c`,
+`pet-scan.json` SHA-256 `995351989c6dbf30e7f01ce4f5cb5706b3470253817e0f6f5f8646a2ea2fa39f`,
+events SHA-256 `16c688201b386b640519cab33a1a839520fafd6a46532a017798c246c6fcceaf`.
+
+Không tiếp tục retry mù hoặc patch gameplay. Bước mở là cung cấp package KR có
+stock row `4100192` trong đúng tab/nhóm và giá được xác minh; khi có input đó sẽ
+chạy lại ca gốc và kiểm receipt, `pet_type=4`, persistence/relogin.
+
 ### BAG-OPEN và ROOM-HOST candidate exact · `qa1231` · 23/12/2026
 
 Gom hai ca cùng login/lobby preflight. `BAG-OPEN` (24,93 giây) mở túi và quay lại giữ nguyên wallet/equipment;
