@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**52 PASS, 9 BLOCKED, 148 NOT TESTED** trên candidate exact; verdict dùng trạng thái mới nhất của từng ID,
+**52 PASS, 11 BLOCKED, 146 NOT TESTED** trên candidate exact; verdict dùng trạng thái mới nhất của từng ID,
 không kế thừa PASS khác hash. Sáu blocker mới đều được phân loại fixture/oracle/anchor cụ thể trong đợt này. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -41,9 +41,22 @@ không tạo thêm ID; PASS khác hash không được kế thừa.
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 49 | 49 | 0 | 8 | 0 | 46 |
-| P1 | 95 | 73 | 3 | 3 | 0 | 1 | 0 | 91 |
+| P1 | 95 | 73 | 3 | 3 | 0 | 3 | 0 | 89 |
 | P2 | 11 | 8 | 0 | 0 | 0 | 0 | 0 | 11 |
-| **Tổng** | **209** | **179** | **52** | **52** | **0** | **9** | **0** | **148** |
+| **Tổng** | **209** | **179** | **52** | **52** | **0** | **11** | **0** | **146** |
+
+### ITEM-SCANNER-RUNTIME và ITEM-BOND-TRAP-RUNTIME triage · `qa1231` · 23/12/2026
+
+Cả hai ca chạy cùng fixture exact nhưng không phát packet pickup `opcode 124`; runner mới phân loại rõ
+thiếu pickup fixture thành BLOCKED và lưu `pickup-*-missing.json`. `ITEM-SCANNER-RUNTIME` report
+`local/runs/qa1231-item-bond-scanner-candidate-exact-r1/qa_report.json` (cùng lô với Bond) có verdict
+BLOCKED `requires scanner pickup fixture`; `ITEM-BOND-TRAP-RUNTIME` BLOCKED `requires bond-trap pickup
+fixture`. Không có FAIL gameplay và không suy ra semantic PASS; cần map/fixture đặt đúng item rồi chạy lại
+cả hai ca cùng regression item.
+
+Report SHA-256 `24d0d8a943d4f1b2e4ad79f0be5efabdea73e066325bf655e088a03c69cefce2`; coverage
+`983c7571cefd5d964a9d6fd89585329f989d2990f84eb72b4e0b355c855c6d26`; proof sheet
+`45f5fa001ab651ea4470be7f79dc81bdd640995ab34b49aa2b44f5360d5c8d7b`.
 
 ### PVP-RESCUE candidate exact · `qa1231` · 23/12/2026
 
