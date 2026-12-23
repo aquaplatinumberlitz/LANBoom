@@ -3616,11 +3616,20 @@ Dragoni thật và projection LevelChanger category 29; nhóm hồi quy hiện t
 **Kiểm kê đủ 209 ID đăng ký** (tính tự động từ `tools/qa/cases.py::registry()` và
 `tools/qa/inventory.py`). Recipe hiện tại 179 sau khi thêm `CAPTAIN-START`; mẫu
 số ID không đổi. Không dùng aggregate 54/61/93 của candidate cũ.
-Report đã quét: 1.884 `qa_report.json`; retry được gộp theo ID. Hai bằng chứng
+Report đã quét: 1.892 `qa_report.json`; retry được gộp theo ID. Hai bằng chứng
 ngoài report đủ điều kiện được thêm ở lớp lịch sử: `RANKED-SUPER`
 (`qa1222-rankpair-v2-r1/r2`, semantic + result + relogin) và
 `TOURNAMENT-BRACKET` (`qa1219-tournament-win-chain-current-r8`, full chain +
 reconnect trên candidate lịch sử). Evidence mới không thay thế verdict hash khác.
+
+`MAP-EARLY` đã retry trên bundle hiện hành qua `qa1223-map-early-current-r1..r8`.
+Các lượt r1–r4 dừng ở cửa sổ early do runner chờ room golden; r5–r8 đã sửa
+runner để pre-position con trỏ, chờ `585` không chụp ảnh và bấm picker ngay.
+Lượt r8 dùng refs AI đầy đủ, thu được `585` rồi `96`, nhưng `room_setup_written`
+vẫn đến trước marker click; ca giữ **BLOCKED (client/server transition không
+cho mở picker trước setup)**, không biến thành PASS từ ảnh picker sau đó.
+Report r8 SHA-256 `036bec4361580ddcf66497966bddc8cf57874b9c253dba33a38b720cb0b2f49a`,
+events SHA-256 `48f095fa94429efaf6a64ede1f699c8116fcffabfdae6fce25b2456f6e4eee7c`.
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
