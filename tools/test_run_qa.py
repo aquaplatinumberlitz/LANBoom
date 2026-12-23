@@ -64,6 +64,19 @@ class RunnerTests(unittest.TestCase):
         self.assertNotIn("a.ready(b, coop=True)", branch)
         self.assertNotIn("b.start_match(a", branch)
 
+    def test_early_create_does_not_wait_for_room_reference(self):
+        source = (Path(__file__).resolve().parent / "qa" / "actions.py").read_text()
+        branch = source.split("if allow_unverified_room:", 1)[1].split("self.batch.event(start,", 1)[0]
+        self.assertIn('elif early:', branch)
+        self.assertLess(branch.index('elif early:'), branch.index('self.screen("room", 10 if early else 16)'))
+        self.assertIn('if early:', source)
+        self.assertIn('return start', source)
+        self.assertIn('self.click(709, 457)', source)
+        self.assertIn('_early_picker_opened', source)
+        map_branch = source.split("def map(", 1)[1].split("start = self.batch.mark(self.name, \"map\")", 1)[0]
+        self.assertIn("early_from is not None and require_early", map_branch)
+        self.assertIn("elif early_from is not None and require_early:", map_branch)
+
     def test_window_search_retries_transient_timeout_before_focus(self):
         import subprocess
         import time

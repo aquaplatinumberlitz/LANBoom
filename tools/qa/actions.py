@@ -616,11 +616,30 @@ class Client:
             # Retain the rendered frame while the native room-selection event
             # remains the lifecycle gate for package-specific Monster chrome.
             self.unverified_room("room-unverified")
+        elif early:
+            # The early-map regression deliberately opens the picker in the
+            # short window after room selection and before room setup.  Waiting
+            # for the full room reference here consumes that window on Wine;
+            # map() will click immediately after the native 585 transition.
+            pass
         else:
             self.screen("room", 10 if early else 16)
+        if early:
+            # Return control before waiting for 585/setup.  MAP-EARLY must
+            # issue its picker click in this transition window. Wait only for
+            # native 585 (no screenshot), click immediately, then let map()
+            # record the native events after the click.
+            # Pre-position before 585; Client.click() deliberately sleeps for
+            # human-like input and misses this sub-second transition.
+            self.hover(709, 457)
+            self.batch.event(start, "native_tls_room_request", 585)
+            self.xdo("mousedown", 1)
+            self.xdo("mouseup", 1)
+            self._early_picker_opened = True
+            self.state = advance(self.state, "create")
+            return start
         self.batch.event(start, "native_tls_room_request", 585)
-        if not early:
-            self.batch.event(start, "native_tls_room_setup_written")
+        self.batch.event(start, "native_tls_room_setup_written")
         self.state = advance(self.state, "create")
         return start
 
@@ -707,10 +726,17 @@ class Client:
             # Keep a frame for the package-specific room chrome; the map
             # selection packet below is the authoritative transition gate.
             self.unverified_room("room-before-map-unverified")
+        elif early_from is not None and require_early:
+            # MAP-EARLY must click before room_setup_written. Waiting for the
+            # room golden consumes that short transition window on Wine.
+            pass
         else:
             self.screen("room")
         start = self.batch.mark(self.name, "map")
-        self.click(709, 457)
+        if getattr(self, "_early_picker_opened", False):
+            self._early_picker_opened = False
+        else:
+            self.click(709, 457)
         if early_from is not None:
             # Require the first click to finish before the setup marker.
             end = self.batch.mark(self.name, "picker-clicked")
