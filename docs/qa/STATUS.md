@@ -31,7 +31,7 @@ Bảng tổng kiểm kê hiện hành (mỗi ID một ô verdict, retry không c
 | **Tổng** | **209** | **179** | **187** | **182** | **5** | **3** | **0** | **19** |
 
 Invariant: `PASS + FAIL + BLOCKED + FLAKY + NOT TESTED = 209`;
-`Đã test = PASS + FAIL + FLAKY = 186`. Nguồn là `tools/qa/inventory.py` chạy trên
+`Đã test = PASS + FAIL + FLAKY = 187`. Nguồn là `tools/qa/inventory.py` chạy trên
 `registry()` và toàn bộ `local/runs/*/qa_report.json`, không dùng aggregate candidate cũ.
 
 ### Audit evidence handoff cũ · 23/12/2026
