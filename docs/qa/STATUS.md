@@ -3685,6 +3685,24 @@ nhưng player 2 thua cả ba trận nên record giữ `round_stage=1`, `champion
 Lỗi relogin cuối là prelogin port collision sau teardown, giữ ở lớp harness. Bước kế tiếp là
 fixture thắng có kiểm soát hoặc oracle thắng trực tiếp, chạy một round rồi full bracket và relogin.
 
+Probe route tiếp theo `qa1223-tournament-bomb-win-r3c` được tối ưu để dừng ở
+một round bounded, chụp khung result ngay khi nhận `175`, và luôn lưu sidecar
+trước teardown. Trên cùng archive `8031ccb0c8caf011f374efe21cc7068c31fcd6ea178e0df6be8561589e475fd8`,
+client `a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`, pack
+`0226419340b7c897a71cb329dde9d0794bffc0523c79c86290ff2a3a7589afd1` và fixture
+`84340ae31100b301b6b0218c08b1c5a3d6ef40a1d71e419db084ea3e9e7c287d`, trận thật
+hoàn tất `196→175→180` trên stream `4/6`; `matches` ghi `complete/elimination`
+và `match_players` xác định `player_id=2 (pipiz)` bị loại ở round 1. Sidecar
+`accounts.sqlite.f6_ranked.sqlite` vẫn có `round_stage=1`, `champion_name=NULL`,
+`rewarded=0`; ảnh `023-A-result-on-175.png` là khung đen nên chưa có visual
+winner oracle. Ca `TOURNAMENT-BRACKET` tiếp tục **BLOCKED (thiếu fixture thắng /
+result oracle)**, không quy lỗi server và không nâng PASS từ packet/lifecycle.
+Report SHA-256 `a3599c73e515612bcc3c7f3dab65b02265ff930b1d013eb1f44f6d4996d403e1`;
+sidecar `after-result.json` SHA-256 `88ecd86fc3771b8f1d640f4ac5465ae2ef1f38da6cdb17a44e1120d9e12a17d3`,
+events `events-finally.json` SHA-256 `0e42fd93b1e3c6b5b8f05920c229cc298ed934478cd05c387d02ca0199565454`.
+Đây là retry có lý do để sửa oracle, không tăng mẫu số và không thay đổi bảng
+coverage 209 ID.
+
 <details><summary>Nguyên tắc đếm</summary>
 
 Mỗi ID chỉ tính một lần. Retry cùng ID không tăng mẫu số. PASS lịch sử không
