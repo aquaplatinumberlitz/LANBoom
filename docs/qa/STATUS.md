@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**53 PASS, 12 BLOCKED, 144 NOT TESTED** trên candidate exact; verdict dùng trạng thái mới nhất của từng ID,
+**53 PASS, 14 BLOCKED, 142 NOT TESTED** trên candidate exact; verdict dùng trạng thái mới nhất của từng ID,
 không kế thừa PASS khác hash. Sáu blocker mới đều được phân loại fixture/oracle/anchor cụ thể trong đợt này. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -41,9 +41,18 @@ không tạo thêm ID; PASS khác hash không được kế thừa.
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 49 | 49 | 0 | 8 | 0 | 46 |
-| P1 | 95 | 73 | 4 | 4 | 0 | 4 | 0 | 87 |
+| P1 | 95 | 73 | 4 | 4 | 0 | 6 | 0 | 85 |
 | P2 | 11 | 8 | 0 | 0 | 0 | 0 | 0 | 11 |
-| **Tổng** | **209** | **179** | **53** | **53** | **0** | **12** | **0** | **144** |
+| **Tổng** | **209** | **179** | **53** | **53** | **0** | **14** | **0** | **142** |
+
+### MAP-FIRST và MAP-EARLY refs blocker · `qa1231` · 23/12/2026
+
+Exact refs không có `ai_list`; runner gate mới ở commit `26e9f725` dừng cả `MAP-FIRST` và `MAP-EARLY`
+trước Wine với BLOCKED `requires ai_list reference for AI map picker`. Report gom lô
+`local/runs/qa1231-ai-map-candidate-exact-r1/qa_report.json` SHA-256
+`9b74041d9e052024c1d2a3e3897cc5ec5da0abd17112bf5c4f6aebf9060f007e`, coverage
+`a71e251fafda02c4869d2cf741de92863a8d623e3a7021cdbccdcc177802e124`. Không có gameplay verdict; cần
+refs AI picker phù hợp rồi chạy lại hai ca cùng regression.
 
 ### MAP-SWITCH và MONSTER-FIRST candidate exact · `qa1231` · 23/12/2026
 
