@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**44 PASS, 3 BLOCKED, 162 NOT TESTED**; bốn mươi hai lượt P0/P1 multiplayer mới đã chạy đúng fixture,
+**47 PASS, 3 BLOCKED, 159 NOT TESTED**; bốn mươi lăm lượt P0/P1 multiplayer mới đã chạy đúng fixture,
 không kế thừa PASS khác hash. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -40,10 +40,22 @@ không tạo thêm ID; PASS khác hash không được kế thừa.
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 103 | 98 | 43 | 43 | 0 | 3 | 0 | 57 |
+| P0 | 103 | 98 | 46 | 46 | 0 | 3 | 0 | 54 |
 | P1 | 95 | 73 | 1 | 1 | 0 | 0 | 0 | 94 |
 | P2 | 11 | 8 | 0 | 0 | 0 | 0 | 0 | 11 |
-| **Tổng** | **209** | **179** | **44** | **44** | **0** | **3** | **0** | **162** |
+| **Tổng** | **209** | **179** | **47** | **47** | **0** | **3** | **0** | **159** |
+
+### Host-drop lifecycle candidate exact · `qa1231` · 23/12/2026
+
+Gom ba ca cùng fixture và một preflight Wine: `ROOM-HOST-DROP` (66,26 giây), `CAPTAIN-HOST-DROP`
+(43,32 giây) và `PVP-HOST-DROP` (45,91 giây) đều PASS. Mỗi ca xác nhận host disconnect, login/rejoin,
+Ready và DB/lifecycle đúng theo mode; không suy rộng sang các biến thể drop khác. Đây là 3 ID P0 được test
+lần đầu trong candidate hiện hành và đóng PASS.
+
+Report gom lô `local/runs/qa1231-host-drops-candidate-exact-r1/qa_report.json` SHA-256
+`8632c557603f303b963d5da25dcad640aaff6b640790b90ffd0ad987ff495f73`; coverage
+`08b7fee59121eaa7000af16517f89c89ebda404c254342011a12cd0f543c9fdb`; proof sheet
+`6f63ff0504a28696661993169d447ca2037879a544ac0d2478a0fe77deb877d0`.
 
 ### SHOP-OPEN candidate exact · `qa1231` · 23/12/2026
 
