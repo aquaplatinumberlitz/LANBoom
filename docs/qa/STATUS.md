@@ -190,6 +190,27 @@ packet, `round-0.json` và DB snapshot được giữ nguyên. Đây là cùng h
 result/portrait và cửa sổ capture riêng, không nâng PASS semantic thành visual
 PASS.
 
+### Boss loss fixture follow-up · `qa1231-boss-loss-candidate-next` · 23/12/2026
+
+Đã dùng lại fixture QA-only có outfit Monster và locator `preview_MonWarsBBR`,
+không sửa fixture/hash cũ: server archive `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`,
+client/player `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`,
+DB `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
+`qa1231-monster-loss-outfit-current-r2.json` SHA-256
+`7d56b2f05ac70d0f48d49b7080a240ddbae02802256997cd240019516bbbd463`.
+Lượt preflight ngoài namespace được giữ nguyên như bằng chứng harness; lượt thật
+chạy trong `unshare -Urn` bằng một phiên Wine gom hai chiều. `BOSS-LOSS-HOST`
+và `BOSS-LOSS-GUEST` đều **PASS**: host/guest rời đúng lượt, phía còn lại hạ
+Boss, chuyển Golem, chủ động thua, nhận reward đối ứng 0/30 hoặc 30/0; UI,
+action window, packet/events, settlement và DB khớp hai phía. Report SHA-256
+`b1eafcdc98d2c9e4b0171b5d7f4c7f865df1cbdacf87ba14ed9cc79efb6f5183`, events
+`7c3b2d7e7ce231c06c4882c15e453807bbc92c9439b0462ca2a9411243f5c8f7` (host)
+và `cab21bf227026ca5830a0525854e7418be7e4dee7061b648a405ab3f1c4b2bc8`
+(guest). Đây là **0 ID test lần đầu và 0 PASS ID mới** vì cả hai đã PASS trong
+coverage lịch sử; chỉ giải quyết blocker fixture của candidate-next. Candidate
+exact `cb702136…` không đổi và không kế thừa PASS khác hash. Coverage batch:
+Monster/Boss co-op, Boss→Golem, host/guest loss, result/reward/DB lifecycle.
+
 ### Audit 30 ID chưa có recipe tự động · `registry()` · 23/12/2026
 
 `registry()` hiện có 30 ID chưa có recipe (5 P0, 22 P1, 3 P2), không thay đổi
