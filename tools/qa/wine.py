@@ -4342,6 +4342,8 @@ class Batch:
                 raise FileNotFoundError("need preview_MonWarsBBR; see monster456 in docs/qa/runner.md")
             if case.recipe == "monster-first" and "monster_list" not in self.refs:
                 raise FileNotFoundError("requires monster_list reference for Monster picker")
+            if case.recipe in {"map-first", "map-early"} and "ai_list" not in self.refs:
+                raise FileNotFoundError("requires ai_list reference for AI map picker")
             if case.recipe in STAGE_EXIT:
                 from .golem import require_stage_outfits
 
