@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**51 PASS, 9 BLOCKED, 149 NOT TESTED** trên candidate exact; verdict dùng trạng thái mới nhất của từng ID,
+**52 PASS, 9 BLOCKED, 148 NOT TESTED** trên candidate exact; verdict dùng trạng thái mới nhất của từng ID,
 không kế thừa PASS khác hash. Sáu blocker mới đều được phân loại fixture/oracle/anchor cụ thể trong đợt này. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -41,9 +41,20 @@ không tạo thêm ID; PASS khác hash không được kế thừa.
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 49 | 49 | 0 | 8 | 0 | 46 |
-| P1 | 95 | 73 | 2 | 2 | 0 | 1 | 0 | 92 |
+| P1 | 95 | 73 | 3 | 3 | 0 | 1 | 0 | 91 |
 | P2 | 11 | 8 | 0 | 0 | 0 | 0 | 0 | 11 |
-| **Tổng** | **209** | **179** | **51** | **51** | **0** | **9** | **0** | **149** |
+| **Tổng** | **209** | **179** | **52** | **52** | **0** | **9** | **0** | **148** |
+
+### PVP-RESCUE candidate exact · `qa1231` · 23/12/2026
+
+`PVP-RESCUE` chạy Wine thật trên Forest07: D cứu A, không tạo kill sớm; hai phía giữ room, action window
+và DB lifecycle hợp lệ. Verdict candidate exact **PASS**. Đây là 1 ID P1 được test lần đầu và đóng PASS.
+
+Report `local/runs/qa1231-pvp-rescue-candidate-exact-r1/qa_report.json` SHA-256
+`3757477b8413ca9a04ffbb201c5b4f76fa74510b578fe08e72b92dc9a3b8c2d4`; coverage
+`2817b4f6b00646cfd8ae893db778fb786b9ff0d8791fff0b01ea1b68133daa3d`; proof sheet
+`9c4b89f70f142addc448db9211d8e4fd51f00bf11faabf65e6cc6d5a8bbeec31`. Lượt chạy 164,81 giây,
+bundle giữ nguyên candidate exact.
 
 ### CAPTAIN-TRANSFER và PVP-CONTACT candidate exact · `qa1231` · 23/12/2026
 
