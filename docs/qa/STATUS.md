@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**42 PASS, 3 BLOCKED, 164 NOT TESTED**; bốn mươi lượt P0/P1 multiplayer mới đã chạy đúng fixture,
+**43 PASS, 3 BLOCKED, 163 NOT TESTED**; bốn mươi mốt lượt P0/P1 multiplayer mới đã chạy đúng fixture,
 không kế thừa PASS khác hash. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -40,10 +40,22 @@ không tạo thêm ID; PASS khác hash không được kế thừa.
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 103 | 98 | 41 | 41 | 0 | 3 | 0 | 59 |
+| P0 | 103 | 98 | 42 | 42 | 0 | 3 | 0 | 58 |
 | P1 | 95 | 73 | 1 | 1 | 0 | 0 | 0 | 94 |
 | P2 | 11 | 8 | 0 | 0 | 0 | 0 | 0 | 11 |
-| **Tổng** | **209** | **179** | **42** | **42** | **0** | **3** | **0** | **164** |
+| **Tổng** | **209** | **179** | **43** | **43** | **0** | **3** | **0** | **163** |
+
+### CAPTAIN-COLORS candidate exact · `qa1231` · 23/12/2026
+
+`CAPTAIN-COLORS` chạy Wine thật trên Forest07 với đủ bốn màu; green chỉ thắng sau khi red, blue và yellow
+bị loại. UI anchors, action window và DB lifecycle đều hợp lệ. Đây là 1 ID P0 được test lần đầu trong
+candidate hiện hành và đóng PASS; không suy rộng sang map màu khác.
+
+Report `local/runs/qa1231-captain-colors-candidate-exact-r1/qa_report.json` SHA-256
+`0b314637ce3dda7749ef26a68fda03a630903762220c107154728c9258cc2651`; coverage
+`99c60b8bf726a365b2442f22ef5d9e8028768efaad5090844a88c663fa7556c5`; proof sheet
+`433b8edfd6e8f3a7a12373298049f32ab41cbf328ddcd05cb3154fea6128eae1`. Lượt chạy 164,44 giây,
+bundle giữ nguyên server/client/DB/fixture/refs hash candidate exact.
 
 ### PVP-RETEAM và CAPTAIN-RETEAM candidate exact · `qa1231` · 23/12/2026
 
