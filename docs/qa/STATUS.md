@@ -64,6 +64,26 @@ Invariant: `PASS + FAIL + BLOCKED + FLAKY + NOT TESTED = 209`;
 `Đã test = PASS + FAIL + FLAKY = 191`. Nguồn là `tools/qa/inventory.py` chạy trên
 `registry()` và toàn bộ `local/runs/*/qa_report.json`, không dùng aggregate candidate cũ.
 
+Hàng đợi 23 ID mở sau khi đối chiếu lại report, probe riêng và external evidence:
+
+- **FAIL chưa từng PASS (5):** `ITEM-SENSOR-USE`, `ITEM-BOND-TRAP-RUNTIME`,
+  `ITEM-POTION-RUNTIME`, `MAP-EARLY`, `GE-BUG-011`. Giữ FAIL lịch sử; chỉ chạy
+  lại khi đã sửa đúng fixture/oracle đã ghi (Sensor/Bond/Potion thiếu semantic
+  effect/expiry/peer, Map-Early thiếu native picker timing, Dragoni thiếu offer).
+- **BLOCKED thuần (2):** `SHOP-CATEGORIES`, `SHOP-TEXT`. Còn thiếu catalog/
+  localization golden và đường Shop tương ứng; không suy PASS từ Shop mở được.
+- **NOT TESTED (16):** `ITEM-OXYGEN-RUNTIME`, `ITEM-NITRO-RUNTIME`,
+  `ITEM-FUEL-RUNTIME`, `ITEM-HOLLOW-BOMB-RUNTIME`, `ITEM-COOKIE-ROLLER-RUNTIME`,
+  `GEAR-OWNER`, `GE-BUG-001`, `GE-BUG-002`, `GE-BUG-004`, `GE-BUG-005`,
+  `GE-BUG-006`, `GE-BUG-008`, `GE-BUG-009`, `BOT-PREFERENCE`, `PVE-HERO`,
+  `VISUAL`. Các ca item thiếu map/placement, các ca gear/F2 thiếu SKU và peer
+  oracle, Bot/PVE thiếu fixture riêng, Visual cần desktop exact; chưa có bằng chứng
+  đủ để tạo recipe hoặc verdict runtime.
+
+`CAPTAIN-START` đã có PASS lịch sử; `GEAR-HORN` vừa được ghép PASS external;
+`WIN10-2K`, `NET-M8`, `PLAZA-SQUARE`, `REGISTER`, `GE-BUG-007`, `GE-BUG-016`,
+`TOURNAMENT-BRACKET` có evidence ngoài report nhưng không nâng candidate exact.
+
 Các đợt gần nhất đã đóng mới 4 ID (`EN-SMOKE`, `KO-SMOKE`, `GE-BUG-016`,
 `GEAR-HORN`); hai ID đầu có runtime Wine candidate-next, hai ID sau là external
 evidence đã đối chiếu. Đã chạy 2 regression có lý do (EN fixture sau sửa DB path,
