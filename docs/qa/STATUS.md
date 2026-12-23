@@ -264,6 +264,31 @@ dịch gameplay. Giữ raw reports r1 SHA
 **FAIL harness/fixture**, chưa nâng PASS; cần shop fixture ghim đúng SKU trước
 khi chạy lại ca gốc.
 
+### RC2 practice/solo runtime trên fixture mở rộng · `qa1231` · 23/12/2026
+
+Đã dùng lại đúng server `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`,
+client `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
+`c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3` và refs
+`11a7a88f6678e8f5a93d2c2ee154b11ed0657fc811e0d7457aa961b4ab4a10cf` với fixture
+QA có `awards=[[30,30],[100,100]]`, SHA-256
+`2d9a572a719a09988ed6cd94b074ffe64039c0344cc607635a227e0149b5f041`.
+
+- `RC2-PRACTICE` PASS: create/ready/play/result/return-room, UI anchors, action
+  window và DB lifecycle. Report
+  `local/runs/qa1231-rc2-practice-current-r1/qa_report.json` SHA-256
+  `97f103d121b7094efd2b4491d09d01c77b7d61360de9737ba2ccc8569d58f37e`, events
+  SHA-256 `25d4b62d815e87ca6928f0b8ae460e7c72e46178a1eb114d897663141e5a20ef`.
+- `RC2-SOLO` PASS: solo self-trap loss/result/return-room, UI anchors, action
+  window và DB lifecycle. Report
+  `local/runs/qa1231-rc2-solo-current-r1/qa_report.json` SHA-256
+  `f985a90b09ecf7e332680dc8fa1fe763cb8831d0820cac521c8912e0125daa97`, events
+  SHA-256 `52df68598732981045b82574f786843041fe79c2a5d3d310004feb40e519f605`.
+
+Đây là PASS trong scope fixture mở rộng; không kế thừa sang candidate exact vì
+fixture exact là `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0`.
+Bảng exact 53 PASS/14 BLOCKED/142 NOT TESTED và mẫu số 209 giữ nguyên. Không có
+thay đổi gameplay hay release.
+
 ### BAG-OPEN và ROOM-HOST candidate exact · `qa1231` · 23/12/2026
 
 Gom hai ca cùng login/lobby preflight. `BAG-OPEN` (24,93 giây) mở túi và quay lại giữ nguyên wallet/equipment;
