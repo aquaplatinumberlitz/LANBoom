@@ -1,20 +1,43 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
-### Bảng tổng hiện hành · sau `SHOP-CATEGORIES` · 24/12/2026
+### Bảng tổng hiện hành · sau `SHOP-TEXT` · 24/12/2026
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 103 | 103 | 0 | 0 | 0 | 0 |
 | P1 | 95 | 76 | 80 | 76 | 4 | 0 | 0 | 15 |
-| P2 | 11 | 8 | 9 | 8 | 1 | 1 | 0 | 1 |
-| **Tổng** | **209** | **182** | **192** | **187** | **5** | **1** | **0** | **16** |
+| P2 | 11 | 9 | 10 | 9 | 1 | 0 | 0 | 1 |
+| **Tổng** | **209** | **183** | **193** | **188** | **5** | **0** | **0** | **16** |
 
 Invariant kiểm tra từ `tools/qa/inventory.py`: `103+95+11=209`,
-`187+5+1+0+16=209` và `192=187+5`. Coverage tích lũy theo ID duy nhất là
-187 PASS / 5 FAIL / 1 BLOCKED / 0 FLAKY / 16 NOT TESTED; 192 ID đã test,
-22 ID còn mở. Candidate exact vẫn giữ 53 PASS / 14 BLOCKED / 142 NOT TESTED
+`188+5+0+0+16=209` và `193=188+5`. Coverage tích lũy theo ID duy nhất là
+188 PASS / 5 FAIL / 0 BLOCKED / 0 FLAKY / 16 NOT TESTED; 193 ID đã test,
+21 ID còn mở. Candidate exact vẫn giữ 53 PASS / 14 BLOCKED / 142 NOT TESTED
 với hash server `a1354ff4…`, client `1cec7ae3…`, DB `c2c55f00…` và fixture
 `cb702136…`; lượt mới dùng package khác nên không kế thừa verdict candidate.
+
+### SHOP-TEXT bounded runtime · 24/12/2026
+
+Đã bổ sung recipe `shop-text` (mẫu số không đổi) và fixture schema-19 có Pet
+Mini Bunny, rồi chạy Wine thật trong `unshare -Urn`. Ca kiểm tooltip Pet,
+mô tả tiếng Việt, nhãn ba tab Boom/Nón/Áo và mở một offer để kiểm vùng tên/giá,
+hủy trước khi mua; snapshot/DB sau đó giữ nguyên tài khoản. Golden mô tả hiện
+hành do Codex duyệt từ ảnh runtime package-matched
+`local/golden-evidence/shop-text-current/pet-description-vi.png` (SHA-256
+`df6640eab61c80fc5a9bb04c7e2196fe836656c6ccfe9b986f65329423115070`), refs
+manifest SHA-256 `df3210a215fd4f7db91cf4f327f3bfe4e0648535a1e4cbe13d5158126ac7f101`.
+Đây là golden đại diện cho VI trên client `1cec7ae3…`, không ngoại suy toàn bộ
+8.165 SKU, EN/KO hoặc mọi tooltip.
+
+Lượt r1 bị BLOCKED trước Wine vì thiếu `unshare -Urn`; r3 FAIL trước Ready do
+fixture dùng DB thiếu migration schema-19; r6 FAIL đúng một mismatch golden Pet
+khác fixture và được giữ nguyên. Sau khi ghim fixture/golden đúng package, lượt
+authoritative `qa1224-shop-text-current-r8` đạt **PASS**; report SHA-256
+`676720b632ef8fd0c1fb62e60e1312aba6ba4b1511d5f4842f65273260a57ea3`.
+Build hashes: server `6e9490c730df437b643dfd870c9a49218e99f58247195ef3fbee338c63972bd`,
+client `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`,
+DB `e518c5b25929c82a9bb886068a4ba301f9eb0dd31b5b59fd2e8b43d0a08e9db5`,
+fixture `38f7a8eef6a6df42928dd76899025a151cde70562b4e0c0d69f3ee435261a990`.
 
 ### SHOP-CATEGORIES bounded runtime · 24/12/2026
 
@@ -96,11 +119,11 @@ runtime; coverage tích lũy hiện tại là **186 PASS / 5 FAIL / 2 BLOCKED / 
 Kiểm kê tự động bằng `tools/qa/inventory.py` từ `tools/qa/cases.py::registry()`,
 toàn bộ `local/runs/*/qa_report.json` và manifest external
 `docs/qa/external-evidence.json` giữ mẫu số **P0 103, P1 95, P2 11, tổng 209;
-181 có recipe**. Coverage tích lũy theo ID duy nhất là **186 PASS, 5 FAIL,
-2 BLOCKED, 0 FLAKY, 16 NOT TESTED; đã test 191**. Tám PASS external (GE-BUG-007, TOURNAMENT-BRACKET, NET-M8, WINDOW-SCALE,
+183 có recipe**. Coverage tích lũy theo ID duy nhất là **188 PASS, 5 FAIL,
+0 BLOCKED, 0 FLAKY, 16 NOT TESTED; đã test 193**. Tám PASS external (GE-BUG-007, TOURNAMENT-BRACKET, NET-M8, WINDOW-SCALE,
 PLAZA-SQUARE, REGISTER, GE-BUG-016, GEAR-HORN) có scope/hash/evidence riêng và không nâng verdict
 candidate exact. Invariant `PASS+FAIL+BLOCKED+FLAKY+NOT TESTED=209` và
-`tested=PASS+FAIL+FLAKY=191` được kiểm mỗi lần chạy. `WIN10-2K` đã PASS trên
+`tested=PASS+FAIL+FLAKY=193` được kiểm mỗi lần chạy. `WIN10-2K` đã PASS trên
 Windows 10 thật; verdict
 candidate exact vẫn không đổi vì bundle Windows có hash khác bộ nghiệm thu.
 
@@ -118,22 +141,20 @@ Bảng tổng kiểm kê hiện hành (mỗi ID một ô verdict, retry không c
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 103 | 103 | 0 | 0 | 0 | 0 |
-| P1 | 95 | 75 | 79 | 75 | 4 | 1 | 0 | 15 |
-| P2 | 11 | 8 | 9 | 8 | 1 | 1 | 0 | 1 |
-| **Tổng** | **209** | **181** | **191** | **186** | **5** | **2** | **0** | **16** |
+| P1 | 95 | 76 | 80 | 76 | 4 | 0 | 0 | 15 |
+| P2 | 11 | 9 | 10 | 9 | 1 | 0 | 0 | 1 |
+| **Tổng** | **209** | **183** | **193** | **188** | **5** | **0** | **0** | **16** |
 
 Invariant: `PASS + FAIL + BLOCKED + FLAKY + NOT TESTED = 209`;
-`Đã test = PASS + FAIL + FLAKY = 191`. Nguồn là `tools/qa/inventory.py` chạy trên
+`Đã test = PASS + FAIL + FLAKY = 193`. Nguồn là `tools/qa/inventory.py` chạy trên
 `registry()` và toàn bộ `local/runs/*/qa_report.json`, không dùng aggregate candidate cũ.
 
-Hàng đợi 22 ID mở sau khi đối chiếu lại report, probe riêng và external evidence:
+Hàng đợi 21 ID mở sau khi đối chiếu lại report, probe riêng và external evidence:
 
 - **FAIL chưa từng PASS (5):** `ITEM-SENSOR-USE`, `ITEM-BOND-TRAP-RUNTIME`,
   `ITEM-POTION-RUNTIME`, `MAP-EARLY`, `GE-BUG-011`. Giữ FAIL lịch sử; chỉ chạy
   lại khi đã sửa đúng fixture/oracle đã ghi (Sensor/Bond/Potion thiếu semantic
   effect/expiry/peer, Map-Early thiếu native picker timing, Dragoni thiếu offer).
-- **BLOCKED thuần (1):** `SHOP-TEXT`. Còn thiếu localization golden và đường
-  Shop tương ứng; không suy PASS từ Shop mở được.
 - **NOT TESTED (16):** `ITEM-OXYGEN-RUNTIME`, `ITEM-NITRO-RUNTIME`,
   `ITEM-FUEL-RUNTIME`, `ITEM-HOLLOW-BOMB-RUNTIME`, `ITEM-COOKIE-ROLLER-RUNTIME`,
   `GEAR-OWNER`, `GE-BUG-001`, `GE-BUG-002`, `GE-BUG-004`, `GE-BUG-005`,
@@ -146,12 +167,12 @@ Hàng đợi 22 ID mở sau khi đối chiếu lại report, probe riêng và ex
 `WIN10-2K`, `NET-M8`, `PLAZA-SQUARE`, `REGISTER`, `GE-BUG-007`, `GE-BUG-016`,
 `TOURNAMENT-BRACKET` có evidence ngoài report nhưng không nâng candidate exact.
 
-Các đợt gần nhất đã đóng mới 5 ID (`EN-SMOKE`, `KO-SMOKE`, `GE-BUG-016`,
-`GEAR-HORN`, `SHOP-CATEGORIES`); ba ID đầu có runtime Wine hoặc external
+Các đợt gần nhất đã đóng mới 6 ID (`EN-SMOKE`, `KO-SMOKE`, `GE-BUG-016`,
+`GEAR-HORN`, `SHOP-CATEGORIES`, `SHOP-TEXT`); ba ID đầu có runtime Wine hoặc external
 evidence đã đối chiếu theo phạm vi ghi trong từng mục. Đã chạy 3 regression có
 lý do trong các đợt này (EN fixture sau sửa DB path, KO sau sửa EOF teardown,
 Shop category sau tách đường Pet tooltip), giảm 1 BLOCKED lịch sử bằng bằng
-chứng gear peer. Không có blocker gameplay nào được coi là đã sửa; **22 ID còn
+chứng gear peer. Không có blocker gameplay nào được coi là đã sửa; **21 ID còn
 mở** được liệt kê bởi `inventory.py --audit` và không cộng retry thành ID mới.
 
 ### Audit evidence handoff cũ · 23/12/2026
@@ -509,7 +530,7 @@ vẫn không có recipe tự động.
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 103 | 103 | 0 | 0 | 0 | 0 |
 | P1 | 95 | 75 | 78 | 74 | 4 | 1 | 0 | 16 |
-| P2 | 11 | 8 | 9 | 8 | 1 | 1 | 0 | 1 |
+| P2 | 11 | 9 | 10 | 9 | 1 | 0 | 0 | 1 |
 | **Tổng** | **209** | **181** | **190** | **185** | **5** | **2** | **0** | **17** |
 
 ### Verdict candidate exact hiện hành
