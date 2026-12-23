@@ -18,6 +18,33 @@ TESTED=209` và `tested=PASS+FAIL+FLAKY=182`.
 Đợt này không đăng ký ID mới; đã đóng PASS mới `GE-BUG-007` và giữ nguyên các
 FAIL/BLOCKED lịch sử khác.
 
+### Tournament direct-room probe và tối ưu route · 23/12/2026
+
+Hai probe bounded `qa1231-tournament-direct-current-r1/r2` đã sửa lỗi harness
+của lô r18: sau `C→S 695`, runner giữ nguyên phòng bot được trả qua `S→C 519`
+thay vì rời sang phòng PvP thường. Cả hai lượt thu đủ hai stream
+`196 → 175 → 180`, sidecar chuyển `round_stage=0 → 1`, chứng minh đường
+settlement Tournament thật đã được nối đúng. Người chơi `pipiz` bị loại ở QF
+trong cả hai lượt (`eliminated=true`, `champion_name=NULL`, `rewarded=0`), nên
+đây là evidence **PASS round-0 / LOSS**, chưa phải thắng nhánh và không nâng
+`TOURNAMENT-BRACKET`. Không quy lỗi gameplay từ kết quả thua; cần fixture/oracle
+thắng có kiểm soát trước khi chạy QF→SF→Final.
+
+Hai lượt dùng chung server archive `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`,
+client `a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`,
+pack `0226419340b7c897a71cb329dde9d0794bffc0523c79c86290ff2a3a7589afd1`,
+DB `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, refs
+`3fe81c59918c27c9cc1a3971c35b1dda6f488b4e7ae7ffeda2421d64f1215c10`. Report
+SHA lần lượt `1f9f29ab465e1633ef2e49a26179a378fbd2e4afca5f95e554c83e2b331f0e33`
+và `f1b2b2a6897aaec763d0a7c418013495469684420cecfc62f5dc91ad6c75734c` tại
+`local/runs/qa1231-tournament-direct-current-r1/r2/result.json`. Đây là retry
+có lý do để xác nhận route và oracle, không tăng mẫu số, không cộng retry và
+không thay đổi verdict lịch sử.
+
+Lượt thử route biên trái `qa1231-tournament-direct-current-r3` không nhận được
+`175` trong cửa sổ bounded và dừng ở `round_stage=0`; giữ raw timeout như lỗi
+harness/fixture, không dùng làm FAIL gameplay và không chạy lặp route này.
+
 `tools/qa/inventory.py` hiện xuất thêm metric ID-level `first_tested` và
 `pass_ids_count`. Với external evidence đã xác minh, hai metric hiện là
 **182 ID đã test lần đầu** và **177 ID có PASS**, khớp invariant
