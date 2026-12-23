@@ -42,7 +42,7 @@ def _candidate_value(data, key):
     if key == "client":
         return inputs.get("client") or inputs.get("player")
     if key == "fixture":
-        return data.get("fixture") or inputs.get("fixture")
+        return identity.get("fixture") or data.get("fixture") or inputs.get("fixture")
     return inputs.get(key) or data.get(key)
 
 

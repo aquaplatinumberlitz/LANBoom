@@ -36,6 +36,27 @@ kiểm tra manifest golden và đường dẫn ảnh trước khi mở Wine, reg
 đạt **45/45**. Không chạy regression hàng loạt ca đã PASS; đợt kế tiếp quay lại
 Rank human-vs-human hoặc P0 chưa test độc lập sau khi có fixture lifecycle mới.
 
+### RANKED-SUPER human-vs-human trên candidate hiện hành · 23/12/2026
+
+`qa1224-rankpair-current-r1` chạy hai client thật trên cùng candidate trên,
+không kế thừa PASS khác hash. Build runtime ghi client binary
+`a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`, pack
+`0226419340b7c897a71cb329dde9d0794bffc0523c79c86290ff2a3a7589afd1`, server
+archive `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`,
+DB `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3` và
+refs `3bef5230b5c7468edebca16b0856a3f7b402c484ae64d1de931b330ba623e027`.
+Hai người nhận `519`, cùng phòng gửi/nhận `175→180`, một người thắng và một
+người thua; sidecar ghi đúng hai dòng `cajjang_672`, rating `1000→1016/984`,
+ledger không nhân đôi. Hai result panel được lấy mẫu ổn định, sau relogin cả
+hai mở lại Rank và snapshot settlement/relogin cùng SHA
+`8e610dba2b3cfa19bf8ae089d1966ec9142036bcc02b26626e4c16385ce609e3`.
+Events SHA `3fded17f06719a28246d983bd5541acb6d67e9c168a5bfbc02b5618d4ae2f213`,
+report SHA `c66ad7c5d363fa3760030fc0f7bd490614783c61dc724539b52d47df49c20460`.
+`RANKED-SUPER` đạt **PASS candidate hiện hành** trong đúng phạm vi hai người
+VI, một map/queue và một chiều thắng-thua; mùa, promotion, bot receipt và map
+khác vẫn chưa được suy rộng. Candidate inventory lọc đúng cả `identity.fixture`
+(regression 46/46); coverage tích lũy không đổi vì ID này đã có PASS external.
+
 ### Follow-up ghi nhận sau lô F6 order-fix · 21/12/2026
 
 Hai ca chạy trên HEAD `f2b419b0` với server hash

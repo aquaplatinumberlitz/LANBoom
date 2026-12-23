@@ -78,6 +78,22 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(row["history"], "BLOCKED")
             self.assertEqual(row["statuses"], ["BLOCKED"])
 
+    def test_inventory_candidate_filter_reads_runner_fixture_identity(self):
+        from qa.inventory import inventory
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            run = root / "current"
+            run.mkdir()
+            (run / "qa_report.json").write_text(json.dumps({
+                "identity": {"inputs": {"server": "s", "player": "c", "db": "d"},
+                             "fixture": "f"},
+                "cases": {"PVP-FOUR": {"status": "PASS"}},
+            }))
+            out = inventory(root, candidate={"server": "s", "client": "c", "db": "d", "fixture": "f"})
+            self.assertEqual(out["candidate_reports"], 1)
+            self.assertEqual(next(r for r in out["rows"] if r["id"] == "PVP-FOUR")["history"], "PASS")
+
     def test_preflight_catches_missing_ui_anchor_before_wine(self):
         from types import SimpleNamespace
         from qa.preflight import required_reference_keys, validate_references
