@@ -3616,7 +3616,7 @@ Dragoni thật và projection LevelChanger category 29; nhóm hồi quy hiện t
 **Kiểm kê đủ 209 ID đăng ký** (tính tự động từ `tools/qa/cases.py::registry()` và
 `tools/qa/inventory.py`). Recipe hiện tại 179 sau khi thêm `CAPTAIN-START`; mẫu
 số ID không đổi. Không dùng aggregate 54/61/93 của candidate cũ.
-Report đã quét: 1.882 `qa_report.json`; retry được gộp theo ID. Hai bằng chứng
+Report đã quét: 1.884 `qa_report.json`; retry được gộp theo ID. Hai bằng chứng
 ngoài report đủ điều kiện được thêm ở lớp lịch sử: `RANKED-SUPER`
 (`qa1222-rankpair-v2-r1/r2`, semantic + result + relogin) và
 `TOURNAMENT-BRACKET` (`qa1219-tournament-win-chain-current-r8`, full chain +
@@ -3624,22 +3624,24 @@ reconnect trên candidate lịch sử). Evidence mới không thay thế verdict
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 103 | 98 | 100 | 100 | 0 | 1 | 0 | 2 |
+| P0 | 103 | 98 | 100 | 100 | 0 | 3 | 0 | 0 |
 | P1 | 95 | 73 | 73 | 69 | 4 | 3 | 0 | 19 |
 | P2 | 11 | 8 | 8 | 7 | 1 | 1 | 0 | 2 |
-| **Tổng** | **209** | **179** | **181** | **176** | **5** | **5** | **0** | **23** |
+| **Tổng** | **209** | **179** | **181** | **176** | **5** | **7** | **0** | **21** |
 
 Invariant: `103+95+11=209`; `PASS+FAIL+BLOCKED+FLAKY+NOT TESTED=209`;
 `Đã test=PASS+FAIL+FLAKY=181`. Coverage tích lũy theo ID duy nhất, gồm
-evidence external đã xác minh, là 176 PASS, 5 FAIL, 5 BLOCKED, 23 NOT TESTED.
+evidence external đã xác minh, là 176 PASS, 5 FAIL, 7 BLOCKED, 21 NOT TESTED.
 Năm FAIL chưa từng PASS:
 `ITEM-SENSOR-USE`, `ITEM-BOND-TRAP-RUNTIME`, `MAP-EARLY`, `GE-BUG-011`,
-`ITEM-POTION-RUNTIME`. Năm BLOCKED chưa từng PASS:
+`ITEM-POTION-RUNTIME`. Bảy BLOCKED chưa từng PASS:
 `ITEM-BOND-TRAP-RUNTIME` đã có FAIL nên được tính FAIL ở lịch sử; các blocker
 thuần hiện còn `GE-BUG-007`, `PLAZA-SQUARE`, `SHOP-CATEGORIES`, `GE-BUG-016`,
-`SHOP-TEXT`. Danh sách mở đầy đủ còn 33 ID và được xuất bởi
+`SHOP-TEXT`, `WIN10-2K`, `NET-M8`. Hai ca môi trường đã chạy probe ngắn
+`qa1223-env-gates-r1c` và giữ BLOCKED vì thiếu Windows 10 VM / Internet thật;
+không biến thành PASS từ Wine/Xvfb. Danh sách mở đầy đủ còn 35 ID và được xuất bởi
 `python3 -m qa.inventory local/runs --external local/runs/qa-inventory-external.json`;
-23 ID NOT TESTED được giữ nguyên, không biến “thiếu recipe” thành blocker tự động.
+21 ID NOT TESTED được giữ nguyên, không biến “thiếu recipe” thành blocker tự động.
 
 **Verdict candidate hiện hành:** server Ranked v2 `d4bb140f279fcd72d8c5f5987188c7d7cda2ffb714b708eeea79f921c65b850a`,
 client `a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`,
@@ -3659,9 +3661,10 @@ report `local/runs/qa1223-captain-start-opt6/qa_report.json`, server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `ec329ee21157893c2708f9d32b72ac376689eabb02791903296fab9f1b064eed`, fixture
 `471bb6b791c2d674d2b5b6937198f8785ad89df4052c9a08a471d53e4b5f78d4`. Ba lượt
-raw trước sửa vẫn giữ nguyên. Runner regression `40/40 PASS`; 23 ID NOT TESTED vẫn cần môi trường/fixture/oracle
-riêng, trong đó tiếp theo ưu tiên `WIN10-2K`, `NET-M8`, rồi
-`ITEM-OXYGEN-RUNTIME`, `ITEM-NITRO-RUNTIME`, `ITEM-FUEL-RUNTIME`.
+raw trước sửa vẫn giữ nguyên. Runner regression `40/40 PASS`; 21 ID NOT TESTED vẫn cần môi trường/fixture/oracle
+riêng. `WIN10-2K` và `NET-M8` đã có probe BLOCKED với điều kiện cụ thể; ưu tiên
+tiếp theo chuyển sang fixture/runtime độc lập `ITEM-OXYGEN-RUNTIME`,
+`ITEM-NITRO-RUNTIME`, `ITEM-FUEL-RUNTIME`.
 
 `CAPTAIN-START` vẫn giữ recipe tự động `captain-start` (mẫu số ID không đổi,
 179 recipe). Các lượt r3/r4/r5 và opt2–opt5 giữ raw FAIL/BLOCKED harness; opt6
@@ -3702,6 +3705,16 @@ sidecar `after-result.json` SHA-256 `88ecd86fc3771b8f1d640f4ac5465ae2ef1f38da6cd
 events `events-finally.json` SHA-256 `0e42fd93b1e3c6b5b8f05920c229cc298ed934478cd05c387d02ca0199565454`.
 Đây là retry có lý do để sửa oracle, không tăng mẫu số và không thay đổi bảng
 coverage 209 ID.
+
+Hai P0 môi trường được chạy probe ngắn `qa1223-env-gates-r1c` trên client
+VI SHA-256 `73dca293b7268acd575f2784c657b437396765dbdba9441854a1af0fe9574c1e`,
+Wine `10.0-20260425 (CachyOS)`, Xvfb `2560x1440x24`. `run.json` SHA-256
+`d40b4d3f62b08fd1aa15f0974432b63ae66003ef0229aff56f5d8e6b062c3840` ghi
+loopback-only, không route IPv4, không TCP event và `CA.exe launcher_returncode=53`;
+`windows-00.txt` chỉ có root X window. `WIN10-2K` và `NET-M8` vì vậy là
+**BLOCKED (thiếu Windows 10 VM/DPI và Internet/room directory thật)**, không
+phải PASS Wine và không suy rộng sang candidate phát hành. Report SHA-256
+`a7bbf81908cc4183d40a86de20574890e0ae3333a271626b3730fb3a05b34804`.
 
 <details><summary>Nguyên tắc đếm</summary>
 
