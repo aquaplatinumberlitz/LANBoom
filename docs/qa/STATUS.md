@@ -18,7 +18,8 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**2 PASS, 207 NOT TESTED**; không kế thừa PASS khác hash. Preflight VPS
+**4 PASS, 205 NOT TESTED**; hai lượt P0 multiplayer mới đã chạy đúng fixture,
+không kế thừa PASS khác hash. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
 khác candidate exact nên không tạo verdict mới.
@@ -32,7 +33,8 @@ khác candidate exact nên không tạo verdict mới.
 
 Đợt này không đăng ký ID mới; `WIN10-2K` là 1 ID được test lần đầu và đóng PASS,
 đồng thời giải quyết 1 blocker môi trường. Đã chạy 1 regression mới cho matcher map F2 và
-22 regression F2 integration; các retry cũ vẫn gộp theo ID, không cộng mẫu số.
+22 regression F2 integration, cùng 2 regression candidate exact cho PVP 2v2;
+các retry cũ vẫn gộp theo ID, không cộng mẫu số.
 Các FAIL/BLOCKED lịch sử khác được giữ nguyên.
 
 `GE-BUG-001` đã sửa ở `room_io.rs`: mọi biến thể `Fm_`, `CaJJ_`, `ExBula` và
@@ -63,6 +65,20 @@ DB/admin-state observation digest `2dd5d80fa935ce2992ce32295612227c58d1bcf06e02e
 VM image SHA-256 `18671d30da42039bb7c8668abbd8bf28254ac192a8d19bbf6dae6696942eacd5`.
 Đây là environment gate với lifecycle/UI evidence; không suy rộng thành PASS
 candidate exact khi server/client/DB/fixture khác bộ hash nghiệm thu.
+
+### Candidate exact multiplayer · 23/12/2026
+
+Đã tìm lại fixture private `/tmp/qa-captain-candidate.json` (SHA-256
+`cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e`) và chạy
+bounded trong `unshare -Urn` với đúng server `a1354ff4…`, client
+`1cec7ae3…`, DB `c2c55f00…`, refs `f8834726…`. `PVP-FOUR` PASS với bốn client,
+đủ kết quả bốn phía, payment/DB delta và packet event; report SHA-256
+`9ab5016973b7711dfcaa4b4b5729af8868c18941345f993755af7e526a3de6f9` tại
+`local/runs/qa1231-pvp-four-candidate-r1/`. Regression `PVP-FOUR-DROP` PASS
+với host drop, ba kết quả và rejoin cùng phòng; report SHA-256
+`a6c7eb0a1cfe5ea359711bcef8fd833d35ebb84adfc2859f0c3308c2d93fc556` tại
+`local/runs/qa1231-pvp-four-drop-candidate-r1/`. Candidate exact hiện có
+**4 PASS, 205 NOT TESTED**; chưa nâng các ca khác bằng hash ngoài candidate.
 
 Đã thêm regression guard cho lỗi peer MyPage `C→S 69` từng thấy ở probe P499:
 `MyPageSelect69` phải chấp nhận `flag=0` không có `local_index`, và service
