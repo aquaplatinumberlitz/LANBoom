@@ -22,6 +22,9 @@ FAIL/BLOCKED lịch sử khác.
 `pass_ids_count`. Với external evidence đã xác minh, hai metric hiện là
 **182 ID đã test lần đầu** và **177 ID có PASS**, khớp invariant
 `PASS+FAIL+FLAKY=182`; retry vẫn chỉ tăng `runs`, không tăng mẫu số hay số ID.
+Lọc candidate hiện hành bằng server `a1354ff4…` và client
+`1cec7ae3…` cho **8 PASS, 4 BLOCKED, 197 NOT TESTED**; đây là lớp nghiệm thu
+theo hash, tách biệt coverage tích lũy.
 
 ### Tối ưu batch item và kiểm kê theo ba lớp · 23/12/2026
 
