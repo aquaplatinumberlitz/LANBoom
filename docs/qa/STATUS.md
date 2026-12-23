@@ -62,6 +62,18 @@ không xóa hoặc ghi đè evidence cũ:
   thay vì DB schema-19 trong `local/runs/qa-fixtures/`. Đây không phải verdict gameplay; raw report SHA-256
   `52be6802314f14819fd68302fe5cf0ee08959530350f0d9a79f4bc3f373f24a1`
   được giữ để sửa fixture/DB copy trước lượt kế tiếp.
+- `qa1231-pvp-time-forest12-candidate-current-fixed-r1` đã sửa đúng đường dẫn DB
+  qua fixture QA-only `qa1231-pvp-time-forest12-candidate-current-fixed.json`
+  (SHA-256 `e3c2a21af791301d5bf2b8f6702a6f269fea63462d6e3a1400e233c9fa09886e`);
+  DB schema-19 dùng `qa1220-rank-f6-lv55-ledger.sqlite` (SHA-256
+  `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`). Preflight
+  refs và môi trường pass, nhưng package/server `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16` không tạo được
+  KR oracle (`kr0..kr3=null` trong `build.json`); CATALOG giữ BLOCKED và ca Wine
+  hết budget trước khi có gameplay evidence. Report SHA-256
+  `80bc1390754cad7f4a72fb5ab2c259d7587da8e61d5c3f70285589b23bbcfb02` tại
+  `local/runs/qa1231-pvp-time-forest12-candidate-current-fixed-r1/qa_report.json`.
+  Phân loại **NOT TESTED/BLOCKED hạ tầng oracle**, không quy lỗi Forest12; không
+  retry cùng package cho đến khi có client/package xuất đủ KR oracle.
 
 Không có ID mới được đóng PASS và không thay đổi verdict candidate exact
 `53 PASS / 14 BLOCKED / 142 NOT TESTED`.
