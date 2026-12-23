@@ -44,6 +44,14 @@ fn templates() -> Templates {
     }
 }
 const PASSWORD: &[u8] = b"private-test-password";
+
+#[test]
+fn camarble_sync_defers_only_script_until_wda_pack_is_ready() {
+    assert!(super::should_defer_camarble_sync(273, false));
+    assert!(!super::should_defer_camarble_sync(273, true));
+    assert!(!super::should_defer_camarble_sync(277, false));
+}
+
 fn credentials() -> Vec<u8> {
     credentials_for(2)
 }
@@ -1265,6 +1273,7 @@ fn resources(client: Client) -> Arc<Resources> {
         live_registration: Mutex::new(None),
         full_game: None,
         unlock_all_state: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        camarble_pak_ready: Arc::new(std::sync::atomic::AtomicBool::new(false)),
         bot_manager: None,
         config: Config {
             friends_guest_only: false,

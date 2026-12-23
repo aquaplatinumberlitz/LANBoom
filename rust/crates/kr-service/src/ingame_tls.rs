@@ -225,6 +225,10 @@ pub(super) struct Resources {
     pub(super) project_own291_level: bool,
     pub(super) player_full_game_mode: bool,
     pub(super) unlock_all_state: Arc<std::sync::atomic::AtomicBool>,
+    /// Set after the WDA listener has fully served CAMarble2.pak.  The client
+    /// must receive S->C 277 first and mount that pak before S->C 273 names
+    /// CAMarble2.luc; sending both in one burst opens the missing-script modal.
+    pub(super) camarble_pak_ready: Arc<std::sync::atomic::AtomicBool>,
     pub(super) database: Option<PathBuf>,
     pub(super) bridge: Option<crate::account_bridge::Bridge>,
     pub(super) web_shop_auth: Option<crate::web_shop::WebShopAuth>,
@@ -616,6 +620,10 @@ fn room_poll_stream(error: io::Error, id: u64) -> io::Error {
     error
 }
 
+fn should_defer_camarble_sync(opcode: u32, camarble_pak_ready: bool) -> bool {
+    opcode == 273 && !camarble_pak_ready
+}
+
 fn close_owner_transport(connection: &quinn::Connection, result: &io::Result<()>) {
     // Quinn replaces even a received application close with LocallyClosed
     // on close(). A channel read may still be completing on another worker
@@ -970,6 +978,12 @@ async fn stream(
     let mut f4_ui_request_count = 0u32;
     let mut f4_sys_item_51_sent = false;
     let mut f4_shop_exit_pending_return = false;
+    // CAMarble's lobby script is mounted once per native lobby stream.  The
+    // client can resend zero-585 while refreshing the lobby or opening the
+    // exit dialog; replaying S->C 273 at that point opens a `CAMarble2.luc`
+    // notification over the exit flow and prevents CA.exe from closing.
+    let mut f6_camarble_sync_sent = false;
+    let mut pending_f6_camarble_sync_273: Option<crate::f5_choco_router::C4Delivery> = None;
     let mut room_character_change = false;
     let mut profile_exit = ProfileExit::default();
     let mut profile_items = None;
@@ -1040,6 +1054,23 @@ async fn stream(
                         _ = clock.tick(), if lane.in_lobby() => {
                             let mut owner = resources.owner.lock().await;
                             let driver = owner.as_mut().ok_or_else(|| io::Error::other("native owner absent"))?;
+                            if let Some(sync273) = pending_f6_camarble_sync_273.take() {
+                                if resources
+                                    .camarble_pak_ready
+                                    .load(std::sync::atomic::Ordering::Acquire)
+                                {
+                                    live_fullgame::primary_write(driver, &mut lane, &mut send, &sync273)
+                                        .await?;
+                                    let _ = resources.events.try_send(serde_json::json!({
+                                        "event": "native_tls_f6_camarble_sync_273",
+                                        "opcodes": [273],
+                                        "deferred_until_wda": true,
+                                        "stream_id": id,
+                                    }));
+                                } else {
+                                    pending_f6_camarble_sync_273 = Some(sync273);
+                                }
+                            }
                             room.poll(driver, &mut lane, &mut send, &resources, id).await
                                 .map_err(|error| room_poll_stream(error, id))?;
                             if lobby_fishing.is_active() {
@@ -1758,6 +1789,7 @@ async fn stream(
                         "count": f4_lobby_585_count,
                     }));
                     if resources.player_full_game_mode
+                        && !f6_camarble_sync_sent
                         && !room.in_room()
                         && let Some(live) = &live
                         && let Some(owner) = driver.authorities().first().cloned()
@@ -1765,13 +1797,25 @@ async fn stream(
                     {
                         let ops: Vec<u32> = syncs.iter().map(|p| p.opcode).collect();
                         for pkt in syncs {
-                            live_fullgame::primary_write(driver, &mut lane, &mut send, &pkt)
-                                .await?;
+                            if should_defer_camarble_sync(
+                                pkt.opcode,
+                                resources
+                                    .camarble_pak_ready
+                                    .load(std::sync::atomic::Ordering::Acquire),
+                            ) {
+                                pending_f6_camarble_sync_273 = Some(pkt);
+                            } else {
+                                live_fullgame::primary_write(driver, &mut lane, &mut send, &pkt)
+                                    .await?;
+                            }
                         }
                         let _ = resources.events.try_send(serde_json::json!({
                             "event": "native_tls_f6_camarble_sync_273",
                             "opcodes": ops,
+                            "deferred_until_wda": pending_f6_camarble_sync_273.is_some(),
+                            "stream_id": id,
                         }));
+                        f6_camarble_sync_sent = true;
                     }
                     continue;
                 }
@@ -3201,6 +3245,7 @@ impl Drop for AbortOnDrop {
 async fn spawn_wda_http_listener(
     bind_ip: Ipv4Addr,
     english: bool,
+    camarble_pak_ready: Arc<std::sync::atomic::AtomicBool>,
     mut stop: watch::Receiver<bool>,
     events: mpsc::Sender<serde_json::Value>,
 ) -> io::Result<(String, AbortOnDrop)> {
@@ -3238,6 +3283,7 @@ async fn spawn_wda_http_listener(
             let attendance_pak = attendance_pak.clone();
             let camarble_pak = camarble_pak.clone();
             let empty_pak = empty_pak.clone();
+            let camarble_pak_ready = camarble_pak_ready.clone();
             let events = events.clone();
             tokio::spawn(async move {
                 let _permit = permit;
@@ -3297,6 +3343,9 @@ async fn spawn_wda_http_listener(
                         sock.shutdown().await
                     })
                     .await;
+                    if path == "/camarble2.pak" {
+                        camarble_pak_ready.store(true, std::sync::atomic::Ordering::Release);
+                    }
                 } else {
                     drop(sock);
                 }
@@ -3340,6 +3389,7 @@ pub(crate) async fn serve(
     let two_lobby = profile.config.diagnostic_two_lobby.as_ref();
     let mut wda_channel_hello = None;
     let mut _wda_task = None;
+    let camarble_pak_ready = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let wda_english = two_lobby
         .and_then(|two| two.account_admission.as_ref())
         .is_some_and(crate::account_serving::Config::is_english_shop);
@@ -3354,9 +3404,14 @@ pub(crate) async fn serve(
         && hello.len() == 15
         && hello[0] == 0x69
         && let Some(two) = two_lobby
-        && let Ok((wda_url, handle)) =
-            spawn_wda_http_listener(*config.bind.ip(), wda_english, stop.clone(), events.clone())
-                .await
+        && let Ok((wda_url, handle)) = spawn_wda_http_listener(
+            *config.bind.ip(),
+            wda_english,
+            camarble_pak_ready.clone(),
+            stop.clone(),
+            events.clone(),
+        )
+        .await
     {
         wda_channel_hello = Some((
             two.channel_port,
@@ -3507,6 +3562,7 @@ pub(crate) async fn serve(
                                 account_admission.is_some_and(|a| a.unlock_all_catalog),
                             ))
                         }),
+                    camarble_pak_ready: camarble_pak_ready.clone(),
                     database: accounts
                         .and_then(|a| a.database().map(PathBuf::from))
                         .or_else(|| account_admission.map(|a| a.database.clone())),
