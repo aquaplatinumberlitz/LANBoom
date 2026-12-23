@@ -22,13 +22,16 @@ def _summary(rows):
         counts = {state: sum(row["history"] == state for row in selected) for state in STATES}
         if sum(counts.values()) != len(selected):
             raise AssertionError(f"{level} verdicts do not cover all registered IDs")
-        levels[level] = {"registered": len(selected), "recipe": sum(row["recipe"] for row in selected), **counts}
+        tested = counts["PASS"] + counts["FAIL"] + counts["FLAKY"]
+        levels[level] = {"registered": len(selected), "recipe": sum(row["recipe"] for row in selected),
+                         "tested": tested, **counts}
     total = {state: sum(row["history"] == state for row in rows) for state in STATES}
     if sum(total.values()) != len(rows):
         raise AssertionError("verdicts do not cover all registered IDs")
     if sum(levels[level]["registered"] for level in levels) != len(rows):
         raise AssertionError("priority partition does not cover all registered IDs")
-    return {"levels": levels, "total": {"registered": len(rows), **total}}
+    tested = total["PASS"] + total["FAIL"] + total["FLAKY"]
+    return {"levels": levels, "total": {"registered": len(rows), "tested": tested, **total}}
 
 def inventory(root, external=None):
     cases={c.id:c for c in registry()}
@@ -62,7 +65,7 @@ def main():
     print(f"reports={out['reports']} registered={out['registered']} recipe={out['recipe']}")
     for level in ("P0","P1","P2"):
         row = out["summary"]["levels"][level]
-        print(level,row["registered"],row["recipe"],{s:row[s] for s in STATES})
+        print(level,row["registered"],row["recipe"],"tested",row["tested"],{s:row[s] for s in STATES})
     print("history",out["summary"]["total"] | {"recipe":out["recipe"]})
     print("open", ",".join(r["id"] for r in out["rows"] if r["history"]!="PASS"))
 if __name__=="__main__": main()

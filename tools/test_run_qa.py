@@ -50,6 +50,7 @@ class RunnerTests(unittest.TestCase):
         ]
         result = _summary(rows)
         self.assertEqual(result["total"]["registered"], 3)
+        self.assertEqual(result["total"]["tested"], 1)
         self.assertEqual(sum(result["total"][state] for state in STATES), 3)
         self.assertEqual(result["levels"]["P1"]["BLOCKED"], 1)
 
