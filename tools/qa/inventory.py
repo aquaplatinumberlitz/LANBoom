@@ -11,6 +11,7 @@ except ImportError:  # Allow the documented direct-script invocation as well.
     from qa.cases import registry
 
 STATES=("PASS","FAIL","BLOCKED","FLAKY","NOT TESTED")
+DEFAULT_EXTERNAL = Path(__file__).resolve().parents[2] / "docs" / "qa" / "external-evidence.json"
 
 
 def _next_action(row):
@@ -195,7 +196,9 @@ def main():
     ap.add_argument("--candidate",type=Path, help="JSON identity filter; only exact matching reports form the current verdict")
     ap.add_argument("--focus", action="append", default=[], help="print an audit row for this registered ID (repeatable)")
     ap.add_argument("--audit", action="store_true", help="print the open-ID work queue with next actions")
-    args=ap.parse_args(); external=json.loads(args.external.read_bytes()) if args.external else []
+    args=ap.parse_args()
+    external_path = args.external or (DEFAULT_EXTERNAL if DEFAULT_EXTERNAL.is_file() else None)
+    external=json.loads(external_path.read_bytes()) if external_path else []
     candidate=json.loads(args.candidate.read_bytes()) if args.candidate else None
     out=inventory(args.root, external, candidate)
     if args.json: args.json.write_text(json.dumps(out,ensure_ascii=False,indent=2)+"\n")

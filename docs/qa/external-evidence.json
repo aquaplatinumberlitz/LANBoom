@@ -1,0 +1,29 @@
+[
+  {
+    "id": "GE-BUG-007",
+    "status": "PASS",
+    "scope": "qa1230-gebug007-roster-r1, qa1230-gebug007-golem-r1, qa1230-gebug007-hit-r1",
+    "evidence": "docs/qa/STATUS.md#ge-bug-007-monster-roster-tren-candidate-hien-hanh",
+    "reports": [
+      "e572bbe26fc9dd4441e7ff7989a9ab64fbfbcdc5aeb951acb42ccf2626e7fb68",
+      "b359c734a5735352e1074169f1e22defb7b7c59c9065f3c5962570d0855484b4",
+      "d13b83e7fe81854350c611fdd45988a02a16d1d431dfa7f5a6ee63989e23c3ea"
+    ],
+    "limit": "Historical candidate evidence; five Monster maps and representative hit/clear only. Does not establish the exact current candidate verdict."
+  },
+  {
+    "id": "TOURNAMENT-BRACKET",
+    "status": "PASS",
+    "scope": "qa1219-tournament-win-chain-r7",
+    "evidence": "local/runs/qa1219-tournament-win-chain-current-r8/result.json",
+    "report_sha256": "f170da22d9fdaa525e5e1ff41654e4656de68f4440cfead0605f0b525feb036d",
+    "limit": "Historical VI candidate full progression and reconnect; later route/fixture blockers remain separate and are not overwritten."
+  },
+  {
+    "id": "NET-M8",
+    "status": "PASS",
+    "scope": "r48",
+    "evidence": "docs/evidence/content/r48-e4-4g-cgnat-vps-cross-isp-match.json",
+    "limit": "Historical Windows 10 ↔ Linux Wine ↔ VPS Internet run; does not establish the exact current candidate verdict."
+  }
+]

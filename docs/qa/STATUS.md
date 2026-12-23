@@ -2,17 +2,24 @@
 
 ### Kiểm kê 209 ID và tối ưu quy trình · 23/12/2026
 
-Kiểm kê lại từ `tools/qa/cases.py::registry()` và toàn bộ `local/runs/*/qa_report.json`
-cho thấy mẫu số không đổi: **P0 103, P1 95, P2 11, tổng 209; 179 có recipe**.
-Coverage lịch sử hiện hành là **178 PASS, 5 FAIL, 5 BLOCKED, 0 FLAKY,
-21 NOT TESTED; đã test 183**. Bằng chứng NET-M8 từ nghiệm thu r48 (Windows 10
-↔ Linux Wine qua Internet thật tới BoomServer VPS, trọn trận và reconnect/rejoin)
-được tiếp nhận ở lớp coverage lịch sử; đây là build lịch sử, không nâng verdict
-candidate exact hiện hành. Invariant vẫn giữ `PASS+FAIL+BLOCKED+FLAKY+NOT
-TESTED=209` và `tested=PASS+FAIL+FLAKY=183`. Preflight VPS hiện tại
-`qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và lưu hash quan
-sát `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary
-VPS khác candidate exact nên không tạo verdict mới.
+Kiểm kê tự động bằng `tools/qa/inventory.py` từ `tools/qa/cases.py::registry()`,
+toàn bộ `local/runs/*/qa_report.json` và manifest external
+`docs/qa/external-evidence.json` giữ mẫu số **P0 103, P1 95, P2 11, tổng 209;
+179 có recipe**. Coverage tích lũy theo ID duy nhất là **178 PASS, 5 FAIL,
+5 BLOCKED, 0 FLAKY, 21 NOT TESTED; đã test 183**. Ba PASS external (GE-BUG-007,
+TOURNAMENT-BRACKET, NET-M8) có scope/hash/evidence riêng và không nâng verdict
+candidate exact. Invariant `PASS+FAIL+BLOCKED+FLAKY+NOT TESTED=209` và
+`tested=PASS+FAIL+FLAKY=183` được kiểm mỗi lần chạy.
+
+Candidate exact hiện hành lọc theo server
+`a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`, client
+`1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
+`c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
+`cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
+**2 PASS, 207 NOT TESTED**; không kế thừa PASS khác hash. Preflight VPS
+`qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
+`1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
+khác candidate exact nên không tạo verdict mới.
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -21,9 +28,16 @@ VPS khác candidate exact nên không tạo verdict mới.
 | P2 | 11 | 8 | 8 | 7 | 1 | 1 | 0 | 2 |
 | **Tổng** | **209** | **179** | **183** | **178** | **5** | **5** | **0** | **21** |
 
-Đợt này không đăng ký ID mới; NET-M8 được đóng PASS tích lũy lần đầu từ evidence
-r48 đã có sẵn, không tính lại lượt chạy và không suy rộng sang candidate hiện hành.
+Đợt này không đăng ký ID mới, không có ID mới được đóng PASS và không có blocker
+được giải quyết bằng runtime. Đã chạy 1 regression mới cho matcher map F2 và
+22 regression F2 integration; các retry cũ vẫn gộp theo ID, không cộng mẫu số.
 Các FAIL/BLOCKED lịch sử khác được giữ nguyên.
+
+`GE-BUG-001` đã sửa ở `room_io.rs`: mọi biến thể `Fm_`, `CaJJ_`, `ExBula` và
+`RetroWriggleN` theo đúng họ component được arm F2; kiểm âm Forest07 và
+`Fm_AIBtlForest24` vẫn rơi về đường chưa đo. Coverage mode/map/lifecycle của
+đợt này là static map-family dispatch và runtime integration guard; chưa tạo
+PASS Wine mới vì host thiếu namespace/fixture cho lô tiếp theo.
 
 Đã thêm regression guard cho lỗi peer MyPage `C→S 69` từng thấy ở probe P499:
 `MyPageSelect69` phải chấp nhận `flag=0` không có `local_index`, và service
