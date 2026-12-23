@@ -241,6 +241,16 @@ Report `local/runs/qa1231-rc2-guest-current-r1/qa_report.json` SHA-256
 **BLOCKED môi trường**, không có verdict gameplay. Cần cài/cấp fluxbox trong
 runner image trước khi chạy lại; không retry khi input môi trường chưa đổi.
 
+### RC3-3 desktop anchor gate · `qa1231` · 23/12/2026
+
+`RC3-3` dùng fixture awards hiện hành (cùng server/client/DB exact nền, refs
+`four782`) và preflight catalog/refs đạt. Wine namespace dừng trước login với
+`need native desktop anchors`; report
+`local/runs/qa1231-rc3-3-current-r1/qa_report.json` SHA-256
+`add7be89b713efd4e54454c0bc14c2f19148ac4ec699c1cc03ca00adcad5601f` giữ
+**BLOCKED harness/environment**. Không có packet hay gameplay verdict; gom ca
+login desktop để chạy sau khi fluxbox và bộ anchor native được cung cấp.
+
 ### BAG-OPEN và ROOM-HOST candidate exact · `qa1231` · 23/12/2026
 
 Gom hai ca cùng login/lobby preflight. `BAG-OPEN` (24,93 giây) mở túi và quay lại giữ nguyên wallet/equipment;
