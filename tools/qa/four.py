@@ -1,6 +1,7 @@
 """Two registered players and two or four guests, one real Wine client per seat."""
 
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from .actions import wait
 from .model import advance, audit, check_rewards
@@ -695,48 +696,18 @@ def eliminate_teams(batch, seats, start, captain, colors):
 
 
 def return_to_room(batch, seats, start):
-    # The native result banner can be shorter than two seconds, especially
-    # when another seat receives the LuckyCard dialog. Capture immediately
-    # after S->C 175 and retry only unreadable frames; an initial sleep here
-    # loses valid result panels before the harness can inspect them.
-    obscured = []
-    for who in seats:
-        frame = who.frame()
-        if lucky_card_overlay(frame):
-            who.snap("lucky-card", frame)
-            who.click(200, 350)
-            time.sleep(.8)
-            who.click(324, 420)
-            time.sleep(1.0)
-            frame = who.frame()
-        # Result digits animate upward. Keep the immediate frame as evidence,
-        # then let the counter settle before saving the authoritative result
-        # image used by label/payment checks. This bounded delay is shorter
-        # than the result window and avoids reading 3 while 30 is still rising.
-        if readable_result(who, frame):
-            who.snap("result-early", frame)
-            frame = settle_result_digits(who, frame)
-        if readable_result(who, frame):
-            who.snap("result", frame)
-        else:
-            who.snap("overlay", frame)
-            obscured.append(who)
-    deadline = seats[0].until(2.6)
-    while obscured and time.monotonic() < deadline:
-        time.sleep(.15)
-        for who in obscured.copy():
-            frame = who.frame()
-            if lucky_card_overlay(frame):
-                who.snap("lucky-card", frame)
-                who.click(200, 350)
-                time.sleep(.8)
-                who.click(324, 420)
-                time.sleep(1.0)
-                frame = who.frame()
-            if readable_result(who, frame):
-                who.snap("result", frame)
-                obscured.remove(who)
-    missing = [who.name for who in obscured]
+    # Each seat has its own X display but all panels time out together.
+    # Keep captures in memory until every client has sampled its counter;
+    # only the main thread may allocate batch screenshot numbers.
+    deadline = seats[0].until(8)
+    with ThreadPoolExecutor(max_workers=len(seats)) as pool:
+        captures = list(pool.map(lambda who: capture_result(who, deadline, max(4, len(seats))), seats))
+    missing = []
+    for who, frames in zip(seats, captures, strict=True):
+        for label, frame in frames.items():
+            who.snap(label, frame)
+        if "result" not in frames:
+            missing.append(who.name)
     for who in seats:
         who.state = advance(who.state, "result")
     wait(lambda: len({e["stream_id"] for e in batch.events()[start:]
@@ -755,39 +726,38 @@ def readable_result(who, frame):
     )
 
 
-def settle_result_digits(who, frame, *, timeout=1.8):
-    """Wait for the native reward counter to stop animating before capture."""
-    started = time.monotonic()
-    previous = result_signature(who, frame)
+def capture_result(who, deadline, rows):
+    """Follow one client's HUD → result animation without delaying peers."""
+    frames = {}
+    previous = None
     stable = 0
-    latest = frame
-    while time.monotonic() - started < timeout:
-        time.sleep(.12)
-        latest = who.frame()
-        if lucky_card_overlay(latest):
-            who.snap("lucky-card", latest)
-            who.click(200, 350)
-            time.sleep(.8)
-            who.click(324, 420)
-            time.sleep(.25)
-            latest = who.frame()
-        current = result_signature(who, latest)
-        if current is not None and current == previous:
-            stable += 1
-            if stable >= 3:
-                return latest
+    while time.monotonic() < deadline:
+        frame = who.frame()
+        current = result_signature(who, frame, rows)
+        if current is None:
+            frames["overlay"] = frame
+            if "lucky-card" not in frames and lucky_card_overlay(frame):
+                frames["lucky-card"] = frame
+                who.click(200, 350)
+                time.sleep(.8)
+                who.click(324, 420)
         else:
-            previous = current
-            stable = 0
-    return latest
+            frames.setdefault("result-early", frame)
+            stable = stable + 1 if current == previous else 0
+            if stable >= 3:
+                frames["result"] = frame
+                break
+        previous = current
+        time.sleep(.12)
+    return frames
 
 
-def result_signature(who, frame):
+def result_signature(who, frame, rows):
     if not readable_result(who, frame):
         return None
-    amounts = [gold_text(frame, 493, 154 + 25 * i) for i in range(4)]
+    amounts = [gold_text(frame, 493, 154 + 25 * i) for i in range(rows)]
     amounts.append(gold_text(frame, 486, 365))
-    if any("?" in value for value in amounts):
+    if not all(value.isdecimal() for value in amounts):
         return None
     return tuple(tuple(row) for row in scores(frame)), tuple(amounts)
 
