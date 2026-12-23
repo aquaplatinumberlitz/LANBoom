@@ -172,6 +172,24 @@ theo từng ID được giữ tại `local/runs/qa1231-monster-roster-next-r1/*/
 Đây là fixture kế tiếp, nên candidate exact cũ vẫn giữ `53 PASS / 14 BLOCKED /
 142 NOT TESTED`; các ID đã từng PASS khác hash không cộng lại coverage lịch sử.
 
+### Role mode current fixture follow-up · `qa1231` · 23/12/2026
+
+`ROLE-RESULT`, `ROLE-TIMEOUT` và `GE-BUG-003` được chạy lại bounded trên fixture
+schema 19 `820187e7…`. Packet/lifecycle và DB semantic đều đầy đủ: hai stream
+nhận `198`, role seed (`212`/`357`), trap hoặc timeout, `175`, `180`;
+`round-0.json` ghi hai phía level 55 và ledger thưởng `100/100` với `30/30`
+đúng chiều. Tuy nhiên client đã trở về phòng trước khi runner bắt được cả hai
+bảng result, nên ba ID giữ **FAIL visual timing**, không quy lỗi gameplay hay
+settlement. `ZOMBIE-CLOCK` và `ROLE-MARKER` giữ **BLOCKED** vì cần ROLE-TIMEOUT
+visual evidence hoàn chỉnh.
+
+Report `qa1231-role-candidate-next-r1` SHA-256
+`df304e856e7f6c7bbefb27e02f321ca1fbae5054bc8598aadfc52a3a32bc3dbb`; raw ảnh,
+packet, `round-0.json` và DB snapshot được giữ nguyên. Đây là cùng họ blocker
+đã ghi ở `qa1222-role-result-runtime-r1`; không retry thêm cho tới khi có golden
+result/portrait và cửa sổ capture riêng, không nâng PASS semantic thành visual
+PASS.
+
 ### Audit 30 ID chưa có recipe tự động · `registry()` · 23/12/2026
 
 `registry()` hiện có 30 ID chưa có recipe (5 P0, 22 P1, 3 P2), không thay đổi
