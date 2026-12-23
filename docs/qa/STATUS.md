@@ -3624,14 +3624,14 @@ reconnect trên candidate lịch sử). Evidence mới không thay thế verdict
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 103 | 98 | 101 | 98 | 2 | 1 | 0 | 2 |
+| P0 | 103 | 98 | 101 | 99 | 1 | 1 | 0 | 2 |
 | P1 | 95 | 73 | 73 | 69 | 4 | 3 | 0 | 19 |
 | P2 | 11 | 8 | 8 | 7 | 1 | 1 | 0 | 2 |
-| **Tổng** | **209** | **179** | **181** | **174** | **7** | **5** | **0** | **23** |
+| **Tổng** | **209** | **179** | **180** | **175** | **6** | **5** | **0** | **23** |
 
 Invariant: `103+95+11=209`; `PASS+FAIL+BLOCKED+FLAKY+NOT TESTED=209`;
-`Đã test=PASS+FAIL+FLAKY=181`. Coverage tích lũy theo ID duy nhất là
-174 PASS, 7 FAIL, 5 BLOCKED, 23 NOT TESTED. Bảy FAIL chưa từng PASS:
+`Đã test=PASS+FAIL+FLAKY=180`. Coverage tích lũy theo ID duy nhất là
+175 PASS, 6 FAIL, 5 BLOCKED, 23 NOT TESTED. Bảy FAIL chưa từng PASS:
 `GOLEM-HOLD`, `ITEM-SENSOR-USE`, `ITEM-BOND-TRAP-RUNTIME`, `MAP-EARLY`,
 `GE-BUG-011`, `ITEM-POTION-RUNTIME`, `CAPTAIN-START` (recipe mới; FAIL harness round-start/Ready). Năm BLOCKED chưa từng PASS:
 `ITEM-BOND-TRAP-RUNTIME` đã có FAIL nên được tính FAIL ở lịch sử; các blocker
@@ -5361,3 +5361,12 @@ Cup room `(1,1)` nhận `519`; PvP thường room `(2,2)` hoàn tất
 `after-pvp.json` cùng chứng minh. Đây là blocker sai-room đã giải quyết,
 chưa phải full-bracket PASS trên candidate mới; cần chạy lại QF/SF/Final và
 champion/reconnect trên archive này.
+
+### Tournament room-binding full-chain follow-up · 23/12/2026
+
+`qa1223-tournament-bind-r1` chạy Wine thật trên archive room-binding `local/runs/qa1222-tournament-bind-v2.tar.gz` (SHA-256 `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`), client/package/DB/refs được ghim trong `runtime/build.json` và `qa_report.json`. Hai client thật cùng room Cup, ba lượt đã thu đủ `196 → 175 → 180` trên ba stream (hai người + bot), cùng `matches` `complete/elimination` và snapshot relaunch không đổi. Tuy nhiên sidecar `accounts.sqlite.f6_ranked.sqlite` kết thúc `round_stage=1`, `player_id=2 eliminated=true`, `champion_name=NULL`, `rewarded=0`; ảnh result/oracle hiện chưa xác định đúng quan hệ thắng/thua giữa người thật và bot. Ca `TOURNAMENT-BRACKET` giữ **BLOCKED (harness/fixture role mapping)**, không quy lỗi gameplay và không nâng PASS từ packet/room riêng lẻ. Evidence: `local/runs/qa1223-tournament-bind-r1/runtime/result.json` (SHA-256 `9e86f18c11d68b32ca91a4e929b677b73fe631d99ca0ddc14662b53488be9086`), `events.json` (SHA-256 `97f917b9e9099aadb7f3a64d6dc7bf12b33bf9616e061ac4cea42a8ae2aca3a7`), report (SHA-256 `66b7eeea799244b57d34c4523ac41c5dd25819a93967af1e01490572be36d462`). Bước kế tiếp là probe bounded một vòng với `match_players` và sidecar snapshot trước/sau để xác định role mapping, rồi mới chạy lại full bracket; các FAIL/BLOCKED lịch sử vẫn giữ nguyên.
+
+
+### GOLEM-HOLD current bundle · 23/12/2026
+
+`qa1223-golem-hold-current-r1` chạy `GOLEM-HOLD` lần đầu trên server archive `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`, client `95d411566146a026d1d81bda3ef3a657be222588f985b1a276f79a55bbabf9b3`, DB `62215e10ea7d4597159f6e30cdd2ee84d0919933735e60ed2d30c24cdf5c80e8`, fixture `8abcf528b4e36d60423e89d25a2ba004f15718db9abb9230736fa0c6e67ab1ab`, refs `b95601c6388572ea176d883623691751897360c46f8c29b5116d99e34d55c2ef`. Wine thật ghi placement dùng chung khi giữ Space, không lặp packet ngoài oracle; nhả Space rồi đặt lại thành công, DB/match lifecycle hợp lệ. `GOLEM-HOLD` nâng **PASS** trong đúng hash này. Report SHA-256 `22c240d1e4b751d0c08f5e45f9dfd7dfd26f3dfdd3c39c16b5d540d31a23304c`, events SHA-256 `30231f22fe3bcca95dcbcbab67510c289883fc085a59bfe1e453c30b73c1cd06`. Lịch sử FAIL khác hash vẫn giữ nguyên; chưa suy rộng sang map/ngôn ngữ khác.
