@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**30 PASS, 1 BLOCKED, 178 NOT TESTED**; hai mươi tám lượt P0/P1 multiplayer mới đã chạy đúng fixture,
+**31 PASS, 1 BLOCKED, 177 NOT TESTED**; hai mươi chín lượt P0/P1 multiplayer mới đã chạy đúng fixture,
 không kế thừa PASS khác hash. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -40,10 +40,10 @@ không tạo thêm ID; PASS khác hash không được kế thừa.
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 103 | 98 | 29 | 29 | 0 | 1 | 0 | 73 |
+| P0 | 103 | 98 | 30 | 30 | 0 | 1 | 0 | 72 |
 | P1 | 95 | 73 | 1 | 1 | 0 | 0 | 0 | 94 |
 | P2 | 11 | 8 | 0 | 0 | 0 | 0 | 0 | 11 |
-| **Tổng** | **209** | **179** | **30** | **30** | **0** | **1** | **0** | **178** |
+| **Tổng** | **209** | **179** | **31** | **31** | **0** | **1** | **0** | **177** |
 
 ### PVE-BOSS và BOSS-WIN candidate exact · `qa1231` · 23/12/2026
 
@@ -105,8 +105,15 @@ thưởng và DB/lifecycle hợp lệ. Verdict **PASS**. Report SHA-256
 `26300f3437d9ee71ccc88fab537641899874caace241166ff6803a9169641a5b` tại
 `local/runs/qa1231-boss-host-quit-candidate-exact-r1/`. Đây là 1 ID P0 mới đóng PASS.
 
-Đợt này không đăng ký ID mới; `PVE-BOSS`, `BOSS-WIN`, `BOSS-DEFEAT`, `SNOW-DEFEAT`
-và `BOSS-HOST-QUIT` là 5 ID được test lần đầu và
+`BOSS-GUEST-QUIT` chạy đối xứng trên exact candidate: host đánh trước, guest rời,
+host đánh tiếp hai lần; HP/relay và lifecycle không mất đồng bộ, không phát thưởng.
+Verdict **PASS**. Report SHA-256
+`d340e2cc4b4e0a093ad10692fa3c2f7bf53eb53acc56c7b3573be98ce7f51111`, events
+`d33481bcda9f48fc3558f6ddfbe086bc9c0847c29d7c8c26eec5e6432a8879f5` tại
+`local/runs/qa1231-boss-guest-quit-candidate-exact-r1/`. Đây là 1 ID P0 mới đóng PASS.
+
+Đợt này không đăng ký ID mới; `PVE-BOSS`, `BOSS-WIN`, `BOSS-DEFEAT`, `SNOW-DEFEAT`,
+`BOSS-HOST-QUIT` và `BOSS-GUEST-QUIT` là 6 ID được test lần đầu và
 đóng PASS. Đã chạy 1 regression
 mới cho matcher map F2 và 22 regression F2 integration, cùng 2 regression candidate
 exact cho PVP 2v2; các retry cũ vẫn gộp theo ID, không cộng mẫu số.
