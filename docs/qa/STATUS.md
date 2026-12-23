@@ -98,6 +98,28 @@ result, action window và DB settlement khớp. Report
 `223c9e50f62afb02568f9cbe22b0d152d777818603426404a5487684258a9121`.
 Đây là fixture scope mới; candidate exact cũ không đổi và raw r1 vẫn được giữ.
 
+### ROOM-BADGE-EXIT fixture mở rộng · `qa1231` · 23/12/2026
+
+Đối chiếu report `qa1231-room-badge-exit-candidate-exact-r1` cho thấy blocker chỉ
+là fixture thiếu badge `kr-item-1600033` và hai món Captain
+`kr-item-1601029`/`kr-item-1601030` đã trang bị. Tôi tạo bản sao DB exact,
+chỉ thêm ba inventory row và ba equipped row cho player 2; DB SHA-256
+`044ac3454871e8691f55a714d93816ade195ad1d45c8222d64be9739cd731899`, fixture
+JSON SHA-256 `7723d11c97abd3643a8365bf6c35443dcc3e1a257d09087a9596626d6e64b56b`.
+Server `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`,
+client `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`,
+refs `11a7a88f6678e8f5a93d2c2ee154b11ed0657fc811e0d7457aa961b4ab4a10cf` được
+ghim trong report.
+
+Wine thật trong `unshare -Urn` đạt **PASS**: ba lần vào/rời phòng, mở lại
+profile, UI anchors, action window và snapshot DB trước/sau không đổi.
+Report `local/runs/qa1231-room-badge-exit-current-r1/qa_report.json` SHA-256
+`574c65fa7c09c232a8d2964dfeed96fa7a0a83e3abce79d71bfed3e85d6a420a`, events
+SHA-256 `e0e41fc5768096ec0e22dfb5ecea03af578943eb39bedfa1ab5be540dce5ce8d`.
+Đây là scope fixture mở rộng, không nâng candidate exact 53/14/142 và không
+xóa report BLOCKED cũ; không có ID mới trong mẫu số và không tính retry là
+coverage mới.
+
 ### MAP-FIRST và MAP-EARLY refs blocker · `qa1231` · 23/12/2026
 
 Exact refs không có `ai_list`; runner gate mới ở commit `26e9f725` dừng cả `MAP-FIRST` và `MAP-EARLY`
