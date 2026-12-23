@@ -99,6 +99,42 @@ Không có ID mới được đóng PASS và không thay đổi verdict candidat
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
 khác candidate exact nên không tạo verdict mới.
 
+### P0 Monster/Boss candidate fixture kế tiếp · `qa1231` · 23/12/2026
+
+Kiểm tra lại handoff không tìm thấy file fixture vật lý của hash cũ
+`cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` trong
+checkout hiện tại; các report và raw evidence cũ vẫn còn nguyên. Không thay thế
+hoặc xóa baseline cũ. Codex dựng fixture QA-only mới từ DB schema 19 đã ghim,
+client và refs hiện hành, hash `820187e7021d953db2beca1207f151badf6ef7668c406227b8a17dcf6f9ab954`.
+Đây là **candidate fixture kế tiếp**, không kế thừa PASS khác fixture và chưa
+đổi bảng candidate exact ở trên.
+
+Lượt Wine thật chạy bounded trong `unshare -Urn` với server archive
+`a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`, client
+`1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
+`c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3` và refs
+`b95601c6388572ea176d883623691751897360c46f8c29b5116d99e34d55c2ef`.
+`CATALOG` PASS trên 373 map/8.165 dòng. Bốn ca P0 cùng họ Monster/Boss đều
+PASS trong fixture mới:
+
+- `GOLEM-HOLD`: giữ Space không lặp, nhả và đặt lại thành công. Report
+  `qa1231-golem-hold-candidate-next` SHA-256
+  `0ee66a7ac6f5063b69315071b68e529918f9af96dd2874fb74f12dedc0ee786a`;
+  events `d5793d6994d359f9c87ec443e6270ca2626434d4c016dcdaee4a39af6108a5ae`.
+- `GOLEM-LANE`, `BOSS-GOLEM`, `GOLEM-MISS`: lần lượt quan sát 3 Golem hai phía,
+  chuyển stage Boss→Golem với relay/lobby/DB, và hai lượt đặt trượt đúng oracle.
+  Report gom lô `qa1231-p0-monster-next-r1` SHA-256
+  `487b324beddd4f1038e559349dc7aec8ea03c5898100a50a7819aaf4e0ff8619`;
+  events lần lượt `acbf75c4bdf9526e44c0c9198a3b07cb2ac933ea3ed4ba3bd034a86d775be151`,
+  `212af05cb2b5d32ad573464fb9787cab4d21729dfc3a2fdb5da8201dd78fd088`,
+  `8a27e505d3333329346c7e042fa863b2941f382ed6f00d9c92ab6a8c7fb578d6`.
+
+Các ID này đã từng PASS ở hash khác nên coverage lịch sử không tăng (vẫn
+`179 PASS / 5 FAIL / 4 BLOCKED / 21 NOT TESTED`, 209 ID). Candidate exact cũ
+vẫn `53 PASS / 14 BLOCKED / 142 NOT TESTED`; bốn PASS trên fixture kế tiếp chỉ
+được dùng khi chốt candidate mới có chủ đích. Không có regression ID mới và
+không có FAIL gameplay trong đợt này.
+
 ### Audit 30 ID chưa có recipe tự động · `registry()` · 23/12/2026
 
 `registry()` hiện có 30 ID chưa có recipe (5 P0, 22 P1, 3 P2), không thay đổi
