@@ -220,6 +220,14 @@ class RunnerTests(unittest.TestCase):
         self.assertNotIn("a.ready(b, coop=True)", branch)
         self.assertNotIn("b.start_match(a", branch)
 
+    def test_pve_result_samples_both_seats_before_luckycard_probe(self):
+        source = (Path(__file__).resolve().parent / "qa" / "wine.py").read_text()
+        branch = source.split("def coop_result(", 1)[1].split("    @staticmethod", 1)[0]
+        self.assertIn("ThreadPoolExecutor(max_workers=2)", branch)
+        self.assertIn("initial = dict(zip(pair, pool.map", branch)
+        self.assertLess(branch.index("initial = dict(zip(pair, pool.map"),
+                         branch.index("pixels = list(crop.getdata())"))
+
     def test_early_create_does_not_wait_for_room_reference(self):
         source = (Path(__file__).resolve().parent / "qa" / "actions.py").read_text()
         branch = source.split("if allow_unverified_room:", 1)[1].split("self.batch.event(start,", 1)[0]
