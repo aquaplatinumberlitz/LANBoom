@@ -74,6 +74,23 @@ không xóa hoặc ghi đè evidence cũ:
   `local/runs/qa1231-pvp-time-forest12-candidate-current-fixed-r1/qa_report.json`.
   Phân loại **NOT TESTED/BLOCKED hạ tầng oracle**, không quy lỗi Forest12; không
   retry cùng package cho đến khi có client/package xuất đủ KR oracle.
+- Sau khi đối chiếu runner, phát hiện lượt r1 truyền archive vào `--kr` trong khi
+  tùy chọn này yêu cầu thư mục client có `fxstock0..3.ini`; thư mục
+  `/home/admin/boom/clients/kr-00967` khớp bốn hash oracle
+  `b037d123…/7d918d23…/3766979a…/38fc79e…`. Lượt sửa harness
+  `qa1231-pvp-time-forest12-candidate-current-fixed-r2` chạy Wine thật và đạt
+  **PASS**: Forest12 timeout hòa ở cả hai HUD, stream `196 → 175 → 180`, DB một
+  match `complete/timeout`, hai player `draw/present`, ledger mỗi người `50/50`,
+  rồi cùng trở về phòng. Package/server SHA `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`,
+  client trong build `a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`,
+  DB `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`,
+  fixture sửa `e3c2a21af791301d5bf2b8f6702a6f269fea63462d6e3a1400e233c9fa09886e`.
+  Report SHA-256 `d42ea0594abe7074ac9405e53d85104f2f97b351021aac9e4cd5ec08ae340ef8`;
+  settlement `ddb75cc93f6f6fef36f540feb0d3c84814778aa944e6acd892636107ab8c7b73`,
+  events `9f26e2c8d6596b6dd273c16bbe6dbf4a69fd1e27244d0feb3ddb9b30df8aa015`.
+  Đây là PASS theo đúng fixture đã sửa đường dẫn và oracle; không ghi đè blocker
+  r1, không suy rộng sang fixture candidate `cb702136…` cho tới khi baseline được
+  cập nhật có chủ đích.
 
 Không có ID mới được đóng PASS và không thay đổi verdict candidate exact
 `53 PASS / 14 BLOCKED / 142 NOT TESTED`.
