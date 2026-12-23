@@ -5449,3 +5449,23 @@ champion/reconnect trên archive này.
 ### GOLEM-HOLD current bundle · 23/12/2026
 
 `qa1223-golem-hold-current-r1` chạy `GOLEM-HOLD` lần đầu trên server archive `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`, client `95d411566146a026d1d81bda3ef3a657be222588f985b1a276f79a55bbabf9b3`, DB `62215e10ea7d4597159f6e30cdd2ee84d0919933735e60ed2d30c24cdf5c80e8`, fixture `8abcf528b4e36d60423e89d25a2ba004f15718db9abb9230736fa0c6e67ab1ab`, refs `b95601c6388572ea176d883623691751897360c46f8c29b5116d99e34d55c2ef`. Wine thật ghi placement dùng chung khi giữ Space, không lặp packet ngoài oracle; nhả Space rồi đặt lại thành công, DB/match lifecycle hợp lệ. `GOLEM-HOLD` nâng **PASS** trong đúng hash này. Report SHA-256 `22c240d1e4b751d0c08f5e45f9dfd7dfd26f3dfdd3c39c16b5d540d31a23304c`, events SHA-256 `30231f22fe3bcca95dcbcbab67510c289883fc085a59bfe1e453c30b73c1cd06`. Lịch sử FAIL khác hash vẫn giữ nguyên; chưa suy rộng sang map/ngôn ngữ khác.
+
+### Tournament role mapping bounded probe · 23/12/2026
+
+`qa1223-tournament-role-probe-r3` dùng lại archive `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`, client
+`a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`, pack
+`0226419340b7c897a71cb329dde9d0794bffc0523c79c86290ff2a3a7589afd1`, DB
+`c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, refs
+`3bef5230b5c7468edebca16b0856a3f7b402c484ae64d1de931b330ba623e027`. Wine thật
+thu đủ `196 → 175 → 180` trên stream `4/8/10`; `match_players` xác định người
+2 và 3 thua trận cuối, bot 4 thắng. Fixture không có bảng
+`f6_tournament_records`, nên chưa thể xác minh `round_stage`, champion và
+thưởng idempotent. Giữ `TOURNAMENT-BRACKET` **BLOCKED (oracle/schema)**, không
+quy lỗi gameplay. Evidence: `runtime/after.json` SHA-256
+`c54b64837b01f003534220cfcbae0370baac3353ad9de3b6ae995f2eac5d9fe3`,
+`runtime/events.json` SHA-256
+`7730629668833e3add643c29678e50157dbe4005323acc4dfe3658252418de65`, report
+SHA-256 `a04dcdc9b458af97491f270477f8d849770239e488d4699cd017bbd7417d2503`.
+Không chạy lại bounded route nếu chưa có schema/oracle mới; bước tiếp theo là
+bổ sung fixture record rồi chạy full bracket. Kiểm kê vẫn 209 ID, 179 recipe,
+176 PASS, 5 FAIL, 7 BLOCKED, 21 NOT TESTED, đã test 181.
