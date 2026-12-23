@@ -3616,7 +3616,7 @@ Dragoni thật và projection LevelChanger category 29; nhóm hồi quy hiện t
 **Kiểm kê đủ 209 ID đăng ký** (tính tự động từ `tools/qa/cases.py::registry()` và
 `tools/qa/inventory.py`). Recipe hiện tại 179 sau khi thêm `CAPTAIN-START`; mẫu
 số ID không đổi. Không dùng aggregate 54/61/93 của candidate cũ.
-Report đã quét: 1.892 `qa_report.json`; retry được gộp theo ID. Hai bằng chứng
+Report đã quét: 1.893 `qa_report.json`; retry được gộp theo ID. Hai bằng chứng
 ngoài report đủ điều kiện được thêm ở lớp lịch sử: `RANKED-SUPER`
 (`qa1222-rankpair-v2-r1/r2`, semantic + result + relogin) và
 `TOURNAMENT-BRACKET` (`qa1219-tournament-win-chain-current-r8`, full chain +
