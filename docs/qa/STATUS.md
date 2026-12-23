@@ -1,5 +1,19 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
+### Regression matcher GE-BUG-001 · 24/12/2026
+
+Đã bổ sung regression Rust `f2_map_family_matching_covers_every_catalogued_family_map`
+trong `rust/crates/kr-service/src/room_io/tests.rs`. Test đọc catalog
+`docs/evidence/content/f2-mode-catalog.json`, kiểm tra toàn bộ 122 map thuộc 18 họ
+F2 đều được `special_mode_for_map_name` phân giải, đồng thời kiểm lại các biến thể
+`Fm_`, `CaJJ_`, `ExBula` và `RetroWriggleN`; Forest07 và `Fm_AIBtlForest24` vẫn là
+đối chứng không match. Đây là regression static dispatch, không nâng verdict Wine
+hoặc candidate exact. Lệnh kiểm: `cargo test --manifest-path rust/Cargo.toml
+--locked -p kr-service room_io::tests::f2_map_family_matching -- --nocapture` —
+**2/2 PASS**. Mẫu số giữ nguyên **209 ID / 181 recipe** và verdict tích lũy
+**185 PASS / 5 FAIL / 2 BLOCKED / 0 FLAKY / 17 NOT TESTED**; không có runtime
+retry hay ID mới trong đợt này.
+
 ### Kiểm kê 209 ID và tối ưu quy trình · 23/12/2026
 
 Kiểm kê tự động bằng `tools/qa/inventory.py` từ `tools/qa/cases.py::registry()`,

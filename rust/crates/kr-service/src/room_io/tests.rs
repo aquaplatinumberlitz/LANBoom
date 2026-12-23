@@ -28,6 +28,56 @@ fn f2_map_family_matching_covers_shipped_variants_without_overmatching() {
 }
 
 #[test]
+fn f2_map_family_matching_covers_every_catalogued_family_map() {
+    // Keep the matcher tied to the checked-in KR 00967 catalog rather than a
+    // handful of hand-picked numbered samples.  This catches regressions when
+    // a new map is added to the pack or when a family is renamed with a
+    // numbered suffix.  The catalog is static evidence for dispatch only; it
+    // does not turn this assertion into a runtime gameplay verdict.
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let catalog = root.join("../../../docs/evidence/content/f2-mode-catalog.json");
+    let data: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(&catalog).expect("f2 mode catalog must be present"),
+    )
+    .expect("f2 mode catalog must be valid JSON");
+    let families = data["families"]
+        .as_array()
+        .expect("f2 mode catalog families must be an array");
+    let mut checked = 0usize;
+    for family in families {
+        let maps = family["maps"]
+            .as_array()
+            .expect("f2 mode family maps must be an array");
+        for map in maps {
+            let name = map["name"].as_str().expect("catalog map name");
+            assert!(
+                special_mode_for_map_name(name.as_bytes()).is_some(),
+                "catalogued F2 map was not dispatched: {name}"
+            );
+            checked += 1;
+        }
+    }
+    assert!(checked >= 100, "catalog unexpectedly small: {checked} maps");
+
+    for name in [
+        "Fm_Coloring03",
+        "CaJJ_CAPong01",
+        "Fm_CAPong03",
+        "CaJJ_Clover05",
+        "Fm_RescueET03",
+        "ExBula02",
+        "CaJJ_Wriggle07",
+        "Fm_Wriggle02",
+        "RetroWriggleN05",
+    ] {
+        assert!(
+            special_mode_for_map_name(name.as_bytes()).is_some(),
+            "variant F2 map was not dispatched: {name}"
+        );
+    }
+}
+
+#[test]
 fn outcome_queue_failure_is_atomic_and_old_refresh_cannot_open_new_round() {
     use crate::life::Report;
     use kr_wire::write_uint;
