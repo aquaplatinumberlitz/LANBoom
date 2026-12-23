@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**20 PASS, 1 BLOCKED, 188 NOT TESTED**; mười tám lượt P0/P1 multiplayer mới đã chạy đúng fixture,
+**21 PASS, 1 BLOCKED, 187 NOT TESTED**; mười chín lượt P0/P1 multiplayer mới đã chạy đúng fixture,
 không kế thừa PASS khác hash. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -272,6 +272,16 @@ SHA-256 `5055f0a5995dab97305d89aede631f99eb19529750ded6606131f18196befb8b`;
 refs `28ed061c6f5f1bc6025533ffbb1cea1d64f5d85a413743870d1a443d0de399f4`.
 Đây là 1 ID P0 mới đóng PASS; candidate exact hiện **20 PASS, 1 BLOCKED,
 188 NOT TESTED**.
+
+### GOLEM-WIN candidate exact · `qa1224-golem-win-candidate-exact-r1` · 23/12/2026
+
+Ca P0 Monster hoàn tất mục tiêu `MonGolem01`: hai client loại đủ Golem, nhận
+PERFECT/result, payout và lobby return; UI/action/DB khớp, không suy rộng sang
+Boss chain hoặc map Monster khác. Verdict **PASS** trong fixture hiện hành. Report
+SHA-256 `f4e3236e25f4e48247fe584fe41f38f24162aa30958ec52f8585c0c5a72952dc`;
+refs `28ed061c6f5f1bc6025533ffbb1cea1d64f5d85a413743870d1a443d0de399f4`.
+Đây là 1 ID P0 mới đóng PASS; candidate exact hiện **21 PASS, 1 BLOCKED,
+187 NOT TESTED**.
 
 ### Item probes tiếp nhận trên checkout `f736a01f` · 23/12/2026
 
