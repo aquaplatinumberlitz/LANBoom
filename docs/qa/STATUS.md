@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**13 PASS, 1 BLOCKED, 195 NOT TESTED**; mười một lượt P0/P1 multiplayer mới đã chạy đúng fixture,
+**14 PASS, 1 BLOCKED, 194 NOT TESTED**; mười hai lượt P0/P1 multiplayer mới đã chạy đúng fixture,
 không kế thừa PASS khác hash. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -197,6 +197,16 @@ Forest07 và fixture hiện hành. Report SHA-256
 refs `28ed061c6f5f1bc6025533ffbb1cea1d64f5d85a413743870d1a443d0de399f4`.
 Đây là 1 ID P0 mới đóng PASS; candidate exact hiện **13 PASS, 1 BLOCKED,
 195 NOT TESTED**.
+
+### CAPTAIN-QUIT candidate exact · `qa1223-captain-quit-candidate-exact-r1` · 23/12/2026
+
+Captain host thoát giữa trận với đồng đội còn sống; round kết thúc đúng theo
+captain, ba result/receipt, reward và rejoin cùng phòng khớp UI/action/DB.
+`CAPTAIN-QUIT` **PASS** trong Forest07 và fixture hiện hành. Report SHA-256
+`972206c8c00415d7c818f5f9117088b518858ebeaefa49e54fedc4e26954d5dd`;
+refs `28ed061c6f5f1bc6025533ffbb1cea1d64f5d85a413743870d1a443d0de399f4`.
+Đây là 1 ID P0 mới đóng PASS; candidate exact hiện **14 PASS, 1 BLOCKED,
+194 NOT TESTED**.
 
 ### Item probes tiếp nhận trên checkout `f736a01f` · 23/12/2026
 
