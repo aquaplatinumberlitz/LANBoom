@@ -5640,3 +5640,17 @@ thường. Evidence `result.json` SHA-256
 raw tại `local/runs/qa1230-tournament-full-current-r18/`. Không lặp route này
 cho tới khi có fixture/oracle tournament thật; chuyển công sức sang P0 độc lập
 để tránh đốt thời gian vào retry không tăng coverage.
+
+### WIN10-2K environment gate retry · 23/12/2026
+
+Đã thử chạy lại `WIN10-2K` bằng VM thật qua `bg-run`
+`qa-p0-win10-2k-current-r1` trên HEAD `39573487b8c185d601b2357e88c7039f23ef3f3c`.
+Host có `/dev/kvm` và `/home/admin/boom/vm-base`, nhưng script dừng trước khi
+khởi động VM vì thiếu base root
+`local/research/codex/l1-release-preflight-r1/qemu-10-root`. Đây là
+BLOCKED môi trường xác định, không phải lỗi client/gameplay; không tạo verdict
+PASS từ artefact P529 có package hash lệch receipt. Report SHA-256
+`6c5607897edcee8490aa7a986e322416b90e0114a6dd570fdc35cd589c16928d`, log
+SHA-256 `bbc0c300a7279beaa1076ba04f9ad05c553a7ae57021ffabccab43d7a996889e`,
+raw tại `local/runs/qa-p0-win10-2k-current-r1/`. Bước tiếp theo là cung cấp
+đúng Windows base image rồi chạy lại một lượt; không lặp khi thiếu input này.
