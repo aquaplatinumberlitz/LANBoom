@@ -4006,6 +4006,45 @@ class Batch:
         who.leave_shop()
         return self.visual_checks(checks)
 
+    def shop_text(self, who):
+        """Check representative Shop text regions against the VI golden.
+
+        This is deliberately bounded to stable, package-matched regions: the
+        owned Pet header/description and the three category labels. It does
+        not claim every SKU or every localization string; catalog and sprite
+        coverage remain separate cases.
+        """
+        required = ("pet_target", "pet_header", "pet_description",
+                    "boom_tab", "hat_tab", "shirt_tab")
+        missing = [key for key in required if key not in self.refs]
+        if missing:
+            raise FileNotFoundError("need package-matched Shop text golden: " + ", ".join(missing))
+
+        checks = {}
+        who.profile()
+        who.bag()
+        who.screen("pet_target")
+        who.hover(65, 370)
+        who.screen("pet_header", seconds=4)
+        checks["pet_description"] = who.compare("pet_description")
+        who.hover(315, 320)
+        who.close_bag()
+
+        who.shop()
+        who.browse()
+        for tab, x in (("boom_tab", 86), ("hat_tab", 158), ("shirt_tab", 202)):
+            who.click(x, 114)
+            who.screen(tab)
+            checks[tab] = True
+        # Open one reviewed offer to exercise the item-name/price text block;
+        # cancel immediately so the account and wallet remain unchanged.
+        who.offer()
+        checks["offer"] = who.compare("offer")
+        who.click(522, 461)
+        who.state = "shop"
+        who.leave_shop()
+        return self.visual_checks(checks)
+
     def visual_checks(self, checks):
         save(self.dest / "visual.json", checks)
         errors = [key for key, ok in checks.items() if not ok]
@@ -4669,6 +4708,8 @@ class Batch:
                 verdict = self.dialogs(a)
             elif case.recipe in {"shop-visual", "shop-visual-extended"}:
                 verdict = self.shop_visual(a, include_pet=case.recipe == "shop-visual")
+            elif case.recipe == "shop-text":
+                verdict = self.shop_text(a)
             elif case.recipe in {"backdrop", "backdrop-legacy", "decor-set"}:
                 expected = self.slot_decor(a, before, case.recipe)
             elif case.recipe == "boom-equip":
