@@ -178,7 +178,7 @@ GEAR-OWNER|P1|B|shop offer cancel leave_shop|Compare character-exclusive suit be
 GEAR-RENT|P1|B|profile bag expire close_bag logout login|Expire during session, refresh open bag, profile and peer view|rental-expire
 GEAR-PEER|P1|B|profile bag close_bag create leave profile bag unequip close_bag create leave profile bag unequip close_bag create leave profile bag equip close_bag create leave profile bag equip close_bag create leave|217 and +15 independently visible to peer; four states and restore, require a separate badge reference|peer-gear
 GEAR-HORN|P1|C|create leave|Peer sees entry fanfare on/off/on and not after expiry
-SHOP-CATEGORIES|P1|B|shop browse leave_shop|Background, flag, floor, effects and ID gated according to verified availability
+SHOP-CATEGORIES|P1|B|shop browse leave_shop|Background, flag, floor, effects and ID gated according to verified availability|shop-visual-extended
 SHOP-FULL|P1|B|shop offer buy leave_shop|Full inventory or one Xu short: correct VI denial without purchase or mutation|denied
 SHOP-TEXT|P2|B|shop browse leave_shop|Names, descriptions, Vietnamese terminology and item tooltips fit
 GE-BUG-001|P1|C|create map leave|Compare special mode families including Fm and CaJJ

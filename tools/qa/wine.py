@@ -3973,20 +3973,22 @@ class Batch:
         who.close_bag()
         return expected
 
-    def shop_visual(self, who):
-        who.profile()
-        who.screen("pet_target")
-        who.hover(65, 370)
-        try:
-            who.screen("pet_header", seconds=4)
-        except TimeoutError:
-            # A missing tooltip is a failure, but does not block the icon checks.
-            who.snap("missing-pet-tooltip")
-            checks = {"tooltip": False}
-        else:
-            checks = {"description": who.compare("pet_description")}
-        who.hover(315, 320)
-        who.close_profile()
+    def shop_visual(self, who, *, include_pet=True):
+        checks = {}
+        if include_pet:
+            who.profile()
+            who.screen("pet_target")
+            who.hover(65, 370)
+            try:
+                who.screen("pet_header", seconds=4)
+            except TimeoutError:
+                # A missing tooltip is a failure, but does not block the icon checks.
+                who.snap("missing-pet-tooltip")
+                checks["tooltip"] = False
+            else:
+                checks["description"] = who.compare("pet_description")
+            who.hover(315, 320)
+            who.close_profile()
         who.shop()
         who.browse()
         categories = [("boom", 86, 2), ("hat", 158, 7)]
@@ -4666,7 +4668,7 @@ class Batch:
             elif case.recipe == "dialogs":
                 verdict = self.dialogs(a)
             elif case.recipe in {"shop-visual", "shop-visual-extended"}:
-                verdict = self.shop_visual(a)
+                verdict = self.shop_visual(a, include_pet=case.recipe == "shop-visual")
             elif case.recipe in {"backdrop", "backdrop-legacy", "decor-set"}:
                 expected = self.slot_decor(a, before, case.recipe)
             elif case.recipe == "boom-equip":
