@@ -40,6 +40,16 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(len({c.id for c in rows}), len(rows))
         self.assertEqual(sum(bool(c.recipe) for c in rows), 179)
 
+    def test_inventory_rejects_duplicate_registry_ids(self):
+        from types import SimpleNamespace
+        from qa.inventory import _registered_cases
+
+        with patch("qa.inventory.registry", return_value=[
+            SimpleNamespace(id="DUP"), SimpleNamespace(id="DUP")
+        ]):
+            with self.assertRaisesRegex(AssertionError, "duplicate registered QA ID"):
+                _registered_cases()
+
     def test_inventory_verdict_summary_enforces_registered_id_invariant(self):
         from qa.inventory import STATES, _summary
 

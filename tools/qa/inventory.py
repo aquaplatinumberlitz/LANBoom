@@ -120,8 +120,23 @@ def _matches_candidate(data, candidate):
     return all(_candidate_value(data, key) == value for key, value in candidate.items())
 
 
+def _registered_cases():
+    """Load the registry without silently collapsing duplicate IDs."""
+    rows = list(registry())
+    seen = set()
+    duplicates = set()
+    for case in rows:
+        if case.id in seen:
+            duplicates.add(case.id)
+        seen.add(case.id)
+    duplicates = sorted(duplicates)
+    if duplicates:
+        raise AssertionError("duplicate registered QA ID(s): " + ", ".join(duplicates))
+    return rows
+
+
 def inventory(root, external=None, candidate=None):
-    cases={c.id:c for c in registry()}
+    cases={c.id:c for c in _registered_cases()}
     statuses=defaultdict(set); evidence=defaultdict(list); reports=0
     candidate_reports = 0
     for path in sorted(root.glob("*/qa_report.json")):
