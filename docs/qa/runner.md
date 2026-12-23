@@ -13,7 +13,8 @@ python3 tools/run_qa.py T3 --run candidate-plan --plan
 
 - T1: Rust theo ca (`kr-service`, `kr-wire`, `kr-tunnel`), linter và dữ liệu KR 00967. Chỉ chấp nhận
   test Rust khớp và đạt. `QA_SERVER` là đường dẫn tuyệt đối tới BoomServer-Linux.tar.gz;
-  chỉ định thư mục fxstock gốc bằng `--kr` khi cần. Geometry chỉ kiểm mã duy nhất,
+  chỉ định **thư mục client** chứa `fxstock0.ini`–`fxstock3.ini` bằng `--kr` khi cần;
+  không truyền archive vào tùy chọn này. Geometry chỉ kiểm mã duy nhất,
   hash manifest, kích thước và số điểm sinh; stock bỏ qua tên dịch. Không chứng minh sprite.
 - T2: bắt buộc quét gói, rồi chọn `--lane A|B|C` hoặc nhiều `--case`.
   T3 dùng toàn bộ danh sách, không lọc; `--plan` chỉ lập đề. Dùng đúng tham số đầu vào
