@@ -40,6 +40,19 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(len({c.id for c in rows}), len(rows))
         self.assertEqual(sum(bool(c.recipe) for c in rows), 179)
 
+    def test_inventory_verdict_summary_enforces_registered_id_invariant(self):
+        from qa.inventory import STATES, _summary
+
+        rows = [
+            {"id": "A", "priority": "P0", "recipe": True, "history": "PASS"},
+            {"id": "B", "priority": "P1", "recipe": False, "history": "BLOCKED"},
+            {"id": "C", "priority": "P2", "recipe": False, "history": "NOT TESTED"},
+        ]
+        result = _summary(rows)
+        self.assertEqual(result["total"]["registered"], 3)
+        self.assertEqual(sum(result["total"][state] for state in STATES), 3)
+        self.assertEqual(result["levels"]["P1"]["BLOCKED"], 1)
+
     def test_captain_start_recipe_uses_host_team_and_host_start(self):
         source = (Path(__file__).resolve().parent / "qa" / "wine.py").read_text()
         branch = source.split('elif case.recipe == "captain-start":', 1)[1].split(

@@ -3616,7 +3616,7 @@ Dragoni thật và projection LevelChanger category 29; nhóm hồi quy hiện t
 **Kiểm kê đủ 209 ID đăng ký** (tính tự động từ `tools/qa/cases.py::registry()` và
 `tools/qa/inventory.py`). Recipe hiện tại 179 sau khi thêm `CAPTAIN-START`; mẫu
 số ID không đổi. Không dùng aggregate 54/61/93 của candidate cũ.
-Report đã quét: 1.881 `qa_report.json`; retry được gộp theo ID. Hai bằng chứng
+Report đã quét: 1.882 `qa_report.json`; retry được gộp theo ID. Hai bằng chứng
 ngoài report đủ điều kiện được thêm ở lớp lịch sử: `RANKED-SUPER`
 (`qa1222-rankpair-v2-r1/r2`, semantic + result + relogin) và
 `TOURNAMENT-BRACKET` (`qa1219-tournament-win-chain-current-r8`, full chain +
@@ -3668,6 +3668,22 @@ riêng, trong đó tiếp theo ưu tiên `WIN10-2K`, `NET-M8`, rồi
 đã PASS sau bản sửa runner. Không suy rộng verdict này sang map hoặc ngôn ngữ khác.
 
 `qa1223-tournament-role-probe-r2` là bounded probe một vòng trên archive room-binding `a1354ff4…`. Lượt đầu dừng trước gameplay vì refs thiếu ảnh `find`; lượt route trực tiếp vào room đã tạo match đang chạy nhưng chưa có `175/180`, `match_players` còn outcome `NULL`, và không có snapshot `f6_tournament_records` đủ để xác định vai trò thắng/thua. Giữ `TOURNAMENT-BRACKET` **BLOCKED harness/fixture role mapping**; không nâng từ packet `196` hoặc match đang chạy. Evidence `local/runs/qa1223-tournament-role-probe-r2/runtime/` (events SHA-256 `125f8e2def8604c71160277b0d4c5085506c9dac2a3269304bc31cc2820a4cf1`, after SHA-256 `33f9664fd3c13145e5832a05e7fbfd3c49c4351315b74d56f6066ac8fd8809f1`). Bước kế tiếp là fixture có oracle `find` và mapping bot/role trước khi full bracket.
+
+`dbcd7a97` sửa lỗi gameplay: khi bot Tournament settle qua queue thường, engine giờ gọi
+`advance_round_for_winner` hoặc `record_loss_for_player` và gửi lại packet bracket; regression
+`tournament_bot_queue_settlement_advances_the_bracket` cùng nhóm Tournament đạt `8/8` Rust PASS.
+Bundle QA được build từ source này, manifest SHA-256 `64b16f00dcb1c718fbfaaac64b97f4232300c28c8a8f3f65084afe068fa9d17a`,
+archive SHA-256 `8031ccb0c8caf011f374efe21cc7068c31fcd6ea178e0df6be8561589e475fd8`, client
+`a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`, pack
+`0226419340b7c897a71cb329dde9d0794bffc0523c79c86290ff2a3a7589afd1`, fixture DB
+`84340ae31100b301b6b0218c08b1c5a3d6ef40a1d71e419db084ea3e9e7c287d`. Wine thật
+`qa1223-tournament-fix-runtime-r1` chạy đủ ba round và thu `196→175→180` trên stream `4/8/10`,
+nhưng player 2 thua cả ba trận nên record giữ `round_stage=1`, `champion_name=NULL`,
+`rewarded=0`; chưa đủ điều kiện nâng `TOURNAMENT-BRACKET`. Report SHA-256
+`3bfd2029114e6c5e970f4177651c8306b8cc915f33fe7dc60f123312674d8c44`; evidence chính
+`runtime/before-relogin.json` SHA-256 `0e79c9280bfc5e849f04aafa0ccc0149727595f3e94cd5ac1420666a845a18f1`.
+Lỗi relogin cuối là prelogin port collision sau teardown, giữ ở lớp harness. Bước kế tiếp là
+fixture thắng có kiểm soát hoặc oracle thắng trực tiếp, chạy một round rồi full bracket và relogin.
 
 <details><summary>Nguyên tắc đếm</summary>
 

@@ -13,6 +13,23 @@ def classify(values):
     if "FLAKY" in values: return "FLAKY"
     if "BLOCKED" in values: return "BLOCKED"
     return "NOT TESTED"
+
+def _summary(rows):
+    """Return one verdict per registered ID and enforce the denominator invariant."""
+    levels = {}
+    for level in ("P0", "P1", "P2"):
+        selected = [row for row in rows if row["priority"] == level]
+        counts = {state: sum(row["history"] == state for row in selected) for state in STATES}
+        if sum(counts.values()) != len(selected):
+            raise AssertionError(f"{level} verdicts do not cover all registered IDs")
+        levels[level] = {"registered": len(selected), "recipe": sum(row["recipe"] for row in selected), **counts}
+    total = {state: sum(row["history"] == state for row in rows) for state in STATES}
+    if sum(total.values()) != len(rows):
+        raise AssertionError("verdicts do not cover all registered IDs")
+    if sum(levels[level]["registered"] for level in levels) != len(rows):
+        raise AssertionError("priority partition does not cover all registered IDs")
+    return {"levels": levels, "total": {"registered": len(rows), **total}}
+
 def inventory(root, external=None):
     cases={c.id:c for c in registry()}
     statuses=defaultdict(set); evidence=defaultdict(list); reports=0
@@ -28,12 +45,15 @@ def inventory(root, external=None):
         hist=classify(statuses[case.id]); latest=max(evidence[case.id],key=lambda x:x["mtime"],default=None)
         rows.append({"id":case.id,"priority":case.priority,"recipe":bool(case.recipe),"history":hist,"statuses":sorted(statuses[case.id]),"latest":latest,"runs":len(evidence[case.id])})
     for item in (external or []):
+        if item.get("status") not in STATES:
+            raise ValueError(f"external evidence has invalid status for {item.get('id')}: {item.get('status')}")
         row=next((r for r in rows if r["id"]==item["id"]),None)
         if row is None: raise ValueError(f"external evidence references unknown ID: {item['id']}")
         row["statuses"].append(item["status"])
         row["history"]=classify(row["statuses"])
         row.setdefault("external",[]).append(item)
-    return {"registered":len(rows),"reports":reports,"recipe":sum(r["recipe"] for r in rows),"rows":rows}
+    summary = _summary(rows)
+    return {"registered":len(rows),"reports":reports,"recipe":sum(r["recipe"] for r in rows),"rows":rows,"summary":summary}
 def main():
     ap=argparse.ArgumentParser(); ap.add_argument("root",type=Path); ap.add_argument("--json",type=Path); ap.add_argument("--external",type=Path)
     args=ap.parse_args(); external=json.loads(args.external.read_bytes()) if args.external else []
@@ -41,8 +61,8 @@ def main():
     if args.json: args.json.write_text(json.dumps(out,ensure_ascii=False,indent=2)+"\n")
     print(f"reports={out['reports']} registered={out['registered']} recipe={out['recipe']}")
     for level in ("P0","P1","P2"):
-        rs=[r for r in out["rows"] if r["priority"]==level]; counts={s:sum(r["history"]==s for r in rs) for s in STATES}
-        print(level,len(rs),sum(r["recipe"] for r in rs),counts)
-    print("history",{s:sum(r["history"]==s for r in out["rows"]) for s in STATES})
+        row = out["summary"]["levels"][level]
+        print(level,row["registered"],row["recipe"],{s:row[s] for s in STATES})
+    print("history",out["summary"]["total"] | {"recipe":out["recipe"]})
     print("open", ",".join(r["id"] for r in out["rows"] if r["history"]!="PASS"))
 if __name__=="__main__": main()
