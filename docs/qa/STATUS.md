@@ -45,6 +45,21 @@ hash `24d7671d5f77582368382d7ebf885d048c5c6c39c75fcba2fb9668b7c8355273`.
 Bước tiếp theo là xác nhận một mode/fixture KR hợp lệ cho `kind=147`; nếu chưa
 đủ chắc chắn phải hỏi chủ dự án trước khi đổi oracle hoặc luật chơi.
 
+### CAPTAIN-START candidate retest · `a1354ff4` · 23/12/2026
+
+Sau một lượt bị chặn ngoài namespace và một lượt dùng DB không tương thích,
+runner đã đổi sang fixture `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`,
+giữ server archive `local/runs/qa1222-tournament-bind-v2.tar.gz` và chạy Wine
+thật trong `unshare -Urn`. `qa1231-captain-current-r5` đạt **PASS**:
+hai client vào Forest07, thấy HUD Captain hai phía, hoàn tất lifecycle và DB
+delta. Build ghi server `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`,
+client `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`,
+fixture/DB như trên; report SHA-256
+`5746340ad6645395cb451fb58285acca727a7133e836db33976db45eeae38cd0` và
+evidence `local/runs/qa1231-captain-current-r5/CAPTAIN-START/1/`.
+Đây là PASS candidate theo đúng hash, không tăng số ID đã test lần đầu và
+không thay thế các FAIL/BLOCKED lịch sử.
+
 ### Tournament direct-room probe và tối ưu route · 23/12/2026
 
 Hai probe bounded `qa1231-tournament-direct-current-r1/r2` đã sửa lỗi harness
