@@ -1744,31 +1744,13 @@ impl Runtime {
         if !self.model.enable_f2_special_mode_authority() {
             return Ok(None);
         }
-        let (code, name) = wire::start121_map(self.body(Template::Start121))?;
-        // Exact KR pack code/name pairs from the probe map profile allowlist.
-        // This opts into a probe by map; it does not infer numeric room modes.
-        Ok(match (code, name.as_slice()) {
-            (21, b"Baseball03") => Some(SpecialMode::Baseball),
-            (87, b"Bula00") => Some(SpecialMode::Bula),
-            (94, b"CAhero01") => Some(SpecialMode::Cahero),
-            (192, b"CAPong01") => Some(SpecialMode::Capong),
-            (204, b"Clover01") => Some(SpecialMode::Clover),
-            (213, b"Coloring01") => Some(SpecialMode::Coloring),
-            (344, b"Gumiho01") => Some(SpecialMode::Gumiho),
-            (355, b"Hamster01") => Some(SpecialMode::Hamster),
-            (910, b"PopcadeB01") => Some(SpecialMode::PopcadeB),
-            (915, b"PopcadeC01") => Some(SpecialMode::PopcadeC),
-            (920, b"Rabbit01") => Some(SpecialMode::Rabbit),
-            (926, b"RescueET01") => Some(SpecialMode::RescueEt),
-            (1045, b"SnowyFields01") | (1051, b"SnowyFields07") => Some(SpecialMode::SnowyFields),
-            (1075, b"SuperFighter16") => Some(SpecialMode::SuperFighter),
-            (1115, b"Wriggle01") => Some(SpecialMode::Wriggle),
-            (1143, b"Zombie04") => Some(SpecialMode::Zombie),
-            (1146, b"Zzolman01") => Some(SpecialMode::Zzolman),
-            (_, n) if n.starts_with(b"Kart") => Some(SpecialMode::Kart),
-            (_, n) if n.starts_with(b"PopcadeA") => Some(SpecialMode::PopcadeA),
-            _ => None,
-        })
+        let (_, name) = wire::start121_map(self.body(Template::Start121))?;
+        // The code is useful for diagnostics, but the KR component family is
+        // encoded in the map name.  Matching only one numbered sample (for
+        // example `Coloring01`) silently routed Fm/CaJJ/Retro variants to
+        // normal PvP.  Keep a single family matcher so every shipped variant
+        // uses the same explicit F2 authority route.
+        Ok(special_mode_for_map_name(&name))
     }
 
     fn has_f2_runtime(&self) -> bool {
@@ -2502,6 +2484,47 @@ impl Runtime {
         Ok(choices[(random % choices.len() as u64) as usize])
     }
 }
+/// Resolve every shipped KR map variant to its measured F2 component family.
+/// Prefix matching is intentional: numbered suffixes and `Fm_`/`CaJJ_`/
+/// `RetroWriggleN` variants share the same native component, while unknown
+/// names remain on the normal PvP path.
+fn special_mode_for_map_name(name: &[u8]) -> Option<SpecialMode> {
+    let families: &[(&[u8], SpecialMode)] = &[
+        (b"Baseball", SpecialMode::Baseball),
+        (b"Bula", SpecialMode::Bula),
+        (b"ExBula", SpecialMode::Bula),
+        (b"CAhero", SpecialMode::Cahero),
+        (b"CAPong", SpecialMode::Capong),
+        (b"CaJJ_CAPong", SpecialMode::Capong),
+        (b"Fm_CAPong", SpecialMode::Capong),
+        (b"Coloring", SpecialMode::Coloring),
+        (b"Fm_Coloring", SpecialMode::Coloring),
+        (b"Clover", SpecialMode::Clover),
+        (b"CaJJ_Clover", SpecialMode::Clover),
+        (b"Fm_Clover", SpecialMode::Clover),
+        (b"Gumiho", SpecialMode::Gumiho),
+        (b"Hamster", SpecialMode::Hamster),
+        (b"Rabbit", SpecialMode::Rabbit),
+        (b"RescueET", SpecialMode::RescueEt),
+        (b"Fm_RescueET", SpecialMode::RescueEt),
+        (b"SnowyFields", SpecialMode::SnowyFields),
+        (b"SuperFighter", SpecialMode::SuperFighter),
+        (b"Zombie", SpecialMode::Zombie),
+        (b"Kart", SpecialMode::Kart),
+        (b"PopcadeA", SpecialMode::PopcadeA),
+        (b"PopcadeB", SpecialMode::PopcadeB),
+        (b"PopcadeC", SpecialMode::PopcadeC),
+        (b"Wriggle", SpecialMode::Wriggle),
+        (b"CaJJ_Wriggle", SpecialMode::Wriggle),
+        (b"Fm_Wriggle", SpecialMode::Wriggle),
+        (b"RetroWriggleN", SpecialMode::Wriggle),
+        (b"Zzolman", SpecialMode::Zzolman),
+    ];
+    families
+        .iter()
+        .find_map(|(prefix, mode)| name.starts_with(prefix).then_some(*mode))
+}
+
 impl Session {
     pub(crate) fn ai_battle_player(&self) -> bool {
         self.shared.lock().is_ok_and(|r| {

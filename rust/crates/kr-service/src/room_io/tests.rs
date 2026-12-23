@@ -1,6 +1,33 @@
 use super::*;
 
 #[test]
+fn f2_map_family_matching_covers_shipped_variants_without_overmatching() {
+    let cases = [
+        ("Coloring01", SpecialMode::Coloring),
+        ("Fm_Coloring03", SpecialMode::Coloring),
+        ("CaJJ_CAPong01", SpecialMode::Capong),
+        ("Fm_CAPong03", SpecialMode::Capong),
+        ("CaJJ_Clover05", SpecialMode::Clover),
+        ("Fm_RescueET03", SpecialMode::RescueEt),
+        ("ExBula02", SpecialMode::Bula),
+        ("CaJJ_Wriggle07", SpecialMode::Wriggle),
+        ("Fm_Wriggle02", SpecialMode::Wriggle),
+        ("RetroWriggleN05", SpecialMode::Wriggle),
+        ("Zombie06", SpecialMode::Zombie),
+        ("Baseball10", SpecialMode::Baseball),
+    ];
+    for (name, expected) in cases {
+        assert_eq!(
+            special_mode_for_map_name(name.as_bytes()),
+            Some(expected),
+            "{name}"
+        );
+    }
+    assert_eq!(special_mode_for_map_name(b"Forest07"), None);
+    assert_eq!(special_mode_for_map_name(b"Fm_AIBtlForest24"), None);
+}
+
+#[test]
 fn outcome_queue_failure_is_atomic_and_old_refresh_cannot_open_new_round() {
     use crate::life::Report;
     use kr_wire::write_uint;
