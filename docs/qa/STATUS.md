@@ -934,6 +934,26 @@ hash `24d7671d5f77582368382d7ebf885d048c5c6c39c75fcba2fb9668b7c8355273`.
 Bước tiếp theo là xác nhận một mode/fixture KR hợp lệ cho `kind=147`; nếu chưa
 đủ chắc chắn phải hỏi chủ dự án trước khi đổi oracle hoặc luật chơi.
 
+### ITEM-POTION-RUNTIME repaired-v3 follow-up · `qa1231-item-potion-repaired-v3-r1` · 23/12/2026
+
+Đã kiểm tra lại package và fixture đã sửa trước khi chạy bounded Wine thật.
+Package QA-only `BoomServer-Linux-potion-qa-only-r10-repaired-v3.tar.gz` có
+SHA-256 `24d7671d5f77582368382d7ebf885d048c5c6c39c75fcba2fb9668b7c8355273`;
+fixture `qa1231-item-potion-fixture-repaired-v3.json` có SHA-256
+`805ddbb5353271277652b8420a20b211dcd8096b2f19d7e21642a344aa790321`.
+CATALOG PASS và pickup request `opcode 124` đã được quan sát. Tuy nhiên event
+dùng item vẫn phát `127/sub0 kind=146` (Scanner), trong khi oracle Potion cần
+`kind=147`; `potion-observation.json` không có report state/duration/expiry,
+peer effect hoặc reset. Vì vậy `ITEM-POTION-RUNTIME` tiếp tục **BLOCKED
+(fixture/mapping/oracle)**, không phải gameplay FAIL và không được thêm handler
+để ép PASS. Report `qa_report.json` SHA-256
+`e10e44d2ad56a54bb3721f5da5d27123d110617780b67882176569e1f4ecd3fb`; evidence
+chính ở `local/runs/qa1231-item-potion-repaired-v3-r1/ITEM-POTION-RUNTIME/1/`
+(`potion-observation.json`, `pickup-potion.json`, `events.json`,
+`rust-events.jsonl`). Không retry lại cho đến khi có fixture/map package phát
+đúng `kind=147` và oracle cho duration, expiry, peer effect và reset; các
+report FAIL/BLOCKED cũ vẫn giữ nguyên.
+
 ### CAPTAIN-START candidate retest · `a1354ff4` · 23/12/2026
 
 Sau một lượt bị chặn ngoài namespace và một lượt dùng DB không tương thích,
