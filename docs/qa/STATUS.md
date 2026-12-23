@@ -29,7 +29,8 @@ và fixture `6baa517534fcddc21cf6f3b5d956bff4a238261314b426993bf9bcf3c4f0e4b4`.
 `205×18 → 175 → 180`, DB `complete/elimination`, hai người `win/present`,
 ledger `100/100`, nhưng result ảnh bị lấy muộn nên giữ **BLOCKED harness**.
 Đã sửa `tools/qa/wine.py` để chụp hai cửa sổ song song trước dò LuckyCard và
-chạy `tools/test_run_qa.py` cùng `py_compile` đạt. Retry `r8` sau sửa dừng ở
+thêm regression nguồn trong `tools/test_run_qa.py` (commit `819b743e`); lệnh
+`tools/test_run_qa.py` cùng `py_compile` đạt. Retry `r8` sau sửa dừng ở
 `8/18` vì người chơi bị hạ trước khi hoàn tất đường Golem, giữ **BLOCKED** và
 không quy thành lỗi gameplay mới khi chưa có lần tái hiện độc lập. Raw r4–r8
 được giữ nguyên; không tăng mẫu số, không tạo PASS mới và không thay verdict
