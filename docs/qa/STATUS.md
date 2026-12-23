@@ -5,11 +5,11 @@
 Kiểm kê tự động bằng `tools/qa/inventory.py` từ `tools/qa/cases.py::registry()`,
 toàn bộ `local/runs/*/qa_report.json` và manifest external
 `docs/qa/external-evidence.json` giữ mẫu số **P0 103, P1 95, P2 11, tổng 209;
-179 có recipe**. Coverage tích lũy theo ID duy nhất là **179 PASS, 5 FAIL,
-4 BLOCKED, 0 FLAKY, 21 NOT TESTED; đã test 184**. Ba PASS external (GE-BUG-007,
-TOURNAMENT-BRACKET, NET-M8) có scope/hash/evidence riêng và không nâng verdict
+179 có recipe**. Coverage tích lũy theo ID duy nhất là **180 PASS, 5 FAIL,
+4 BLOCKED, 0 FLAKY, 20 NOT TESTED; đã test 185**. Bốn PASS external (GE-BUG-007,
+TOURNAMENT-BRACKET, NET-M8, WINDOW-SCALE) có scope/hash/evidence riêng và không nâng verdict
 candidate exact. Invariant `PASS+FAIL+BLOCKED+FLAKY+NOT TESTED=209` và
-`tested=PASS+FAIL+FLAKY=184` được kiểm mỗi lần chạy. `WIN10-2K` đã PASS trên
+`tested=PASS+FAIL+FLAKY=185` được kiểm mỗi lần chạy. `WIN10-2K` đã PASS trên
 Windows 10 thật; verdict
 candidate exact vẫn không đổi vì bundle Windows có hash khác bộ nghiệm thu.
 
@@ -26,12 +26,12 @@ Bảng tổng kiểm kê hiện hành (mỗi ID một ô verdict, retry không c
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 103 | 103 | 0 | 0 | 0 | 0 |
-| P1 | 95 | 73 | 73 | 69 | 4 | 3 | 0 | 19 |
+| P1 | 95 | 73 | 74 | 70 | 4 | 3 | 0 | 18 |
 | P2 | 11 | 8 | 8 | 7 | 1 | 1 | 0 | 2 |
-| **Tổng** | **209** | **179** | **184** | **179** | **5** | **4** | **0** | **21** |
+| **Tổng** | **209** | **179** | **185** | **180** | **5** | **4** | **0** | **20** |
 
 Invariant: `PASS + FAIL + BLOCKED + FLAKY + NOT TESTED = 209`;
-`Đã test = PASS + FAIL + FLAKY = 184`. Nguồn là `tools/qa/inventory.py` chạy trên
+`Đã test = PASS + FAIL + FLAKY = 185`. Nguồn là `tools/qa/inventory.py` chạy trên
 `registry()` và toàn bộ `local/runs/*/qa_report.json`, không dùng aggregate candidate cũ.
 
 ### Audit evidence handoff cũ · 23/12/2026
@@ -52,6 +52,8 @@ PASS hiện hành và không làm tăng mẫu số hay số ID đã test.
 Quyết định QA của đợt này: Codex tự duyệt fixture/oracle/golden khi đủ bằng chứng,
 ghi hash và giới hạn trong record; chỉ hỏi chủ dự án khi còn bất định thực sự về
 luật chơi hoặc phạm vi nghiệm thu. Không tự xóa/dọn raw handoff.
+
+`WINDOW-SCALE` được đóng **PASS external** từ `qa-p0-win10-2k-current-r2`: report ghi Windows 10 Pro 19045 ở 2560x1440/DPI96, F11 borderless 1920x1440 và resize 1400x1050; ảnh và report hash đã ghim trong `docs/qa/external-evidence.json`. Đây là manual evidence trên build riêng, không nâng verdict candidate exact và không suy rộng sang EN/KO/VISUAL.
 
 Đợt tiếp nhận này có **20 ID test lần đầu** trên candidate (inventory `first_tested=55`, baseline 35),
 đóng **18 PASS mới** (PASS 35→53), giữ **0 blocker gameplay đã giải quyết** vì các blocker mới đều là
@@ -255,10 +257,11 @@ mẫu số 209. Đã đối chiếu từng ID với report/fixture hiện có; t
 | Nhóm | ID | Trạng thái hiện tại | Bước tiếp theo |
 |---|---|---|---|
 | Mode P0/manual | `RANKED-SUPER`, `TOURNAMENT-BRACKET`, `GE-BUG-007` | đã có probe/manual evidence, verdict giới hạn theo hash | giữ manual probe và chạy lại khi candidate/fixture đúng |
-| Môi trường P0 | `WIN10-2K`, `NET-M8` | BLOCKED môi trường có bằng chứng | cấp Windows base/VPS network rồi chạy bounded gate |
+| Môi trường P0 | `WIN10-2K`, `NET-M8` | PASS external | không nâng candidate exact; giữ hash/evidence riêng |
 | Item thiếu fixture | `ITEM-OXYGEN-RUNTIME`, `ITEM-NITRO-RUNTIME`, `ITEM-FUEL-RUNTIME`, `ITEM-HOLLOW-BOMB-RUNTIME`, `ITEM-COOKIE-ROLLER-RUNTIME` | NOT TESTED | ghim map/placement/oracle trước khi thêm recipe |
 | Plaza/shop manual | `PLAZA-SQUARE`, `SHOP-CATEGORIES`, `SHOP-TEXT`, `GE-BUG-016` | BLOCKED hoặc NOT TESTED theo report mới nhất | hoàn thiện route/category/text oracle rồi tự động hóa bounded |
-| Desktop/language | `WINDOW-SCALE`, `EN-SMOKE`, `KO-SMOKE`, `VISUAL` | NOT TESTED | dùng Windows/desktop thật và golden ngôn ngữ tương ứng |
+| Desktop/language | `EN-SMOKE`, `KO-SMOKE`, `VISUAL` | NOT TESTED | dùng Windows/desktop thật và golden ngôn ngữ tương ứng |
+| Desktop scale | `WINDOW-SCALE` | PASS external | đã có Windows 10 F11/resize evidence; không nâng candidate exact |
 | Gear/catalog | `GEAR-OWNER`, `GEAR-HORN`, `GE-BUG-001`, `GE-BUG-002`, `GE-BUG-004`, `GE-BUG-005`, `GE-BUG-006`, `GE-BUG-008`, `GE-BUG-009` | NOT TESTED | ghim SKU, tab, peer oracle rồi thêm recipe chung |
 | Bot/PVE/account | `BOT-PREFERENCE`, `PVE-HERO`, `REGISTER` | NOT TESTED | cần fixture account/map/objective riêng, sau đó chạy probe ngắn |
 
@@ -271,9 +274,9 @@ recipe và ghi hash trước khi chạy Wine.
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 103 | 103 | 0 | 0 | 0 | 0 |
-| P1 | 95 | 73 | 73 | 69 | 4 | 3 | 0 | 19 |
+| P1 | 95 | 73 | 74 | 70 | 4 | 3 | 0 | 18 |
 | P2 | 11 | 8 | 8 | 7 | 1 | 1 | 0 | 2 |
-| **Tổng** | **209** | **179** | **184** | **179** | **5** | **4** | **0** | **21** |
+| **Tổng** | **209** | **179** | **185** | **180** | **5** | **4** | **0** | **20** |
 
 ### Verdict candidate exact hiện hành
 

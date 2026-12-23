@@ -25,5 +25,27 @@
     "scope": "r48",
     "evidence": "docs/evidence/content/r48-e4-4g-cgnat-vps-cross-isp-match.json",
     "limit": "Historical Windows 10 ↔ Linux Wine ↔ VPS Internet run; does not establish the exact current candidate verdict."
+  },
+  {
+    "id": "WINDOW-SCALE",
+    "status": "PASS",
+    "scope": "qa-p0-win10-2k-current-r2",
+    "evidence": "local/runs/qa-p0-win10-2k-current-r2/win10_2k_report.json; screenshots 08_win10_2k_borderless_1920x1440.png and 09_win10_2k_after_corner_drag.png",
+    "report_sha256": "78f35a8487e8096d03f5f6a2a89c1a5b34c5791cf32ce0aceca509ce83191591",
+    "build": {
+      "server": "40fb432f68ffdcbca59691567c2ab0f37a761deac9180510b0d380809a5793e8",
+      "client": "01376f9413feb7ec65f6e8e79a3a0e862e9a34cba84e0d26eb33e76205def368",
+      "db": "2dd5d80fa935ce2992ce32295612227c58d1bcf06e02e5b71ba56b591bb4aaf2",
+      "package": "0a4987ca8c8e0426b54e3bd80acab5ca9b11d7607604cba0c59fcd8d2ed270b2",
+      "vm_image": "18671d30da42039bb7c8668abbd8bf28254ac192a8d19bbf6dae6696942eacd5"
+    },
+    "acceptance": [
+      "Windows 10 Pro 19045",
+      "2560x1440 DPI96",
+      "F11 borderless 1920x1440",
+      "corner resize 1400x1050",
+      "no crash/dump"
+    ],
+    "limit": "Historical Windows manual evidence; this does not establish the exact current candidate verdict and does not close EN-SMOKE, KO-SMOKE or VISUAL."
   }
 ]
