@@ -87,6 +87,7 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(out["candidate_reports"], 1)
             self.assertEqual(row["history"], "BLOCKED")
             self.assertEqual(row["statuses"], ["BLOCKED"])
+            self.assertEqual(out["metrics"]["first_tested"], 0)
 
     def test_inventory_candidate_filter_reads_runner_fixture_identity(self):
         from qa.inventory import inventory
