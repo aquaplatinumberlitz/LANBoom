@@ -47,5 +47,28 @@
       "no crash/dump"
     ],
     "limit": "Historical Windows manual evidence; this does not establish the exact current candidate verdict and does not close EN-SMOKE, KO-SMOKE or VISUAL."
+  },
+  {
+    "id": "PLAZA-SQUARE",
+    "status": "PASS",
+    "scope": "qa1219-plaza-square-manifest-r1",
+    "evidence": "local/runs/qa1219-plaza-square-manifest-r1/manifest.json",
+    "manifest_sha256": "f379c6244453a6ec06b087883273915fcf54584448a28af54b3efab37866a93d",
+    "build": {
+      "server": "5259b13b21b15d4a1adef3f392e23222f1c0a8b44aad67d5646ecbded1e29bd1",
+      "client": "a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3",
+      "pack": "4b24d062ea5ef5ba40632d9f3e0330fd5134bd8279a84cb70d10d6bd2cf21d98",
+      "companion": "c4d77fdea63103e844637f7125d49424ca781aefecbf93d50b85e7e8d43bc416",
+      "db": "ca5745c753017858ec239f32107b839e0b5637973d5ded85578d8e72d30ae4c8",
+      "refs": "0095350b3ad7bb1b4090437ada74823c0032c9b58a8471e9464db56f0563208f"
+    },
+    "acceptance": [
+      "LobbySquare entry and render",
+      "two-client resident/input synchronization and movement",
+      "Square-to-Caffe area portal",
+      "Shop open and return to Square",
+      "clean return to lobby and relogin without lost session"
+    ],
+    "limit": "Codex-composed external PASS from four compatible bounded probes; only LobbySquare and the observed Square-to-Caffe portal are covered. Other portals and fishing persistence remain separate. The old probes lacked qa_report.json, so the DB/refs identity is recorded as a reconstructed fixture basis in the manifest. This does not establish the exact current candidate verdict."
   }
 ]

@@ -5,11 +5,11 @@
 Kiểm kê tự động bằng `tools/qa/inventory.py` từ `tools/qa/cases.py::registry()`,
 toàn bộ `local/runs/*/qa_report.json` và manifest external
 `docs/qa/external-evidence.json` giữ mẫu số **P0 103, P1 95, P2 11, tổng 209;
-179 có recipe**. Coverage tích lũy theo ID duy nhất là **180 PASS, 5 FAIL,
-4 BLOCKED, 0 FLAKY, 20 NOT TESTED; đã test 185**. Bốn PASS external (GE-BUG-007,
-TOURNAMENT-BRACKET, NET-M8, WINDOW-SCALE) có scope/hash/evidence riêng và không nâng verdict
+179 có recipe**. Coverage tích lũy theo ID duy nhất là **181 PASS, 5 FAIL,
+3 BLOCKED, 0 FLAKY, 20 NOT TESTED; đã test 186**. Năm PASS external (GE-BUG-007,
+TOURNAMENT-BRACKET, NET-M8, WINDOW-SCALE, PLAZA-SQUARE) có scope/hash/evidence riêng và không nâng verdict
 candidate exact. Invariant `PASS+FAIL+BLOCKED+FLAKY+NOT TESTED=209` và
-`tested=PASS+FAIL+FLAKY=185` được kiểm mỗi lần chạy. `WIN10-2K` đã PASS trên
+`tested=PASS+FAIL+FLAKY=186` được kiểm mỗi lần chạy. `WIN10-2K` đã PASS trên
 Windows 10 thật; verdict
 candidate exact vẫn không đổi vì bundle Windows có hash khác bộ nghiệm thu.
 
@@ -26,12 +26,12 @@ Bảng tổng kiểm kê hiện hành (mỗi ID một ô verdict, retry không c
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 103 | 103 | 0 | 0 | 0 | 0 |
-| P1 | 95 | 73 | 74 | 70 | 4 | 3 | 0 | 18 |
+| P1 | 95 | 73 | 75 | 71 | 4 | 2 | 0 | 18 |
 | P2 | 11 | 8 | 8 | 7 | 1 | 1 | 0 | 2 |
-| **Tổng** | **209** | **179** | **185** | **180** | **5** | **4** | **0** | **20** |
+| **Tổng** | **209** | **179** | **186** | **181** | **5** | **3** | **0** | **20** |
 
 Invariant: `PASS + FAIL + BLOCKED + FLAKY + NOT TESTED = 209`;
-`Đã test = PASS + FAIL + FLAKY = 185`. Nguồn là `tools/qa/inventory.py` chạy trên
+`Đã test = PASS + FAIL + FLAKY = 186`. Nguồn là `tools/qa/inventory.py` chạy trên
 `registry()` và toàn bộ `local/runs/*/qa_report.json`, không dùng aggregate candidate cũ.
 
 ### Audit evidence handoff cũ · 23/12/2026
@@ -52,6 +52,23 @@ PASS hiện hành và không làm tăng mẫu số hay số ID đã test.
 Quyết định QA của đợt này: Codex tự duyệt fixture/oracle/golden khi đủ bằng chứng,
 ghi hash và giới hạn trong record; chỉ hỏi chủ dự án khi còn bất định thực sự về
 luật chơi hoặc phạm vi nghiệm thu. Không tự xóa/dọn raw handoff.
+
+### PLAZA-SQUARE · external evidence composition · 23/12/2026
+
+Audit bốn probe cũ (`qa1219-plaza-square-current-r1`,
+`qa1219-plaza-peer-current`, `qa1219-plaza-shop-peer-r1`,
+`qa1219-plaza-peer-relogin-r1`) cho thấy đủ acceptance của ID: vào và render
+LobbySquare, hai client cùng zone nhận input di chuyển, portal Square→Caffe,
+Shop mở/đóng quay lại Square, back về lobby và relogin không mất phiên. Cả bốn
+probe dùng client `a94eb884…`, pack `4b24d062…`, companion `c4d77fdea…` và
+server archive r10 `5259b13b…`. Probe cũ không có `qa_report.json`; Codex đã
+đối chiếu snapshot tài khoản với DB schema-19
+`local/runs/qa-fixtures/fishing-current-schema19.sqlite3`
+(`ca5745c753017858ec239f32107b839e0b5637973d5ded85578d8e72d30ae4c8`) và refs
+`0095350b…`, rồi ghi acceptance mapping, ảnh/gói hash và giới hạn vào
+`local/runs/qa1219-plaza-square-manifest-r1/manifest.json` (manifest
+`f379c624…`). Đây là **PASS external** tích lũy; bảng verdict candidate exact
+không đổi. Các portal khác và persistence câu cá vẫn mở riêng.
 
 `WINDOW-SCALE` được đóng **PASS external** từ `qa-p0-win10-2k-current-r2`: report ghi Windows 10 Pro 19045 ở 2560x1440/DPI96, F11 borderless 1920x1440 và resize 1400x1050; ảnh và report hash đã ghim trong `docs/qa/external-evidence.json`. Đây là manual evidence trên build riêng, không nâng verdict candidate exact và không suy rộng sang EN/KO/VISUAL.
 
@@ -288,7 +305,7 @@ mẫu số 209. Đã đối chiếu từng ID với report/fixture hiện có; t
 | Mode P0/manual | `RANKED-SUPER`, `TOURNAMENT-BRACKET`, `GE-BUG-007` | đã có probe/manual evidence, verdict giới hạn theo hash | giữ manual probe và chạy lại khi candidate/fixture đúng |
 | Môi trường P0 | `WIN10-2K`, `NET-M8` | PASS external | không nâng candidate exact; giữ hash/evidence riêng |
 | Item thiếu fixture | `ITEM-OXYGEN-RUNTIME`, `ITEM-NITRO-RUNTIME`, `ITEM-FUEL-RUNTIME`, `ITEM-HOLLOW-BOMB-RUNTIME`, `ITEM-COOKIE-ROLLER-RUNTIME` | NOT TESTED | ghim map/placement/oracle trước khi thêm recipe |
-| Plaza/shop manual | `PLAZA-SQUARE`, `SHOP-CATEGORIES`, `SHOP-TEXT`, `GE-BUG-016` | BLOCKED hoặc NOT TESTED theo report mới nhất | hoàn thiện route/category/text oracle rồi tự động hóa bounded |
+| Plaza/shop manual | `PLAZA-SQUARE`, `SHOP-CATEGORIES`, `SHOP-TEXT`, `GE-BUG-016` | `PLAZA-SQUARE` PASS external; các ID Shop còn BLOCKED/NOT TESTED | giữ manifest Plaza; hoàn thiện category/text oracle rồi tự động hóa bounded |
 | Desktop/language | `EN-SMOKE`, `KO-SMOKE`, `VISUAL` | NOT TESTED | dùng Windows/desktop thật và golden ngôn ngữ tương ứng |
 | Desktop scale | `WINDOW-SCALE` | PASS external | đã có Windows 10 F11/resize evidence; không nâng candidate exact |
 | Gear/catalog | `GEAR-OWNER`, `GEAR-HORN`, `GE-BUG-001`, `GE-BUG-002`, `GE-BUG-004`, `GE-BUG-005`, `GE-BUG-006`, `GE-BUG-008`, `GE-BUG-009` | NOT TESTED | ghim SKU, tab, peer oracle rồi thêm recipe chung |
@@ -4269,7 +4286,7 @@ archive `a61033c310f218713e78989fecf9d5384fc3b5cadab0030fe53a19458d64093f`).
 |---|---|---|---|
 | `RANKED-SUPER` | **PASS_CORE / LIFECYCLE_PASS** | `qa1219-ranked-lifecycle-candidate-100-r8/`; queue → bot room → Ready → trận → result → đóng sớm → logout/relogin, `return180` hai stream, sidecar ELO/history | Chuỗi thắng liên tiếp, promotion/champion/reward mùa chưa kiểm; giữ FAIL lịch sử build khác |
 | `TOURNAMENT-BRACKET` | **FULL_PROGRESSION_PASS / RECONNECT_PASS** | `qa1219-tournament-win-chain-r7/`; 8 hạt → QF → SF → Final, champion `pipiz`, `rewarded=1`, sidecar giữ nguyên sau logout/relogin | EN/KO chưa kiểm; giữ FAIL/BLOCKED lịch sử build khác |
-| `PLAZA-SQUARE` | **PASS_CORE / PARTIAL** | `qa1219-plaza-square-current-r1/`; shortcut → stage/actors, ảnh Quảng trường, input di chuyển, back về lobby và `690/549`; `qa1219-plaza-shop-peer-r1/` kiểm Shop thật, đóng Shop, cổng Quảng trường → Caffe; `qa1219-plaza-peer-relogin-r1/` kiểm hai phía qua portal và relogin | Các portal khác, persistence câu cá; không suy rộng từ một zone |
+| `PLAZA-SQUARE` | **PASS external / PASS_CORE probes** | `local/runs/qa1219-plaza-square-manifest-r1/manifest.json` ghép bốn probe cùng hash: entry/render, peer movement, Shop roundtrip, Square→Caffe portal, lobby exit và relogin | Chỉ LobbySquare và portal Square→Caffe; các portal khác, persistence câu cá và candidate exact vẫn chưa đóng |
 | `PLAZA-FISHING` | **PASS** | `qa1225-plaza-fishing-regression-r12/`; Pond1 → cast/bite/catch, +500 Lucci, không thưởng kép, logout/relogin cùng DB vẫn giữ số dư | Peer view và hết phiên chưa kiểm; giữ các FAIL/BLOCKED lịch sử riêng |
 | `CUSTOM-MAP` | **PASS** | `qa1219-custom-map-runtime-r16v/`; author/upload/store, hai client đồng bộ, vào trận, kết quả và lifecycle phòng khớp | EN/KO và biến thể map khác chưa kiểm; giữ các FAIL/BLOCKED lịch sử r1–r16u |
 
