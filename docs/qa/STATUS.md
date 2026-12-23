@@ -18,6 +18,33 @@ TESTED=209` và `tested=PASS+FAIL+FLAKY=182`.
 Đợt này không đăng ký ID mới; đã đóng PASS mới `GE-BUG-007` và giữ nguyên các
 FAIL/BLOCKED lịch sử khác.
 
+### Item probes tiếp nhận trên checkout `f736a01f` · 23/12/2026
+
+Ba probe Wine mới đã dùng preflight một lần, cùng fixture/DB trong từng lô và
+được dừng bounded khi thiếu oracle. `ITEM-SENSOR-USE` (`qa1231-item-sensor-current-r3`,
+fixture `466c37f41fbfc0dee643183c9da0d9e5ca4d4128c7b987c1fd7469deee8eddea`,
+server `ccf5c105f6dc065b9613440a569345e97155cf59beb7378fcebaedadb3fe29cc`)
+quan sát đủ sáu activation nhưng chưa có KR golden cho duration, expiry và
+peer-visible effect, nên giữ **BLOCKED**. `ITEM-BOND-TRAP-RUNTIME`
+(`qa1231-item-bond-current-r1`, fixture
+`ba8608e7d05054c15f8be6a4d475cc030cda9e32ab34deec85b66f64b8f6dbd7`, server
+`ee738f06b3c5331969c8f14ef2a1cfff2737e4a0fa0f71ad67b7f8ee24ae6cf7`) quan sát
+được placement nhưng thiếu oracle trigger/effect/expiry/peer/charge, giữ
+**BLOCKED**.
+
+`ITEM-POTION-RUNTIME` (`qa1231-item-potion-current-r4`) đã qua package
+validation và chạy hai client Wine thật. Pickup `124` có, nhưng archive QA đã
+đổi fixed tile `147` thành `146` để sửa tile ngoài phạm vi; client vì vậy phát
+`127/sub0 kind=146` (Scanner), không phải Potion `kind=147`. Đây là fixture/
+mapping discrepancy, không phải bằng chứng gameplay Potion hỏng; giữ
+**BLOCKED**, không đổi policy hoặc thêm handler. Evidence:
+`local/runs/qa1231-item-potion-current-r4/ITEM-POTION-RUNTIME/1/potion-observation.json`,
+`pickup-potion.json`, `events.json`, `rust-events.jsonl`; fixture hash
+`466c37f41fbfc0dee643183c9da0d9e5ca4d4128c7b987c1fd7469deee8eddea` và server
+hash `24d7671d5f77582368382d7ebf885d048c5c6c39c75fcba2fb9668b7c8355273`.
+Bước tiếp theo là xác nhận một mode/fixture KR hợp lệ cho `kind=147`; nếu chưa
+đủ chắc chắn phải hỏi chủ dự án trước khi đổi oracle hoặc luật chơi.
+
 ### Tournament direct-room probe và tối ưu route · 23/12/2026
 
 Hai probe bounded `qa1231-tournament-direct-current-r1/r2` đã sửa lỗi harness

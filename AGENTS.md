@@ -182,6 +182,13 @@ không nhân bản script điều khiển. Tiếp tục từ ca dở cùng build
   thời gian chạy ca. Chia lô thay vì chạy soak dài. Báo từng ca `PASS`, `FAIL`, `BLOCKED`,
   `NOT TESTED` hoặc `FLAKY`, nêu phần nào còn chấm ảnh thủ công.
 
+### Tài nguyên runtime và quy tắc quyết định QA
+
+- Khi ca cần mạng ngoài namespace (đặc biệt `NET-M8`), ưu tiên dùng VPS Oracle đã được cấp trong tài nguyên cục bộ dưới `/mnt/m2sata/vps/`. Không ghi endpoint, khóa hoặc thông tin đăng nhập vào repo; chỉ pin hash cấu hình và evidence trong `local/`.
+- Khi ca cần Windows 10 (đặc biệt `WIN10-2K`), dùng máy ảo Windows 10/KVM có sẵn và overlay riêng cho từng lô. Kiểm tra image, snapshot, độ phân giải/DPI và đường truyền trước khi boot; tái sử dụng một phiên VM cho các ca cùng build rồi thu log, ảnh, packet và trạng thái lifecycle.
+- Tối ưu theo thứ tự: preflight một lần cho cả lô, dùng lại fixture/phiên hợp lệ, chạy bounded và dừng ngay khi thiếu oracle/fixture/môi trường, sau đó chuyển sang ID độc lập. Không retry route đã chứng minh vô ích và không tính retry thành ID mới.
+- Nếu gặp vấn đề khó hoặc chưa đủ chắc chắn để phân biệt lỗi harness, fixture và gameplay, giữ verdict `BLOCKED`/`NOT TESTED`, lưu bằng chứng tối thiểu và hỏi chủ dự án trước khi thay đổi phạm vi, oracle hoặc luật chơi.
+
 ### Vệ sinh dung lượng và khóa build
 
 - `rust/target` là cache tái tạo, không phải bằng chứng. Trên máy này nó được đặt tại
