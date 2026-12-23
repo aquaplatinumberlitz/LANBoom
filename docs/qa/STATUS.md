@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**36 PASS, 3 BLOCKED, 170 NOT TESTED**; ba mươi bốn lượt P0/P1 multiplayer mới đã chạy đúng fixture,
+**38 PASS, 3 BLOCKED, 168 NOT TESTED**; ba mươi sáu lượt P0/P1 multiplayer mới đã chạy đúng fixture,
 không kế thừa PASS khác hash. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -40,10 +40,23 @@ không tạo thêm ID; PASS khác hash không được kế thừa.
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 103 | 98 | 35 | 35 | 0 | 3 | 0 | 65 |
+| P0 | 103 | 98 | 37 | 37 | 0 | 3 | 0 | 63 |
 | P1 | 95 | 73 | 1 | 1 | 0 | 0 | 0 | 94 |
 | P2 | 11 | 8 | 0 | 0 | 0 | 0 | 0 | 11 |
-| **Tổng** | **209** | **179** | **36** | **36** | **0** | **3** | **0** | **170** |
+| **Tổng** | **209** | **179** | **38** | **38** | **0** | **3** | **0** | **168** |
+
+### CAPTAIN-COLORS-FIRST và PVP-COLORS-FIRST candidate exact · `qa1231` · 23/12/2026
+
+Gom hai ca cùng fixture và một preflight Wine để giảm thời gian khởi động. Cả hai chạy trên Forest07
+với route bốn màu, đủ UI anchors, action window và DB lifecycle; `CAPTAIN-COLORS-FIRST` và
+`PVP-COLORS-FIRST` đều **PASS** trên candidate exact. Đây là 2 ID P0 được test lần đầu trong candidate
+hiện hành và đóng PASS; không suy rộng sang map màu khác.
+
+Report gom lô `local/runs/qa1231-colors-first-candidate-exact-r1/qa_report.json` SHA-256
+`52a96166d317a91436d717bb93db6d216f2489dedaabbc38bd9a3afdd4731cf3`; coverage
+`ee0aa742682696953b16275fceb7e3c77a8f7672b04aedd69bee243113623c4f`; proof sheet
+`ef4b0e174062b643692839cea3c69c8bad418eb8e6676d33443d9bde263c8f33`. Thời gian hai ca lần lượt
+154,87 giây và 72,54 giây; bundle giữ nguyên server/client/DB/fixture/refs hash candidate exact ở đầu file.
 
 ### CAPTAIN-TRANSFER-DROP candidate exact regression · `qa1231` · 23/12/2026
 
