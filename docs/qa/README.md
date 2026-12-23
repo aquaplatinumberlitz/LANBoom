@@ -172,6 +172,10 @@ Theo chỉ đạo chủ dự án ngày 23/12/2026, Codex được **toàn quyề
 golden và fixture** mà không cần xin duyệt lại. Mỗi quyết định phải ghi trong
 `docs/qa/STATUS.md` hoặc evidence kèm nguồn, hash, locator/crop, ngày, phạm vi và giới hạn;
 không dùng quyền này để bỏ qua acceptance criteria hoặc biến thiếu bằng chứng thành PASS.
+Nếu sau các probe bounded và đối chiếu độc lập vẫn có điểm quá khó hoặc chưa đủ chắc chắn
+để chọn oracle/golden/fixture, Codex phải ghi rõ phần chưa chắc, bằng chứng đã có và câu hỏi
+cụ thể rồi hỏi lại chủ dự án; trong lúc chờ chỉ giữ `BLOCKED`/`NOT TESTED` đúng lý do và tiếp
+tục các ca độc lập không phụ thuộc quyết định đó.
 
 ## Chế độ ưu tiên QA bổ sung theo chỉ đạo chủ dự án (18/12)
 

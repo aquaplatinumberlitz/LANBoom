@@ -18,11 +18,13 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**24 PASS, 1 BLOCKED, 184 NOT TESTED**; hai mươi hai lượt P0/P1 multiplayer mới đã chạy đúng fixture,
+**25 PASS, 1 BLOCKED, 183 NOT TESTED**; hai mươi ba lượt P0/P1 multiplayer mới đã chạy đúng fixture,
 không kế thừa PASS khác hash. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
 khác candidate exact nên không tạo verdict mới.
+
+### Coverage tích lũy lịch sử theo ID duy nhất
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -30,6 +32,18 @@ khác candidate exact nên không tạo verdict mới.
 | P1 | 95 | 73 | 73 | 69 | 4 | 3 | 0 | 19 |
 | P2 | 11 | 8 | 8 | 7 | 1 | 1 | 0 | 2 |
 | **Tổng** | **209** | **179** | **184** | **179** | **5** | **4** | **0** | **21** |
+
+### Verdict candidate exact hiện hành
+
+Candidate được lọc đồng thời theo server/client/DB/fixture hash nêu ngay trên. Retry
+không tạo thêm ID; PASS khác hash không được kế thừa.
+
+| Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| P0 | 103 | 98 | 24 | 24 | 0 | 1 | 0 | 78 |
+| P1 | 95 | 73 | 1 | 1 | 0 | 0 | 0 | 94 |
+| P2 | 11 | 8 | 0 | 0 | 0 | 0 | 0 | 11 |
+| **Tổng** | **209** | **179** | **25** | **25** | **0** | **1** | **0** | **183** |
 
 Đợt này không đăng ký ID mới; `WIN10-2K` là 1 ID được test lần đầu và đóng PASS,
 đồng thời giải quyết 1 blocker môi trường. Đã chạy 1 regression mới cho matcher map F2 và
@@ -315,6 +329,16 @@ hành, không suy rộng sang Monster khác. Report SHA-256
 refs `21298a204064a725f8034b33a519ca148a981d7071550d2d74e8587f653fade5`.
 Đây là 1 ID P0 mới đóng PASS; candidate exact hiện **24 PASS, 1 BLOCKED,
 184 NOT TESTED**.
+
+### TURTLE-DEFEAT candidate exact · `qa1224-turtle-defeat-candidate-exact-r1` · 23/12/2026
+
+Ca P0 Monster `MonTurtle01` chạy hai phía tự hạ, HELP markers, loss panels,
+settlement và DB; không duplicate reward. Verdict **PASS** trong map/fixture hiện
+hành, không suy rộng sang Monster khác. Report SHA-256
+`ec5c9f1269d4098e42e46884775e33329005755593421f850c518ea189b78fb9`;
+refs `21298a204064a725f8034b33a519ca148a981d7071550d2d74e8587f653fade5`.
+Đây là 1 ID P0 mới đóng PASS; candidate exact hiện **25 PASS, 1 BLOCKED,
+183 NOT TESTED**.
 
 ### Item probes tiếp nhận trên checkout `f736a01f` · 23/12/2026
 
