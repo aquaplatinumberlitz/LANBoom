@@ -2715,6 +2715,13 @@ class Batch:
         high = self.sql("SELECT coalesce(max(id),0) FROM matches")[0][0]
         if via_boss:
             self.boss_to_golem(host, guest)
+            # The Boss transition emits 205 -> 600 -> 198 before the Golem
+            # arena has finished its overlay/initial placement.  Starting the
+            # clear route immediately can kill a player before the first
+            # bounded strike; use the same settled window as pve_boss().
+            for who in (host, guest):
+                who.screen("match", 8)
+            time.sleep(1.0)
         else:
             self.golem_start(host, guest)
         start = clear_arena(self, host, guest)
