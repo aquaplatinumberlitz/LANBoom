@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**12 PASS, 1 BLOCKED, 196 NOT TESTED**; mười lượt P0/P1 multiplayer mới đã chạy đúng fixture,
+**13 PASS, 1 BLOCKED, 195 NOT TESTED**; mười một lượt P0/P1 multiplayer mới đã chạy đúng fixture,
 không kế thừa PASS khác hash. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -185,6 +185,18 @@ fixture `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e`,
 refs `28ed061c6f5f1bc6025533ffbb1cea1d64f5d85a413743870d1a443d0de399f4`.
 Đây là 1 ID P0 mới đóng PASS; candidate exact hiện **12 PASS, 1 BLOCKED,
 196 NOT TESTED**.
+
+### CAPTAIN-FOUR-DROP candidate exact · `qa1223-captain-four-drop-candidate-exact-r2` · 23/12/2026
+
+Lượt r1 dừng ở harness vì Wine prefix B còn hiện “configuration is being updated”
+và không tạo game window; report FAIL được giữ nguyên, không quy gameplay. Sau khi
+prefix ổn định, r2 chạy trọn Captain 2v2: captain disconnect kết thúc round đúng,
+ba result/receipt và rejoin cùng phòng khớp UI/action/DB. Verdict **PASS** trong
+Forest07 và fixture hiện hành. Report SHA-256
+`306c780b0bb087673d0690138fabed743f7eddccf4e106aaf0b09de73ec6fd71`;
+refs `28ed061c6f5f1bc6025533ffbb1cea1d64f5d85a413743870d1a443d0de399f4`.
+Đây là 1 ID P0 mới đóng PASS; candidate exact hiện **13 PASS, 1 BLOCKED,
+195 NOT TESTED**.
 
 ### Item probes tiếp nhận trên checkout `f736a01f` · 23/12/2026
 
