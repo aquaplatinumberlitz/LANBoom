@@ -3634,9 +3634,9 @@ Invariant: `103+95+11=209`; `PASS+FAIL+BLOCKED+FLAKY+NOT TESTED=209`;
 evidence external đã xác minh, là 176 PASS, 5 FAIL, 7 BLOCKED, 21 NOT TESTED.
 Năm FAIL chưa từng PASS:
 `ITEM-SENSOR-USE`, `ITEM-BOND-TRAP-RUNTIME`, `MAP-EARLY`, `GE-BUG-011`,
-`ITEM-POTION-RUNTIME`. Bảy BLOCKED chưa từng PASS:
-`ITEM-BOND-TRAP-RUNTIME` đã có FAIL nên được tính FAIL ở lịch sử; các blocker
-thuần hiện còn `GE-BUG-007`, `PLAZA-SQUARE`, `SHOP-CATEGORIES`, `GE-BUG-016`,
+`ITEM-POTION-RUNTIME`. Bảy ID đang mở mà chưa có PASS lịch sử hợp lệ:
+`ITEM-BOND-TRAP-RUNTIME` đã có FAIL nên được tính FAIL ở lịch sử; các ID
+BLOCKED thuần hiện còn `GE-BUG-007`, `PLAZA-SQUARE`, `SHOP-CATEGORIES`, `GE-BUG-016`,
 `SHOP-TEXT`, `WIN10-2K`, `NET-M8`. Hai ca môi trường đã chạy probe ngắn
 `qa1223-env-gates-r1c` và giữ BLOCKED vì thiếu Windows 10 VM / Internet thật;
 không biến thành PASS từ Wine/Xvfb. Danh sách mở đầy đủ còn 35 ID và được xuất bởi
