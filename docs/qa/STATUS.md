@@ -251,6 +251,19 @@ runner image trước khi chạy lại; không retry khi input môi trường ch
 **BLOCKED harness/environment**. Không có packet hay gameplay verdict; gom ca
 login desktop để chạy sau khi fluxbox và bộ anchor native được cung cấp.
 
+### RC3-14 Unlock All purchase oracle audit · `qa1231` · 23/12/2026
+
+Lượt r1 dừng ở confirm do ROI refs cũ; Codex đối chiếu golden độc lập từ
+`qa1220-shop-align-r11` và tạo refs r2 SHA `3df48a51117ed7a2724bd9f64b25861530f00f07e31860cef6f3803ec9653e3b`.
+Lượt r2 chạy được tới receipt nhưng server trả `item_key=1600180`, trong khi
+recipe yêu cầu SKU Unlock All `1602075`; `cash_spent=0`, `lucci_spent=0`,
+`unlock_all=true`. Đây là catalog/fixture/anchor mismatch, không phải lỗi giao
+dịch gameplay. Giữ raw reports r1 SHA
+`451719f9f5fce6eb1033ff4b1dbe59d9088efb4b5d28ab1c7fcc81010893fb76` và r2 SHA
+`5beb04dd4d213605f5e65b570b48c8aa038ef1af5520eb8e604dbfc87c6c0576`, verdict
+**FAIL harness/fixture**, chưa nâng PASS; cần shop fixture ghim đúng SKU trước
+khi chạy lại ca gốc.
+
 ### BAG-OPEN và ROOM-HOST candidate exact · `qa1231` · 23/12/2026
 
 Gom hai ca cùng login/lobby preflight. `BAG-OPEN` (24,93 giây) mở túi và quay lại giữ nguyên wallet/equipment;
