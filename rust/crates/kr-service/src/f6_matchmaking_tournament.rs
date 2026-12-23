@@ -551,6 +551,10 @@ impl F6MatchmakingTournamentEngine {
             .filter(|m| m.launched && !m.settled)
             .map(|m| m.match_id)
         {
+            let tournament_match = self
+                .queue
+                .active_match(match_id)
+                .is_some_and(|m| m.queue_kind == QueueKind::TournamentElim695);
             let winner = if won {
                 Some(player_id)
             } else {
@@ -564,7 +568,41 @@ impl F6MatchmakingTournamentEngine {
                     })
                     .or(Some(-1))
             };
-            return self.settle_queued_match(match_id, winner, now_utc);
+            let mut deliveries = self.settle_queued_match(match_id, winner, now_utc)?;
+            // Tournament bot rooms are represented by the ordinary live queue
+            // while the battle is running.  Persisting only the match reward
+            // leaves the bracket at round 0 and loses the champion path.  Once
+            // the queue settlement is committed, advance or retire the active
+            // tournament contender using the same player outcome oracle.
+            if tournament_match
+                && let Some(rec) = self.store.latest_active_tournament()?
+                && rec.state == 1
+                && let Ok(bracket) = tournament::EliminationBracket::from_stored_record(rec)
+                && bracket.find_active_opponent_for(player_id).is_some()
+            {
+                let packets = if won {
+                    self.tournaments
+                        .advance_round_for_winner(
+                            &mut self.store,
+                            self.bot_filler.as_ref(),
+                            bracket.tournament_id,
+                            player_id,
+                            now_utc,
+                        )?
+                        .1
+                } else {
+                    self.tournaments
+                        .record_loss_for_player(
+                            &mut self.store,
+                            bracket.tournament_id,
+                            player_id,
+                            now_utc,
+                        )?
+                        .1
+                };
+                deliveries.extend(packets);
+            }
+            return Ok(deliveries);
         }
         if won
             && let Some(rec) = self.store.latest_active_tournament()?

@@ -745,6 +745,63 @@ fn elimination_tournament_loss_retire_human_and_persist_next_bracket_round() {
     let _ = std::fs::remove_dir_all(db.parent().unwrap());
 }
 
+#[test]
+fn tournament_bot_queue_settlement_advances_the_bracket() {
+    let db = temp_db_path("tournament-queue-settlement");
+    let filler = Arc::new(ConfigurableMatchBotFiller::new(true));
+    filler.set_hosted_room_override(Some((7, 7007)));
+    let mut engine =
+        F6MatchmakingTournamentEngine::open_standalone(&db, QueueConfig::default(), filler)
+            .expect("engine");
+    let hero = actor(40, "QueueHero", 40);
+    let req = TournamentElimReq695 {
+        tournament_id: TournamentElimReq695::GLOBAL_OPEN_ID,
+    }
+    .encode()
+    .unwrap();
+    let opened = engine
+        .dispatch_packet_at(&hero, 695, 2, 0xFFFF_FFFF, &req, None, 0, 1_765_000_000)
+        .unwrap();
+    let table = TournamentMatchTable527::decode(
+        &opened.iter().find(|d| d.opcode == 527).unwrap().body,
+    )
+    .unwrap();
+    let tournament_id = table.tournament_id;
+
+    // Mirror the live bot room: the tournament opponent is launched through
+    // QueueKind::TournamentElim695 and settles on the room's 175 outcome.
+    engine
+        .queue
+        .enqueue(
+            hero.clone(),
+            QueueKind::TournamentElim695,
+            2,
+            0,
+            vec![1],
+            Vec::new(),
+            1000,
+            0,
+        )
+        .unwrap();
+    engine.poll_timeouts_at(1, 2_000).unwrap();
+    engine.poll_timeouts_at(1, 7_000).unwrap();
+    // QueueManager allocates standalone test matches from 1000.
+    let active = engine.queue.active_match(1000).expect("tournament bot match");
+    assert!(active.launched);
+
+    let packets = engine
+        .settle_active_player_outcome(hero.player_id, true, 1_765_000_010)
+        .unwrap();
+    assert!(packets.iter().any(|d| d.recipient == hero.player_id && d.opcode == 527));
+    let saved = engine.store.load_tournament(tournament_id).unwrap().unwrap();
+    assert_eq!(saved.round_stage, 1);
+    let slots: String = saved.slots_json;
+    assert!(slots.contains("QueueHero"));
+    assert!(slots.contains("\"round_wins\":1"));
+
+    let _ = std::fs::remove_dir_all(db.parent().unwrap());
+}
+
 #[tokio::test]
 async fn async_runtime_worker_dispatches_sets_bot_filler_and_settles_cleanly() {
     use super::{F6MatchmakingTournamentRuntime, NoopMatchBotFiller};
