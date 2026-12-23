@@ -31,6 +31,26 @@ DB settlement và relogin khi acceptance case yêu cầu.
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
 khác candidate exact nên không tạo verdict mới.
 
+### Audit 30 ID chưa có recipe tự động · `registry()` · 23/12/2026
+
+`registry()` hiện có 30 ID chưa có recipe (5 P0, 22 P1, 3 P2), không thay đổi
+mẫu số 209. Đã đối chiếu từng ID với report/fixture hiện có; thiếu recipe không
+được tự động đổi thành PASS hoặc BLOCKED:
+
+| Nhóm | ID | Trạng thái hiện tại | Bước tiếp theo |
+|---|---|---|---|
+| Mode P0/manual | `RANKED-SUPER`, `TOURNAMENT-BRACKET`, `GE-BUG-007` | đã có probe/manual evidence, verdict giới hạn theo hash | giữ manual probe và chạy lại khi candidate/fixture đúng |
+| Môi trường P0 | `WIN10-2K`, `NET-M8` | BLOCKED môi trường có bằng chứng | cấp Windows base/VPS network rồi chạy bounded gate |
+| Item thiếu fixture | `ITEM-OXYGEN-RUNTIME`, `ITEM-NITRO-RUNTIME`, `ITEM-FUEL-RUNTIME`, `ITEM-HOLLOW-BOMB-RUNTIME`, `ITEM-COOKIE-ROLLER-RUNTIME` | NOT TESTED | ghim map/placement/oracle trước khi thêm recipe |
+| Plaza/shop manual | `PLAZA-SQUARE`, `SHOP-CATEGORIES`, `SHOP-TEXT`, `GE-BUG-016` | BLOCKED hoặc NOT TESTED theo report mới nhất | hoàn thiện route/category/text oracle rồi tự động hóa bounded |
+| Desktop/language | `WINDOW-SCALE`, `EN-SMOKE`, `KO-SMOKE`, `VISUAL` | NOT TESTED | dùng Windows/desktop thật và golden ngôn ngữ tương ứng |
+| Gear/catalog | `GEAR-OWNER`, `GEAR-HORN`, `GE-BUG-001`, `GE-BUG-002`, `GE-BUG-004`, `GE-BUG-005`, `GE-BUG-006`, `GE-BUG-008`, `GE-BUG-009` | NOT TESTED | ghim SKU, tab, peer oracle rồi thêm recipe chung |
+| Bot/PVE/account | `BOT-PREFERENCE`, `PVE-HERO`, `REGISTER` | NOT TESTED | cần fixture account/map/objective riêng, sau đó chạy probe ngắn |
+
+Các ca trong bảng vẫn được tính trong invariant; không gộp retry và không hạ
+priority để cải thiện tỷ lệ. Khi một fixture/oracle đủ chắc chắn, Codex sẽ thêm
+recipe và ghi hash trước khi chạy Wine.
+
 ### Coverage tích lũy lịch sử theo ID duy nhất
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
