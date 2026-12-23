@@ -15,6 +15,26 @@ Giới hạn: chưa kiểm âm thanh, dialog mua, O1/launcher hoặc biến th�
 Inventory giảm còn **23 ID mở**, tổng tích lũy **186 PASS / 5 FAIL / 2 BLOCKED /
 0 FLAKY / 16 NOT TESTED**, đã test 191; mẫu số vẫn 209.
 
+### PVE-MOBS candidate-next bounded reruns · 24/12/2026
+
+Đã kiểm lại lô P0 `PVE-MOBS` trên HEAD `4387cb31` sau khi xác nhận report PASS
+candidate-exact cũ vẫn hợp lệ theo đúng server `a1354ff4…`, player
+`1cec7ae3…`, DB `c2c55f00…` và fixture `cb702136…` tại
+`local/runs/qa1231-pve-mobs-candidate-exact-r1/`. Lô mới dùng archive QA riêng
+SHA-256 `e01437c55452a85569b75e765dadab46d33abaf493266b6d389e676f7303a715`,
+refs Monster `3a663b700c5061f11ad4238d2e9813360f8c45dff5e50ec7b58f24adf96edeb8`
+và fixture `6baa517534fcddc21cf6f3b5d956bff4a238261314b426993bf9bcf3c4f0e4b4`.
+
+`qa1224-pve-mobs-current-r6` thu đủ gameplay semantic: hai stream
+`205×18 → 175 → 180`, DB `complete/elimination`, hai người `win/present`,
+ledger `100/100`, nhưng result ảnh bị lấy muộn nên giữ **BLOCKED harness**.
+Đã sửa `tools/qa/wine.py` để chụp hai cửa sổ song song trước dò LuckyCard và
+chạy `tools/test_run_qa.py` cùng `py_compile` đạt. Retry `r8` sau sửa dừng ở
+`8/18` vì người chơi bị hạ trước khi hoàn tất đường Golem, giữ **BLOCKED** và
+không quy thành lỗi gameplay mới khi chưa có lần tái hiện độc lập. Raw r4–r8
+được giữ nguyên; không tăng mẫu số, không tạo PASS mới và không thay verdict
+PASS lịch sử `PVE-MOBS`.
+
 ### Regression matcher GE-BUG-001 · 24/12/2026
 
 Đã bổ sung regression Rust `f2_map_family_matching_covers_every_catalogued_family_map`
@@ -57,7 +77,7 @@ Bảng tổng kiểm kê hiện hành (mỗi ID một ô verdict, retry không c
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 103 | 103 | 0 | 0 | 0 | 0 |
 | P1 | 95 | 75 | 79 | 75 | 4 | 1 | 0 | 15 |
-| P2 | 11 | 8 | 9 | 8 | 1 | 0 | 0 | 1 |
+| P2 | 11 | 8 | 9 | 8 | 1 | 1 | 0 | 1 |
 | **Tổng** | **209** | **181** | **191** | **186** | **5** | **2** | **0** | **16** |
 
 Invariant: `PASS + FAIL + BLOCKED + FLAKY + NOT TESTED = 209`;

@@ -2133,12 +2133,25 @@ class Batch:
         # when the reference is absent or the animation expires.
         seen = set()
         captured = []
+        # Capture both seats before the LuckyCard pixel probe.  ImageGrab on
+        # a Wine display can take a couple of seconds; probing A then B here
+        # used to consume the short PvE result panel before the first sample.
+        # Keep the initial pair as evidence and use the same frames for the
+        # bounded overlay decision below.
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            initial = dict(zip(pair, pool.map(lambda who: who.frame(), pair), strict=True))
+        initial_time = time.monotonic() - rank
+        for who, frame in initial.items():
+            captured.append((who, -1, initial_time, frame))
+            if (not missing and all(who.visible(name, frame) for name in labels[who.name])
+                    and (not check_loss_rows or loss_rows(frame))):
+                seen.add(who.name)
         # F6-11 LuckyCard can cover the result panel with a green three-card
         # dialog. Pick the first card and confirm once so result/settlement
         # assertions observe the normal post-match state. The pixel gate keeps
         # this bounded action away from ordinary result and match frames.
         for who in pair:
-            frame = who.frame()
+            frame = initial[who]
             crop = frame.crop((100, 150, 550, 450))
             pixels = list(crop.getdata())
             green = sum(1 for r, g, b in pixels if g > 30 and g < 130 and g > r * 1.2 and g > b * 1.1) / len(pixels)
