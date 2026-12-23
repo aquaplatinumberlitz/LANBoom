@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**8 PASS, 1 BLOCKED, 200 NOT TESTED**; sáu lượt P0/P1 multiplayer mới đã chạy đúng fixture,
+**9 PASS, 2 BLOCKED, 198 NOT TESTED**; bảy lượt P0/P1 multiplayer mới đã chạy đúng fixture,
 không kế thừa PASS khác hash. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -129,6 +129,21 @@ không tự dùng ảnh level khác hoặc nới oracle. Report SHA-256
 level 55 hoặc quyết định oracle từ chủ dự án trước khi chạy lại; chuyển sang ca
 Monster độc lập trong lúc giữ blocker này. Candidate exact tạm thời là **8 PASS,
 2 BLOCKED, 199 NOT TESTED**.
+
+### GOLEM-LANE candidate exact · `qa1223-golem-lane-candidate-exact-r1` · 23/12/2026
+
+`GOLEM-LANE` là P0 Monster độc lập chạy ngay sau blocker forfeit. Hai client
+Wine thật cùng vào `MonGolem01`, ghi nhận ba lần loại Golem ở lane thấp trên cả
+hai stream rồi thoát về lobby; không suy rộng thành stage-clear hay reward.
+Verdict **PASS** trong đúng phạm vi lane/fixture này. Report SHA-256
+`9ec731415a220cc23e65aee9d8cd6b311726320036916d85c9065596829ff1a6`;
+server `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`,
+client `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`,
+DB `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`,
+fixture `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e`,
+refs `f8834726af61e698fa910c5f159286f728fc9a3f042577e73595cf3968aa8346`.
+Đây là 1 ID P0 mới test và đóng PASS; candidate exact hiện **9 PASS, 2 BLOCKED,
+198 NOT TESTED**.
 
 ### Item probes tiếp nhận trên checkout `f736a01f` · 23/12/2026
 
