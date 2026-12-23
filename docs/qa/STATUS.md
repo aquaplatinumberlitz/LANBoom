@@ -60,6 +60,14 @@ evidence `local/runs/qa1231-captain-current-r5/CAPTAIN-START/1/`.
 Đây là PASS candidate theo đúng hash, không tăng số ID đã test lần đầu và
 không thay thế các FAIL/BLOCKED lịch sử.
 
+Ngay sau đó `qa1231-captain-duo-current-r1` chạy cùng server/client/DB và
+fixture, đạt **PASS** cho hai chiều Captain vào phòng, ready, playable arena,
+result và DB lifecycle. Report SHA-256
+`1c697d6eacad3e85c1482ed7d19f3bad6e7c91ee13fbd7d58c4589b04b3553b6`; raw
+evidence nằm tại `local/runs/qa1231-captain-duo-current-r1/CAPTAIN-DUO/1/`.
+Đây là regression có lý do trên cùng candidate để mở rộng mode Captain, không
+cộng retry hay thay đổi mẫu số 209.
+
 ### Tournament direct-room probe và tối ưu route · 23/12/2026
 
 Hai probe bounded `qa1231-tournament-direct-current-r1/r2` đã sửa lỗi harness
@@ -91,9 +99,11 @@ harness/fixture, không dùng làm FAIL gameplay và không chạy lặp route n
 `pass_ids_count`. Với external evidence đã xác minh, hai metric hiện là
 **182 ID đã test lần đầu** và **177 ID có PASS**, khớp invariant
 `PASS+FAIL+FLAKY=182`; retry vẫn chỉ tăng `runs`, không tăng mẫu số hay số ID.
-Lọc candidate hiện hành bằng server `a1354ff4…` và client
-`1cec7ae3…` cho **8 PASS, 4 BLOCKED, 197 NOT TESTED**; đây là lớp nghiệm thu
-theo hash, tách biệt coverage tích lũy.
+Receipt candidate mới nhất được ghim đủ server `a1354ff4…`, client
+`1cec7ae3…`, DB `c2c55f00…` và fixture `cb702136…`; lọc exact từ report hiện
+cho **2 PASS, 0 FAIL, 0 BLOCKED, 207 NOT TESTED**. Snapshot broad `8 PASS /
+4 BLOCKED` trước đó không được dùng để nghiệm thu vì thiếu cùng bộ DB/fixture.
+Đây là lớp nghiệm thu theo hash, tách biệt coverage tích lũy.
 
 ### Tối ưu batch item và kiểm kê theo ba lớp · 23/12/2026
 
@@ -153,10 +163,11 @@ host có namespace trước khi triage thao tác early-picker.
 đổi priority và không gộp retry. Năm item Oxygen/Nitro/Fuel/HollowBomb/
 CookieRoller chưa có recipe hoặc fixture; các ca còn lại đã được đánh dấu rõ
 manual/fixture/oracle cần bổ sung trong output audit.
-Lọc verdict candidate theo đúng server `a1354f…` và client `1cec7a…` hiện cho
-**8 PASS, 4 BLOCKED, 197 NOT TESTED** trên 209 ID; đây là lớp nghiệm thu theo
-hash, không thay thế coverage lịch sử 177/5/6/21. Bốn BLOCKED là ba item nói
-trên và `MAP-EARLY`; mỗi report vẫn giữ DB/refs/fixture hash riêng.
+Lọc verdict candidate exact theo server `a1354f…`, client `1cec7a…`, DB
+`c2c55f00…` và fixture `cb702136…` hiện cho **2 PASS, 0 FAIL, 0 BLOCKED, 207
+NOT TESTED** trên 209 ID; đây là lớp nghiệm thu theo hash, không thay thế
+coverage lịch sử 177/5/6/21. Các PASS là `CAPTAIN-START` và `CAPTAIN-DUO`;
+mọi ID khác vẫn mở trên candidate này.
 Đã chạy ba bounded retry Tournament `qa1224-tournament-full-current-r4/r5/r7`
 trên server archive SHA-256 `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`,
 client `a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`,
