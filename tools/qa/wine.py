@@ -4340,6 +4340,8 @@ class Batch:
             if (case.recipe in {"bomb-collide", "bomb-hold", "boss-golem", "boss-win", "pve-boss", "boss-timeout", "boss-defeat", *EXIT_BOSS}
                     and "preview_MonWarsBBR" not in self.refs):
                 raise FileNotFoundError("need preview_MonWarsBBR; see monster456 in docs/qa/runner.md")
+            if case.recipe == "monster-first" and "monster_list" not in self.refs:
+                raise FileNotFoundError("requires monster_list reference for Monster picker")
             if case.recipe in STAGE_EXIT:
                 from .golem import require_stage_outfits
 
