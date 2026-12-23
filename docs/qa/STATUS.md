@@ -4,19 +4,23 @@
 
 Kiểm kê lại từ `tools/qa/cases.py::registry()` và toàn bộ `local/runs/*/qa_report.json`
 cho thấy mẫu số không đổi: **P0 103, P1 95, P2 11, tổng 209; 179 có recipe**.
-Coverage lịch sử hiện hành là **177 PASS, 5 FAIL, 6 BLOCKED, 0 FLAKY,
-21 NOT TESTED; đã test 182**. Invariant vẫn giữ `PASS+FAIL+BLOCKED+FLAKY+NOT
-TESTED=209` và `tested=PASS+FAIL+FLAKY=182`.
+Coverage lịch sử hiện hành là **178 PASS, 5 FAIL, 5 BLOCKED, 0 FLAKY,
+21 NOT TESTED; đã test 183**. Bằng chứng NET-M8 từ nghiệm thu r48 (Windows 10
+↔ Linux Wine qua Internet thật tới BoomServer VPS, trọn trận và reconnect/rejoin)
+được tiếp nhận ở lớp coverage lịch sử; đây là build lịch sử, không nâng verdict
+candidate exact hiện hành. Invariant vẫn giữ `PASS+FAIL+BLOCKED+FLAKY+NOT
+TESTED=209` và `tested=PASS+FAIL+FLAKY=183`.
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 103 | 98 | 101 | 101 | 0 | 2 | 0 | 0 |
+| P0 | 103 | 98 | 102 | 102 | 0 | 1 | 0 | 0 |
 | P1 | 95 | 73 | 73 | 69 | 4 | 3 | 0 | 19 |
 | P2 | 11 | 8 | 8 | 7 | 1 | 1 | 0 | 2 |
-| **Tổng** | **209** | **179** | **182** | **177** | **5** | **6** | **0** | **21** |
+| **Tổng** | **209** | **179** | **183** | **178** | **5** | **5** | **0** | **21** |
 
-Đợt này không đăng ký ID mới; đã đóng PASS mới `GE-BUG-007` và giữ nguyên các
-FAIL/BLOCKED lịch sử khác.
+Đợt này không đăng ký ID mới; NET-M8 được đóng PASS tích lũy lần đầu từ evidence
+r48 đã có sẵn, không tính lại lượt chạy và không suy rộng sang candidate hiện hành.
+Các FAIL/BLOCKED lịch sử khác được giữ nguyên.
 
 ### Item probes tiếp nhận trên checkout `f736a01f` · 23/12/2026
 
