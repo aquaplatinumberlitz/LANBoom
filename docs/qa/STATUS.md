@@ -3616,7 +3616,7 @@ Dragoni thật và projection LevelChanger category 29; nhóm hồi quy hiện t
 **Kiểm kê đủ 209 ID đăng ký** (tính tự động từ `tools/qa/cases.py::registry()` và
 `tools/qa/inventory.py`). Recipe hiện tại 179 sau khi thêm `CAPTAIN-START`; mẫu
 số ID không đổi. Không dùng aggregate 54/61/93 của candidate cũ.
-Report đã quét: 1.868 `qa_report.json`; retry được gộp theo ID. Hai bằng chứng
+Report đã quét: 1.881 `qa_report.json`; retry được gộp theo ID. Hai bằng chứng
 ngoài report đủ điều kiện được thêm ở lớp lịch sử: `RANKED-SUPER`
 (`qa1222-rankpair-v2-r1/r2`, semantic + result + relogin) và
 `TOURNAMENT-BRACKET` (`qa1219-tournament-win-chain-current-r8`, full chain +
@@ -3624,21 +3624,22 @@ reconnect trên candidate lịch sử). Evidence mới không thay thế verdict
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 103 | 98 | 101 | 99 | 1 | 1 | 0 | 2 |
+| P0 | 103 | 98 | 100 | 100 | 0 | 1 | 0 | 2 |
 | P1 | 95 | 73 | 73 | 69 | 4 | 3 | 0 | 19 |
 | P2 | 11 | 8 | 8 | 7 | 1 | 1 | 0 | 2 |
-| **Tổng** | **209** | **179** | **180** | **175** | **6** | **5** | **0** | **23** |
+| **Tổng** | **209** | **179** | **181** | **176** | **5** | **5** | **0** | **23** |
 
 Invariant: `103+95+11=209`; `PASS+FAIL+BLOCKED+FLAKY+NOT TESTED=209`;
-`Đã test=PASS+FAIL+FLAKY=180`. Coverage tích lũy theo ID duy nhất là
-175 PASS, 6 FAIL, 5 BLOCKED, 23 NOT TESTED. Bảy FAIL chưa từng PASS:
-`GOLEM-HOLD`, `ITEM-SENSOR-USE`, `ITEM-BOND-TRAP-RUNTIME`, `MAP-EARLY`,
-`GE-BUG-011`, `ITEM-POTION-RUNTIME`, `CAPTAIN-START` (recipe mới; FAIL harness round-start/Ready). Năm BLOCKED chưa từng PASS:
+`Đã test=PASS+FAIL+FLAKY=181`. Coverage tích lũy theo ID duy nhất, gồm
+evidence external đã xác minh, là 176 PASS, 5 FAIL, 5 BLOCKED, 23 NOT TESTED.
+Năm FAIL chưa từng PASS:
+`ITEM-SENSOR-USE`, `ITEM-BOND-TRAP-RUNTIME`, `MAP-EARLY`, `GE-BUG-011`,
+`ITEM-POTION-RUNTIME`. Năm BLOCKED chưa từng PASS:
 `ITEM-BOND-TRAP-RUNTIME` đã có FAIL nên được tính FAIL ở lịch sử; các blocker
 thuần hiện còn `GE-BUG-007`, `PLAZA-SQUARE`, `SHOP-CATEGORIES`, `GE-BUG-016`,
-`SHOP-TEXT`. Danh sách mở đầy đủ còn 35 ID và được xuất bởi
+`SHOP-TEXT`. Danh sách mở đầy đủ còn 33 ID và được xuất bởi
 `python3 -m qa.inventory local/runs --external local/runs/qa-inventory-external.json`;
-24 ID NOT TESTED được giữ nguyên, không biến “thiếu recipe” thành blocker tự động.
+23 ID NOT TESTED được giữ nguyên, không biến “thiếu recipe” thành blocker tự động.
 
 **Verdict candidate hiện hành:** server Ranked v2 `d4bb140f279fcd72d8c5f5987188c7d7cda2ffb714b708eeea79f921c65b850a`,
 client `a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`,
@@ -3651,18 +3652,20 @@ hiện hành chưa đóng: full-chain PASS chỉ áp dụng candidate lịch s�
 `qa1219-tournament-win-chain-current-r8`; probe Cup v2 không nhận `519` và
 được giữ BLOCKED harness. Các ca P0 khác không được suy rộng từ Rank.
 
-**Thay đổi đợt này:** 2 ID mới được đóng PASS nhờ evidence ngoài report; `CAPTAIN-START` đã chạy lần đầu nhưng FAIL harness; 1
-regression fixture Ranked được sửa và PASS; 2 lượt human-vs-human regression
-chạy lại để xác nhận bản sửa. 24 ID NOT TESTED vẫn cần môi trường/fixture/oracle
-riêng, trong đó tiếp theo ưu tiên `CAPTAIN-START`, `WIN10-2K`, `NET-M8`, rồi
+**Thay đổi đợt này:** `CAPTAIN-START` được đóng PASS lần đầu trên Wine thật sau
+khi sửa chuỗi Captain host-team/guest-Ready/host-start và teardown mode-specific;
+report `local/runs/qa1223-captain-start-opt6/qa_report.json`, server
+`6e9490c730df437b643dfd870c9a49218e99f58247195ef3fbee338c63972bd`, client
+`1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
+`ec329ee21157893c2708f9d32b72ac376689eabb02791903296fab9f1b064eed`, fixture
+`471bb6b791c2d674d2b5b6937198f8785ad89df4052c9a08a471d53e4b5f78d4`. Ba lượt
+raw trước sửa vẫn giữ nguyên. Runner regression `40/40 PASS`; 23 ID NOT TESTED vẫn cần môi trường/fixture/oracle
+riêng, trong đó tiếp theo ưu tiên `WIN10-2K`, `NET-M8`, rồi
 `ITEM-OXYGEN-RUNTIME`, `ITEM-NITRO-RUNTIME`, `ITEM-FUEL-RUNTIME`.
 
-`CAPTAIN-START` vừa được thêm recipe tự động `captain-start` (mẫu số ID không đổi,
-recipe tăng 178→179). Ba lượt Wine trên fixture hiện hành đều chưa PASS:
-r3/r4 dừng ở `round start`, r5 sau thử Ready hai phía dừng ở thiếu
-`native_tls_room_ready_written`. Đây là FAIL harness/fixture lifecycle, giữ
-raw `local/runs/qa1222-captain-start-r3..r5/`, chưa kết luận lỗi luật Captain;
-cần fixture Captain có chuỗi Ready/start được đo trước khi chạy lại.
+`CAPTAIN-START` vẫn giữ recipe tự động `captain-start` (mẫu số ID không đổi,
+179 recipe). Các lượt r3/r4/r5 và opt2–opt5 giữ raw FAIL/BLOCKED harness; opt6
+đã PASS sau bản sửa runner. Không suy rộng verdict này sang map hoặc ngôn ngữ khác.
 
 <details><summary>Nguyên tắc đếm</summary>
 

@@ -4462,19 +4462,32 @@ class Batch:
                 self.golem_miss(a)
             elif case.recipe == "captain-start":
                 a.create(captain=True)
+                # Captain rooms require the host to commit a team before the
+                # guest can arm Ready.  Starting from the unassigned state
+                # makes the client silently discard the Ready packet and the
+                # old recipe reported a misleading round-start failure.
+                a.team()
                 b.join()
                 b.ready(a, coop=True)
-                a.ready(b, coop=True)
                 start = self.mark(a.name, "captain-start")
-                b.start_match(a, direct_clock=True)
+                a.start_match(b, direct_clock=True)
                 a.screen("captain_hud", 8)
                 b.screen("captain_hud", 8)
                 save(self.dest / "captain-start.json", {
                     "streams": sorted({e["stream_id"] for e in self.events()[start:] if e.get("opcode") == 196}),
                     "hud": ["A", "B"],
                 })
-                b.quit_match()
-                a.quit_match()
+                # Captain clients return to the lobby through the same UI
+                # button, but this bundle does not emit the generic
+                # `native_tls_b4_lobby_user_list_69_sent` marker used by the
+                # normal PvP room.  Keep the visual/lifecycle gate while
+                # avoiding a false harness failure on that mode-specific
+                # telemetry difference.
+                for who in (b, a):
+                    if not who.visible("match", who.frame()):
+                        raise AssertionError(f"{who.name}: Captain HUD missing before quit")
+                    who.click(715, 580)
+                    who.screen("lobby", 15)
             elif case.recipe == "role-contact":
                 self.match(a, b, 2, False, ("Gumiho01", "Zombie04"), contact=True)
             elif case.recipe == "role-timeout":
@@ -4670,9 +4683,21 @@ class Batch:
                 raise AssertionError("unexpected backdrop, inventory or wallet delta")
             if case.recipe == "pet-swap" and expected != after:
                 raise AssertionError("unexpected Pet gear, inventory or wallet delta")
+            if case.recipe == "captain-start":
+                # Guest quit is a real forfeit in Captain mode.  Check the
+                # bounded settlement explicitly instead of treating its
+                # reward as an unexplained account mutation.
+                ids = self.cfg["players"]
+                before_players = {row[0]: row[1:3] for row in before["players"]}
+                after_players = {row[0]: row[1:3] for row in after["players"]}
+                if (before["cash"] != after["cash"] or before["inventory"] != after["inventory"]
+                        or after_players.get(ids[0]) != (before_players[ids[0]][0] + 100,
+                                                         before_players[ids[0]][1] + 100)
+                        or after_players.get(ids[1]) != before_players[ids[1]]):
+                    raise AssertionError("Captain start settlement changed unexpected account state")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "custom-map", "plaza-fishing", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pet-purchase", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand", "item-needle", "item-shield", "item-sensor", "item-scanner", "item-bond-trap", "item-vehicle", "item-dart", "item-spring", "item-drill", "item-remote-bomb"}
+            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "custom-map", "plaza-fishing", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pet-purchase", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand", "captain-start", "item-needle", "item-shield", "item-sensor", "item-scanner", "item-bond-trap", "item-vehicle", "item-dart", "item-spring", "item-drill", "item-remote-bomb"}
             if not (four or six) and case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"

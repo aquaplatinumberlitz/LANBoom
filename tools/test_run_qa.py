@@ -40,6 +40,16 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(len({c.id for c in rows}), len(rows))
         self.assertEqual(sum(bool(c.recipe) for c in rows), 179)
 
+    def test_captain_start_recipe_uses_host_team_and_host_start(self):
+        source = (Path(__file__).resolve().parent / "qa" / "wine.py").read_text()
+        branch = source.split('elif case.recipe == "captain-start":', 1)[1].split(
+            'elif case.recipe == "role-contact":', 1
+        )[0]
+        self.assertLess(branch.index("a.team()"), branch.index("b.ready(a, coop=True)"))
+        self.assertLess(branch.index("b.ready(a, coop=True)"), branch.index("a.start_match(b"))
+        self.assertNotIn("a.ready(b, coop=True)", branch)
+        self.assertNotIn("b.start_match(a", branch)
+
     def test_window_search_retries_transient_timeout_before_focus(self):
         import subprocess
         import time
