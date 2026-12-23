@@ -3640,6 +3640,18 @@ Kiểm kê tích lũy vẫn giữ nguyên 209 ID, 179 recipe, 176 PASS, 5 FAIL,
 7 BLOCKED, 21 NOT TESTED (đã test 181); bảng trên không đổi mẫu số và không
 xóa verdict lịch sử.
 
+Đối chiếu lại 24 ID từng được liệt kê là chưa test: `CAPTAIN-START` đã PASS
+trên Wine thật; `WIN10-2K` và `NET-M8` đã chạy probe môi trường và chuyển
+BLOCKED có bằng chứng (không tính là đã test gameplay). Mười chín ID P1 còn
+`NOT TESTED` là `ITEM-OXYGEN-RUNTIME`, `ITEM-NITRO-RUNTIME`,
+`ITEM-FUEL-RUNTIME`, `ITEM-HOLLOW-BOMB-RUNTIME`, `WINDOW-SCALE`, `GEAR-OWNER`,
+`GEAR-HORN`, `GE-BUG-001`, `GE-BUG-002`, `GE-BUG-004`, `GE-BUG-005`,
+`GE-BUG-006`, `GE-BUG-008`, `GE-BUG-009`, `BOT-PREFERENCE`, `PVE-HERO`,
+`EN-SMOKE`, `KO-SMOKE`, `VISUAL`; P2 còn `ITEM-COOKIE-ROLLER-RUNTIME` và
+`REGISTER`. Tổng hiện hành là 21 NOT TESTED, không mất ID nào; các ca thiếu
+recipe vẫn được giữ riêng để bổ sung fixture/oracle thay vì tự động coi là
+BLOCKED.
+
 `MAP-EARLY` đã retry trên bundle hiện hành qua `qa1223-map-early-current-r1..r8`.
 Các lượt r1–r4 dừng ở cửa sổ early do runner chờ room golden; r5–r8 đã sửa
 runner để pre-position con trỏ, chờ `585` không chụp ảnh và bấm picker ngay.
