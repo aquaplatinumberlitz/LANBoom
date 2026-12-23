@@ -56,6 +56,10 @@ host có namespace trước khi triage thao tác early-picker.
 đổi priority và không gộp retry. Năm item Oxygen/Nitro/Fuel/HollowBomb/
 CookieRoller chưa có recipe hoặc fixture; các ca còn lại đã được đánh dấu rõ
 manual/fixture/oracle cần bổ sung trong output audit.
+Lọc verdict candidate theo đúng server `a1354f…` và client `1cec7a…` hiện cho
+**8 PASS, 4 BLOCKED, 197 NOT TESTED** trên 209 ID; đây là lớp nghiệm thu theo
+hash, không thay thế coverage lịch sử 177/5/6/21. Bốn BLOCKED là ba item nói
+trên và `MAP-EARLY`; mỗi report vẫn giữ DB/refs/fixture hash riêng.
 Đã chạy ba bounded retry Tournament `qa1224-tournament-full-current-r4/r5/r7`
 trên server archive SHA-256 `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`,
 client `a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`,
