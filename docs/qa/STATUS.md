@@ -34,6 +34,25 @@ Invariant: `PASS + FAIL + BLOCKED + FLAKY + NOT TESTED = 209`;
 `Đã test = PASS + FAIL + FLAKY = 184`. Nguồn là `tools/qa/inventory.py` chạy trên
 `registry()` và toàn bộ `local/runs/*/qa_report.json`, không dùng aggregate candidate cũ.
 
+### Audit evidence handoff cũ · 23/12/2026
+
+Đã kiểm tra lại các thư mục probe được bàn giao trước khi chọn ca mới; không có
+thư mục nào bị xóa hoặc dọn trong checkout hiện tại. `local/runs/f1b-cookie07-wine/`
+có `verification.json` PASS cho Cookie07, nhưng `write_checkpoint.py` ghi rõ phạm
+vi chỉ là Punch, Shoe, Needle và reset hai ván; không có acceptance cho
+`ITEM-COOKIE-ROLLER-RUNTIME` hoặc `ITEM-HOLLOW-BOMB-RUNTIME`. Vì vậy không dùng
+để đóng hai ID này. `local/runs/f1d-vehicles-wine/` còn các input Tomb12/Cookie07,
+catalog và packet lifecycle, nhưng không có pickup/use/state/peer/reset evidence
+cho Oxygen, Nitro hoặc Fuel; giữ ba ID `NOT TESTED`. `local/runs/f1b-next-items-wine/`
+có receipt `status=partial`; Bond/Trap mới dừng ở placement/use packet, thiếu
+trigger, expiry, charge và peer oracle; giữ `ITEM-BOND-TRAP-RUNTIME` theo verdict
+lịch sử. Các probe này là evidence tham chiếu để thiết kế fixture mới, không phải
+PASS hiện hành và không làm tăng mẫu số hay số ID đã test.
+
+Quyết định QA của đợt này: Codex tự duyệt fixture/oracle/golden khi đủ bằng chứng,
+ghi hash và giới hạn trong record; chỉ hỏi chủ dự án khi còn bất định thực sự về
+luật chơi hoặc phạm vi nghiệm thu. Không tự xóa/dọn raw handoff.
+
 Đợt tiếp nhận này có **20 ID test lần đầu** trên candidate (inventory `first_tested=55`, baseline 35),
 đóng **18 PASS mới** (PASS 35→53), giữ **0 blocker gameplay đã giải quyết** vì các blocker mới đều là
 fixture/oracle/anchor; đã chạy **2 regression có lý do** (`CAPTAIN-START`, `CAPTAIN-TRANSFER-DROP`) và

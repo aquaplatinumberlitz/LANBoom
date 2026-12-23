@@ -21,6 +21,14 @@ Dành cho Codex và tester mới. Mục tiêu: mở lại được **đúng ca �
 không cần lịch sử chat. Đây là hướng dẫn vận hành, không phải báo cáo nghiệm thu.
 Quy tắc ở [AGENTS.md](../../AGENTS.md); ưu tiên và blocker ở [PLAN](../PLAN.md#dashboard).
 
+Codex tự quyết định golden, oracle và fixture khi có đủ bằng chứng, nhưng phải ghi
+nguồn, hash, acceptance criteria và giới hạn vào STATUS hoặc run record. Trước khi
+tạo lô mới phải tìm lại toàn bộ evidence handoff và probe riêng trong `local/`;
+không kế thừa PASS khác build/hash, không xóa hoặc dọn raw cũ, và không dùng probe
+chỉ có lifecycle/packet để đóng ca semantic. Nếu bất định thực sự về luật chơi,
+phạm vi nghiệm thu hoặc cách phân biệt harness với gameplay thì giữ BLOCKED/NOT
+TESTED, lưu bằng chứng tối thiểu rồi hỏi chủ dự án.
+
 ## Bắt đầu trong 5 phút
 
 1. Đọc hai nguồn trên. Khi bắt đầu và mỗi lần chuyển nhóm QA, dùng STATUS và bằng chứng
