@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**18 PASS, 1 BLOCKED, 190 NOT TESTED**; mười sáu lượt P0/P1 multiplayer mới đã chạy đúng fixture,
+**19 PASS, 1 BLOCKED, 189 NOT TESTED**; mười bảy lượt P0/P1 multiplayer mới đã chạy đúng fixture,
 không kế thừa PASS khác hash. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -252,6 +252,16 @@ SHA-256 `268e2f505158b5786a93a996ad3a95aafafa5947f0c90e2e8bbc6050dbeaf27c`;
 refs `28ed061c6f5f1bc6025533ffbb1cea1d64f5d85a413743870d1a443d0de399f4`.
 Đây là 1 ID P0 mới đóng PASS; candidate exact hiện **18 PASS, 1 BLOCKED,
 190 NOT TESTED**.
+
+### PVP-FOREST02 candidate exact · `qa1224-pvp-forest02-candidate-exact-r1` · 23/12/2026
+
+Ca P0 PvP trên Forest02 chạy đủ ready, trận, hạ đội thua, result/reward,
+return-room và DB delta; bốn result/receipt khớp, không duplicate settlement.
+Verdict **PASS** trong Forest02 và fixture hiện hành, không suy rộng sang map khác.
+Report SHA-256 `e47070d09c2ce7f1bae6164f08494ef3660c89ef9d84e90a251a17fb884bcc22`;
+refs `28ed061c6f5f1bc6025533ffbb1cea1d64f5d85a413743870d1a443d0de399f4`.
+Đây là 1 ID P0 mới đóng PASS; candidate exact hiện **19 PASS, 1 BLOCKED,
+189 NOT TESTED**.
 
 ### Item probes tiếp nhận trên checkout `f736a01f` · 23/12/2026
 
