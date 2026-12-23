@@ -169,7 +169,7 @@ harness/fixture, không dùng làm FAIL gameplay và không chạy lặp route n
 `PASS+FAIL+FLAKY=182`; retry vẫn chỉ tăng `runs`, không tăng mẫu số hay số ID.
 Receipt candidate mới nhất được ghim đủ server `a1354ff4…`, client
 `1cec7ae3…`, DB `c2c55f00…` và fixture `cb702136…`; lọc exact từ report hiện
-cho **2 PASS, 0 FAIL, 0 BLOCKED, 207 NOT TESTED**. Snapshot broad `8 PASS /
+cho **6 PASS, 0 FAIL, 0 BLOCKED, 203 NOT TESTED**. Snapshot broad `8 PASS /
 4 BLOCKED` trước đó không được dùng để nghiệm thu vì thiếu cùng bộ DB/fixture.
 Đây là lớp nghiệm thu theo hash, tách biệt coverage tích lũy.
 
@@ -232,10 +232,11 @@ host có namespace trước khi triage thao tác early-picker.
 CookieRoller chưa có recipe hoặc fixture; các ca còn lại đã được đánh dấu rõ
 manual/fixture/oracle cần bổ sung trong output audit.
 Lọc verdict candidate exact theo server `a1354f…`, client `1cec7a…`, DB
-`c2c55f00…` và fixture `cb702136…` hiện cho **2 PASS, 0 FAIL, 0 BLOCKED, 207
+`c2c55f00…` và fixture `cb702136…` hiện cho **6 PASS, 0 FAIL, 0 BLOCKED, 203
 NOT TESTED** trên 209 ID; đây là lớp nghiệm thu theo hash, không thay thế
-coverage lịch sử 177/5/6/21. Các PASS là `CAPTAIN-START` và `CAPTAIN-DUO`;
-mọi ID khác vẫn mở trên candidate này.
+coverage lịch sử 179/5/4/21. Các PASS gồm `CAPTAIN-START`, `CAPTAIN-DUO`,
+`PVP-FOUR`, `PVP-FOUR-DROP`, `PVP-DRAW` và `PVP-STALEMATE`; mọi ID khác vẫn
+mở trên candidate này.
 Đã chạy ba bounded retry Tournament `qa1224-tournament-full-current-r4/r5/r7`
 trên server archive SHA-256 `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`,
 client `a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`,
