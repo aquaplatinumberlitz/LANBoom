@@ -52,6 +52,33 @@ không tạo thêm ID; PASS khác hash không được kế thừa.
 | P2 | 11 | 8 | 0 | 0 | 0 | 0 | 0 | 11 |
 | **Tổng** | **209** | **179** | **53** | **53** | **0** | **14** | **0** | **142** |
 
+### Fixture mở rộng cho `PVP-REWARDS` và `ROOM-TEAM-EARLY` · `qa1231` · 23/12/2026
+
+Đã kiểm tra lại fixture cũ trước khi chạy. `PVP-REWARDS` bị dừng đúng ở
+oracle `awards` thiếu; không sửa gameplay và không xóa report BLOCKED ban đầu.
+Codex quyết định mở rộng fixture bằng `awards=[[30,30],[100,100]]`, giữ nguyên
+server `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`,
+client `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`,
+DB `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3` và
+refs `11a7a88f6678e8f5a93d2c2ee154b11ed0657fc811e0d7457aa961b4ab4a10cf`.
+Fixture mới SHA-256 `2d9a572a719a09988ed6cd94b074ffe64039c0344cc607635a227e0149b5f041`;
+đây là scope fixture mới, không kế thừa PASS vào candidate exact cũ.
+
+Trong `unshare -Urn`, `PVP-REWARDS` chạy hai ván Forest07 liên tiếp và
+`ROOM-TEAM-EARLY` chạy cửa sổ setup sớm; cả hai **PASS** với UI anchors,
+action window, result, hai phía trở lại phòng và DB ledger. Bằng chứng:
+`local/runs/qa1231-pvp-rewards-awards-current-r1/qa_report.json`
+(SHA-256 `0ceec56e669f2cc0a2ba5fe836450d434f12c3fb6fe9afddd8380112665b0562`),
+events `79a1987e4a6458dacda0a62ce10b842e97c26715652e1ee065acdca391d67173`;
+`local/runs/qa1231-room-team-early-awards-current-r1/qa_report.json`
+(SHA-256 `0f741ae28e665417d1a0aa6217466c4ca587504d1a2236f4f89de46cd568c02b`),
+events `3e26b7b7dd172b861b8ea2e677f87dd41d09bfd5402f5436cfba2a83570f6be7`.
+Lượt đầu thiếu namespace được giữ nguyên; retry `--resume` là lượt runtime hợp lệ.
+Candidate exact bảng trên vẫn giữ nguyên 53 PASS/14 BLOCKED/142 NOT TESTED vì
+chính sách không trộn fixture hash. Blocker fixture của hai ID đã được giải
+quyết trong scope mở rộng; bước kế tiếp là gom chúng vào candidate nghiệm thu
+mới chỉ sau khi chạy lại các ca bị ảnh hưởng cùng fixture hash.
+
 ### MAP-FIRST và MAP-EARLY refs blocker · `qa1231` · 23/12/2026
 
 Exact refs không có `ai_list`; runner gate mới ở commit `26e9f725` dừng cả `MAP-FIRST` và `MAP-EARLY`
@@ -140,6 +167,8 @@ desktop anchors và `RC2-PET` cần Unlock All fixture; cả hai BLOCKED trong
 
 Các ca này chưa được tính PASS/FAIL candidate. Đây là thiếu fixture/oracle/môi trường cụ thể, không quy lỗi
 gameplay; thêm dữ liệu sẽ đổi fixture hash nên không retry trên exact bundle cho tới khi pin được input mới.
+`ROOM-TEAM-EARLY` đã được chạy lại PASS với fixture mở rộng `2d9a572a…`; trạng thái BLOCKED trên exact
+fixture cũ và report ban đầu vẫn được giữ nguyên.
 
 ### BAG-OPEN và ROOM-HOST candidate exact · `qa1231` · 23/12/2026
 
@@ -185,6 +214,8 @@ không có oracle `awards` (`KeyError: 'awards'`). Report
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e`; thêm awards sẽ đổi fixture hash nên
 chưa tự nâng candidate. Bước kế tiếp là đối chiếu receipt/award oracle từ cùng DB rồi tạo fixture mở rộng có
 hash mới, sau đó chạy lại ca gốc; không retry route khi chưa có oracle.
+Việc này đã hoàn tất trong scope fixture mở rộng `qa1231-pvp-rewards-awards-current-r1`;
+PASS mới và giới hạn hash được ghi ở mục fixture mở rộng phía trên.
 
 ### CAPTAIN-COLORS candidate exact · `qa1231` · 23/12/2026
 
