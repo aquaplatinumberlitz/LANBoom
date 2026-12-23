@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**27 PASS, 1 BLOCKED, 181 NOT TESTED**; hai mươi lăm lượt P0/P1 multiplayer mới đã chạy đúng fixture,
+**28 PASS, 1 BLOCKED, 180 NOT TESTED**; hai mươi sáu lượt P0/P1 multiplayer mới đã chạy đúng fixture,
 không kế thừa PASS khác hash. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -40,10 +40,10 @@ không tạo thêm ID; PASS khác hash không được kế thừa.
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 103 | 98 | 26 | 26 | 0 | 1 | 0 | 76 |
+| P0 | 103 | 98 | 27 | 27 | 0 | 1 | 0 | 75 |
 | P1 | 95 | 73 | 1 | 1 | 0 | 0 | 0 | 94 |
 | P2 | 11 | 8 | 0 | 0 | 0 | 0 | 0 | 11 |
-| **Tổng** | **209** | **179** | **27** | **27** | **0** | **1** | **0** | **181** |
+| **Tổng** | **209** | **179** | **28** | **28** | **0** | **1** | **0** | **180** |
 
 ### PVE-BOSS và BOSS-WIN candidate exact · `qa1231` · 23/12/2026
 
@@ -82,6 +82,14 @@ candidate exact **PASS**. Report SHA-256
 `a49ea5cd6b414c540e4efc1142fa8737098eb7b32df3dd7366a585eb60ef83ad`; fixture
 refs SHA `11a7a88f6678e8f5a93d2c2ee154b11ed0657fc811e0d7457aa961b4ab4a10cf`.
 Lượt r1 BLOCKED vẫn giữ trong lịch sử; verdict ID hiện hành được tính PASS một lần.
+
+`BOSS-DEFEAT` chạy tiếp trên cùng exact bundle/fixture, hai phía hạ Boss rồi tự
+đặt bom ở hai đầu Golem. Thu đủ HELP marker, hai bảng THUA, settlement và DB
+không nhân đôi thưởng; verdict **PASS**. Report SHA-256
+`9796755996fa489d19e9fb95cf0f83cd00ec5b889642da63126fc07dc3d671fd`, events
+`18ffc6657a6af85b18f2be9ccda6c08b5bafff5519ecaf8be2218f3f2d6d33a6`, settlement
+`e4aaf4ec6f3e4317059246a5aaa7734e1aa4bf977986b5cb7cf940d96875f248` tại
+`local/runs/qa1231-boss-defeat-candidate-exact-r1/`. Đây là 1 ID P0 mới đóng PASS.
 
 Đợt này không đăng ký ID mới; `PVE-BOSS` và `BOSS-WIN` là 2 ID được test lần đầu và
 đóng PASS. Đã chạy 1 regression
