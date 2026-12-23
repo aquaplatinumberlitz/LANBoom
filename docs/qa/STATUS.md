@@ -5,11 +5,13 @@
 Kiểm kê tự động bằng `tools/qa/inventory.py` từ `tools/qa/cases.py::registry()`,
 toàn bộ `local/runs/*/qa_report.json` và manifest external
 `docs/qa/external-evidence.json` giữ mẫu số **P0 103, P1 95, P2 11, tổng 209;
-179 có recipe**. Coverage tích lũy theo ID duy nhất là **178 PASS, 5 FAIL,
-5 BLOCKED, 0 FLAKY, 21 NOT TESTED; đã test 183**. Ba PASS external (GE-BUG-007,
+179 có recipe**. Coverage tích lũy theo ID duy nhất là **179 PASS, 5 FAIL,
+4 BLOCKED, 0 FLAKY, 21 NOT TESTED; đã test 184**. Ba PASS external (GE-BUG-007,
 TOURNAMENT-BRACKET, NET-M8) có scope/hash/evidence riêng và không nâng verdict
 candidate exact. Invariant `PASS+FAIL+BLOCKED+FLAKY+NOT TESTED=209` và
-`tested=PASS+FAIL+FLAKY=183` được kiểm mỗi lần chạy.
+`tested=PASS+FAIL+FLAKY=184` được kiểm mỗi lần chạy. `WIN10-2K` đã PASS trên
+Windows 10 thật; verdict
+candidate exact vẫn không đổi vì bundle Windows có hash khác bộ nghiệm thu.
 
 Candidate exact hiện hành lọc theo server
 `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`, client
@@ -23,13 +25,13 @@ khác candidate exact nên không tạo verdict mới.
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 103 | 98 | 102 | 102 | 0 | 1 | 0 | 0 |
+| P0 | 103 | 98 | 103 | 103 | 0 | 0 | 0 | 0 |
 | P1 | 95 | 73 | 73 | 69 | 4 | 3 | 0 | 19 |
 | P2 | 11 | 8 | 8 | 7 | 1 | 1 | 0 | 2 |
-| **Tổng** | **209** | **179** | **183** | **178** | **5** | **5** | **0** | **21** |
+| **Tổng** | **209** | **179** | **184** | **179** | **5** | **4** | **0** | **21** |
 
-Đợt này không đăng ký ID mới, không có ID mới được đóng PASS và không có blocker
-được giải quyết bằng runtime. Đã chạy 1 regression mới cho matcher map F2 và
+Đợt này không đăng ký ID mới; `WIN10-2K` là 1 ID được test lần đầu và đóng PASS,
+đồng thời giải quyết 1 blocker môi trường. Đã chạy 1 regression mới cho matcher map F2 và
 22 regression F2 integration; các retry cũ vẫn gộp theo ID, không cộng mẫu số.
 Các FAIL/BLOCKED lịch sử khác được giữ nguyên.
 
@@ -38,6 +40,29 @@ Các FAIL/BLOCKED lịch sử khác được giữ nguyên.
 `Fm_AIBtlForest24` vẫn rơi về đường chưa đo. Coverage mode/map/lifecycle của
 đợt này là static map-family dispatch và runtime integration guard; chưa tạo
 PASS Wine mới vì host thiếu namespace/fixture cho lô tiếp theo.
+
+### WIN10-2K VM thật · `qa-p0-win10-2k-current-r2` · 23/12/2026
+
+Đã giải quyết blocker thiếu `qemu-10-root` bằng cách dùng overlay riêng trên
+image chỉ đọc `/home/admin/boom/vm-base/system.qcow2`, isolation `unshare` +
+`bwrap --ro-bind / /`, và không dừng tiến trình Wine hiện có. Windows 10 Pro
+19045 chạy thật ở 2560×1440, DPI 96. Lô bounded hoàn tất cài package, BoomServer
+GUI, S1 connect/login, Shop, MyPage, CustomMap, Plaza, phòng chờ, bot battle,
+F11 borderless và resize 4:3; hai phía S1/O1 đều có round start, không có crash
+hoặc dump. `WIN10-2K` chuyển **BLOCKED → PASS** lịch sử, không nâng verdict
+candidate exact.
+
+Evidence: `local/runs/qa-p0-win10-2k-current-r2/win10_2k_report.json` (SHA-256
+`78f35a8487e8096d03f5f6a2a89c1a5b34c5791cf32ce0aceca509ce83191591`),
+`qa_report.json` (SHA-256 `d68c9ca9f96c3d7b8d8cb0e68bc41ff924e6491c7f7282dd90f722433ef1e816`),
+screens và logs cùng thư mục. Package fixture SHA-256
+`0a4987ca8c8e0426b54e3bd80acab5ca9b11d7607604cba0c59fcd8d2ed270b2`; server
+manifest `40fb432f68ffdcbca59691567c2ab0f37a761deac9180510b0d380809a5793e8`,
+player manifest `01376f9413feb7ec65f6e8e79a3a0e862e9a34cba84e0d26eb33e76205def368`,
+DB/admin-state observation digest `2dd5d80fa935ce2992ce32295612227c58d1bcf06e02e5b71ba56b591bb4aaf2`.
+VM image SHA-256 `18671d30da42039bb7c8668abbd8bf28254ac192a8d19bbf6dae6696942eacd5`.
+Đây là environment gate với lifecycle/UI evidence; không suy rộng thành PASS
+candidate exact khi server/client/DB/fixture khác bộ hash nghiệm thu.
 
 Đã thêm regression guard cho lỗi peer MyPage `C→S 69` từng thấy ở probe P499:
 `MyPageSelect69` phải chấp nhận `flag=0` không có `local_index`, và service
