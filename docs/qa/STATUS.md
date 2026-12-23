@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**31 PASS, 1 BLOCKED, 177 NOT TESTED**; hai mươi chín lượt P0/P1 multiplayer mới đã chạy đúng fixture,
+**32 PASS, 3 BLOCKED, 174 NOT TESTED**; ba mươi lượt P0/P1 multiplayer mới đã chạy đúng fixture,
 không kế thừa PASS khác hash. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -40,10 +40,10 @@ không tạo thêm ID; PASS khác hash không được kế thừa.
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 103 | 98 | 30 | 30 | 0 | 1 | 0 | 72 |
+| P0 | 103 | 98 | 31 | 31 | 0 | 3 | 0 | 69 |
 | P1 | 95 | 73 | 1 | 1 | 0 | 0 | 0 | 94 |
 | P2 | 11 | 8 | 0 | 0 | 0 | 0 | 0 | 11 |
-| **Tổng** | **209** | **179** | **31** | **31** | **0** | **1** | **0** | **177** |
+| **Tổng** | **209** | **179** | **32** | **32** | **0** | **3** | **0** | **174** |
 
 ### PVE-BOSS và BOSS-WIN candidate exact · `qa1231` · 23/12/2026
 
@@ -112,8 +112,23 @@ Verdict **PASS**. Report SHA-256
 `d33481bcda9f48fc3558f6ddfbe086bc9c0847c29d7c8c26eec5e6432a8879f5` tại
 `local/runs/qa1231-boss-guest-quit-candidate-exact-r1/`. Đây là 1 ID P0 mới đóng PASS.
 
+`PVE-MOBS` chạy một phiên bounded 4 phút 42 giây trên exact candidate, gom spawn
+AI, hit/damage sync, loss settlement và objective win. Hai phía khớp packet,
+ảnh và DB; verdict **PASS**. Report SHA-256
+`4887bc98e0b8a969be199d8c34d0edd3f31b19d95cbbc9dce8385cbec2b2d849`, events
+`b93e74c46533f8e0fb3ea0075f0f36cc2eecdc8faf3c661e22342f47a716fe75`, semantic
+`312c47f60f66d2d5ac8bd575bd92a0d20f7551a5d8bf89e793f1dbfb146201b3` tại
+`local/runs/qa1231-pve-mobs-candidate-exact-r1/`. Đây là 1 ID P0 mới đóng PASS.
+
+`BOSS-LOSS-HOST` và `BOSS-EXIT-ROSTER` được thử preflight nhưng BLOCKED cùng
+nguyên nhân: fixture exact chưa có ba món `monster456` ở slot 125/130/131 cho
+actor A trong oracle màu; report lần lượt tại
+`local/runs/qa1231-boss-loss-host-candidate-exact-r1/` và
+`local/runs/qa1231-boss-exit-roster-candidate-exact-r1/`. Giữ blocker cụ thể,
+không quy lỗi gameplay và không retry khi chưa có fixture/schema thay đổi.
+
 Đợt này không đăng ký ID mới; `PVE-BOSS`, `BOSS-WIN`, `BOSS-DEFEAT`, `SNOW-DEFEAT`,
-`BOSS-HOST-QUIT` và `BOSS-GUEST-QUIT` là 6 ID được test lần đầu và
+`BOSS-HOST-QUIT`, `BOSS-GUEST-QUIT` và `PVE-MOBS` là 7 ID được test lần đầu và
 đóng PASS. Đã chạy 1 regression
 mới cho matcher map F2 và 22 regression F2 integration, cùng 2 regression candidate
 exact cho PVP 2v2; các retry cũ vẫn gộp theo ID, không cộng mẫu số.
