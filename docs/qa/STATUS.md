@@ -118,6 +118,18 @@ refs `f8834726af61e698fa910c5f159286f728fc9a3f042577e73595cf3968aa8346`.
 Candidate exact được cập nhật thành **8 PASS, 1 BLOCKED, 200 NOT TESTED**;
 `CAPTAIN-RESCUE` là 1 ID mới test và đóng PASS, không cộng retry khác hash.
 
+### ROOM-QUIT candidate exact · `qa1223-room-quit-candidate-exact-r1` · 23/12/2026
+
+`ROOM-QUIT` đã qua preflight và mở được lifecycle hai client, nhưng runner dừng
+trước thao tác forfeit vì fixture refs `four782-refs.json` thiếu golden
+`award_B_xp_lv55`. Đây là **BLOCKED fixture/oracle**, không phải FAIL gameplay;
+không tự dùng ảnh level khác hoặc nới oracle. Report SHA-256
+`b582cc96b601e6a19082df8d055af4903a79d13d60df0dd3f35bd7b32c40b905` tại
+`local/runs/qa1223-room-quit-candidate-exact-r1/qa_report.json`. Cần bổ sung golden
+level 55 hoặc quyết định oracle từ chủ dự án trước khi chạy lại; chuyển sang ca
+Monster độc lập trong lúc giữ blocker này. Candidate exact tạm thời là **8 PASS,
+2 BLOCKED, 199 NOT TESTED**.
+
 ### Item probes tiếp nhận trên checkout `f736a01f` · 23/12/2026
 
 Ba probe Wine mới đã dùng preflight một lần, cùng fixture/DB trong từng lô và
