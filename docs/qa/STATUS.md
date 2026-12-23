@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**52 PASS, 11 BLOCKED, 146 NOT TESTED** trên candidate exact; verdict dùng trạng thái mới nhất của từng ID,
+**53 PASS, 12 BLOCKED, 144 NOT TESTED** trên candidate exact; verdict dùng trạng thái mới nhất của từng ID,
 không kế thừa PASS khác hash. Sáu blocker mới đều được phân loại fixture/oracle/anchor cụ thể trong đợt này. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -41,9 +41,20 @@ không tạo thêm ID; PASS khác hash không được kế thừa.
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 49 | 49 | 0 | 8 | 0 | 46 |
-| P1 | 95 | 73 | 3 | 3 | 0 | 3 | 0 | 89 |
+| P1 | 95 | 73 | 4 | 4 | 0 | 4 | 0 | 87 |
 | P2 | 11 | 8 | 0 | 0 | 0 | 0 | 0 | 11 |
-| **Tổng** | **209** | **179** | **52** | **52** | **0** | **11** | **0** | **146** |
+| **Tổng** | **209** | **179** | **53** | **53** | **0** | **12** | **0** | **144** |
+
+### MAP-SWITCH và MONSTER-FIRST candidate exact · `qa1231` · 23/12/2026
+
+`MAP-SWITCH` PASS trên Forest07 → Forest12 với UI anchors, action window và DB lifecycle; report nằm
+trong `local/runs/qa1231-map-monster-candidate-exact-r1/qa_report.json` (cùng lô map). `MONSTER-FIRST`
+r1 raw FAIL `co-op map list` vì exact refs thiếu `monster_list`; runner gate mới ở commit `cdf6fad1` chuyển
+đúng điều kiện này thành BLOCKED trước Wine. Regression r2 report
+`local/runs/qa1231-monster-first-candidate-exact-r2/qa_report.json` SHA-256
+`28ff921b1721af5455d1492187d15d2c7896369c5f7d828a4a7f0524a4861f02`, coverage
+`d12e1d722661673a596515eeb91346f83da11bafa90945b50fbb3a4bb4165440`. `MAP-SWITCH` là 1 ID P1 mới
+PASS; `MONSTER-FIRST` hiện BLOCKED refs/oracle, raw FAIL lịch sử được giữ.
 
 ### ITEM-SCANNER-RUNTIME và ITEM-BOND-TRAP-RUNTIME triage · `qa1231` · 23/12/2026
 
