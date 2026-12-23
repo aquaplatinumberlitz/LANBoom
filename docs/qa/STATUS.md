@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**26 PASS, 2 BLOCKED, 181 NOT TESTED**; hai mươi bốn lượt P0/P1 multiplayer mới đã chạy đúng fixture,
+**27 PASS, 1 BLOCKED, 181 NOT TESTED**; hai mươi lăm lượt P0/P1 multiplayer mới đã chạy đúng fixture,
 không kế thừa PASS khác hash. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -40,10 +40,10 @@ không tạo thêm ID; PASS khác hash không được kế thừa.
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 103 | 98 | 25 | 25 | 0 | 2 | 0 | 76 |
+| P0 | 103 | 98 | 26 | 26 | 0 | 1 | 0 | 76 |
 | P1 | 95 | 73 | 1 | 1 | 0 | 0 | 0 | 94 |
 | P2 | 11 | 8 | 0 | 0 | 0 | 0 | 0 | 11 |
-| **Tổng** | **209** | **179** | **26** | **26** | **0** | **2** | **0** | **181** |
+| **Tổng** | **209** | **179** | **27** | **27** | **0** | **1** | **0** | **181** |
 
 ### PVE-BOSS và BOSS-WIN candidate exact · `qa1231` · 23/12/2026
 
@@ -73,8 +73,18 @@ quy lỗi gameplay); report tại
 `690f2000f0d3d84af553728bb69de8ba78b983d2651cf25ad3c3abe4c70bcc2f`). Cần sửa route dọn Golem hoặc fixture map rồi chạy
 lại ca gốc; không retry khi chưa có thay đổi harness.
 
-Đợt này không đăng ký ID mới; `PVE-BOSS` là 1 ID được test lần đầu và đóng PASS,
-`BOSS-WIN` được test lần đầu nhưng giữ BLOCKED do route dọn Golem. Đã chạy 1 regression
+Sau khi thêm cửa sổ chờ một giây sau `205 → 600 → 198` trong `tools/qa/wine.py`
+(commit `e0fcfe14`), chạy lại `qa1231-boss-win-candidate-exact-r2` đã dọn đủ
+18/18 Golem, thu hai result PERFECT, payout/DB delta và lobby return. Verdict
+candidate exact **PASS**. Report SHA-256
+`ef64a8882df64929aeb409a8064ec4272a846d0705ec5cd52dca6ee6303237da`, events
+`a0cced965344141e9076c90fedc79344a8b261bf347d60ce65c7d895840fcadc`, settlement
+`a49ea5cd6b414c540e4efc1142fa8737098eb7b32df3dd7366a585eb60ef83ad`; fixture
+refs SHA `11a7a88f6678e8f5a93d2c2ee154b11ed0657fc811e0d7457aa961b4ab4a10cf`.
+Lượt r1 BLOCKED vẫn giữ trong lịch sử; verdict ID hiện hành được tính PASS một lần.
+
+Đợt này không đăng ký ID mới; `PVE-BOSS` và `BOSS-WIN` là 2 ID được test lần đầu và
+đóng PASS. Đã chạy 1 regression
 mới cho matcher map F2 và 22 regression F2 integration, cùng 2 regression candidate
 exact cho PVP 2v2; các retry cũ vẫn gộp theo ID, không cộng mẫu số.
 Các FAIL/BLOCKED lịch sử khác được giữ nguyên.
