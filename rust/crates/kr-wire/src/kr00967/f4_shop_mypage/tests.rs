@@ -1,6 +1,17 @@
 use super::*;
 
 #[test]
+fn mypage_select69_accepts_peer_flag_without_local_index() {
+    let mut peer = crate::write_uint(b"CookieB".len() as u64, Width::U16).unwrap();
+    peer.extend(crate::kr00967::encode_bytes(b"CookieB").unwrap());
+    peer.extend(crate::write_uint(0, Width::U8).unwrap());
+    let decoded = MyPageSelect69::decode(&peer).expect("peer flag=0 is a valid user-page request");
+    assert_eq!(decoded.name, b"CookieB");
+    assert!(!decoded.is_own);
+    assert_eq!(decoded.local_index, 0);
+}
+
+#[test]
 fn diy_bomb_registration_and_permanent_slots() {
     let mut body = [
         150, 202, 83, 149, 150, 202, 83, 134, 150, 202, 93, 141, 150, 202, 83, 149, 150, 202, 83,

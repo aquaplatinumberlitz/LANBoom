@@ -46,6 +46,14 @@ fn templates() -> Templates {
 const PASSWORD: &[u8] = b"private-test-password";
 
 #[test]
+fn f4_mypage69_peer_request_passes_validation_budget() {
+    let mut body = kr_wire::write_uint(b"CookieB".len() as u64, kr_wire::Width::U16).unwrap();
+    body.extend(kr_wire::kr00967::encode_bytes(b"CookieB").unwrap());
+    body.extend(kr_wire::write_uint(0, kr_wire::Width::U8).unwrap());
+    assert_eq!(super::validate_f4_mypage69_request(&body, 0).unwrap(), 1);
+}
+
+#[test]
 fn camarble_sync_defers_only_script_until_wda_pack_is_ready() {
     assert!(super::should_defer_camarble_sync(273, false));
     assert!(!super::should_defer_camarble_sync(273, true));

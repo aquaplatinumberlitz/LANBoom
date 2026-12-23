@@ -25,6 +25,12 @@ VPS khác candidate exact nên không tạo verdict mới.
 r48 đã có sẵn, không tính lại lượt chạy và không suy rộng sang candidate hiện hành.
 Các FAIL/BLOCKED lịch sử khác được giữ nguyên.
 
+Đã thêm regression guard cho lỗi peer MyPage `C→S 69` từng thấy ở probe P499:
+`MyPageSelect69` phải chấp nhận `flag=0` không có `local_index`, và service
+validator phải tăng budget đúng một lần. `kr-wire` F4/MyPage đạt 13/13; nhóm
+`kr-service::ingame_tls` đạt 42 PASS, 1 ignored. Đây là khóa hồi quy parser/
+validator, chưa phải verdict Wine mới và không thay đổi bảng coverage.
+
 ### Item probes tiếp nhận trên checkout `f736a01f` · 23/12/2026
 
 Ba probe Wine mới đã dùng preflight một lần, cùng fixture/DB trong từng lô và
