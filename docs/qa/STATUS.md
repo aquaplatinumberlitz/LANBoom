@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**9 PASS, 2 BLOCKED, 198 NOT TESTED**; bảy lượt P0/P1 multiplayer mới đã chạy đúng fixture,
+**11 PASS, 1 BLOCKED, 197 NOT TESTED**; chín lượt P0/P1 multiplayer mới đã chạy đúng fixture,
 không kế thừa PASS khác hash. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -144,6 +144,32 @@ fixture `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e`,
 refs `f8834726af61e698fa910c5f159286f728fc9a3f042577e73595cf3968aa8346`.
 Đây là 1 ID P0 mới test và đóng PASS; candidate exact hiện **9 PASS, 2 BLOCKED,
 198 NOT TESTED**.
+
+### Oracle `award_B_xp_lv55` và ROOM-QUIT retest · 23/12/2026
+
+Theo quyền tự duyệt oracle mới, Codex đã đối chiếu `new_exp_permille=20` trong
+packet/DB của `ROOM-QUIT` với ảnh result cùng candidate từ
+`qa1223-captain-rescue-candidate-exact-r2/CAPTAIN-RESCUE/1/054-A-result.png`;
+crop `[277,362,326,376]` hiển thị `EXP + 02.0%`, đúng công thức level 55.
+Đây là golden cùng server/client/DB/fixture, SHA ảnh
+`65bbbde3f6cec35be41454b7a817a550fac1069f574450a60add234bfdf2061a`;
+refs sau khi thêm key `award_B_xp_lv55` SHA
+`28ed061c6f5f1bc6025533ffbb1cea1d64f5d85a413743870d1a443d0de399f4`.
+Golden tạm dùng ảnh khác hash đã bị loại, không dùng làm oracle nữa.
+
+`qa1223-room-quit-candidate-exact-r3` chạy lại trọn forfeit, reward, result,
+return-room và DB delta trên candidate exact; verdict **PASS**. Report SHA-256
+`0eea0ac73424f82a004ffc81a573eee5d2e9ea2f35b368609a412ada9ea2f7c2`.
+`ROOM-QUIT` là 1 ID mới đóng PASS; ca BLOCKED r1 và FAIL r2 giữ nguyên raw lịch sử,
+không làm mất dấu retry. Candidate exact sau retest là **11 PASS, 1 BLOCKED,
+197 NOT TESTED**.
+
+### GOLEM-SYNC candidate exact · `qa1223-golem-sync-candidate-exact-r1` · 23/12/2026
+
+Hai client Wine thật trên `MonGolem01` ghi nhận chuyển động arena, relay loss,
+lobby return và DB khớp ở cả hai stream; không suy rộng thành stage clear/reward.
+`GOLEM-SYNC` PASS trong phạm vi fixture hiện hành. Report SHA-256
+`cc219c512bc05d99837abca19c9071d0cbab674ea4932408b8b15315deae3109`.
 
 ### Item probes tiếp nhận trên checkout `f736a01f` · 23/12/2026
 

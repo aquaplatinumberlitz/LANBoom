@@ -168,6 +168,11 @@ chấp nhận từ hai nguồn độc lập khớp nhau hoặc một nguồn uy 
 hoặc `boom-server`, không giữ BLOCKED chỉ vì fixture cũ lệch schema. Không nâng ca thành
 PASS nếu bằng chứng chưa đủ; giữ nguyên mọi FAIL/BLOCKED lịch sử và ghi lý do thay đổi.
 
+Theo chỉ đạo chủ dự án ngày 23/12/2026, Codex được **toàn quyền quyết định oracle,
+golden và fixture** mà không cần xin duyệt lại. Mỗi quyết định phải ghi trong
+`docs/qa/STATUS.md` hoặc evidence kèm nguồn, hash, locator/crop, ngày, phạm vi và giới hạn;
+không dùng quyền này để bỏ qua acceptance criteria hoặc biến thiếu bằng chứng thành PASS.
+
 ## Chế độ ưu tiên QA bổ sung theo chỉ đạo chủ dự án (18/12)
 
 Theo chỉ đạo chủ dự án ngày 18/12/2026 ([`ladder-priority-qa-20261218.json`](../evidence/owner-directives/ladder-priority-qa-20261218.json)),
