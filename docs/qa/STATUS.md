@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**4 PASS, 205 NOT TESTED**; hai lượt P0 multiplayer mới đã chạy đúng fixture,
+**7 PASS, 202 NOT TESTED**; năm lượt P0/P1 multiplayer mới đã chạy đúng fixture,
 không kế thừa PASS khác hash. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -78,7 +78,17 @@ bounded trong `unshare -Urn` với đúng server `a1354ff4…`, client
 với host drop, ba kết quả và rejoin cùng phòng; report SHA-256
 `a6c7eb0a1cfe5ea359711bcef8fd833d35ebb84adfc2859f0c3308c2d93fc556` tại
 `local/runs/qa1231-pvp-four-drop-candidate-r1/`. Candidate exact hiện có
-**4 PASS, 205 NOT TESTED**; chưa nâng các ca khác bằng hash ngoài candidate.
+**7 PASS, 202 NOT TESTED**; chưa nâng các ca khác bằng hash ngoài candidate.
+
+`PVP-DRAW` PASS với hai phía cùng bị loại, nhãn HÒA và payment mỗi người;
+report SHA-256 `e97ea9c68e7530fd282541a404fb3ee555a009eefe195688407b801ee1262c87`
+tại `local/runs/qa1231-pvp-draw-candidate-r1/`. Regression `PVP-STALEMATE`
+PASS với đồng hồ bounded, hòa và thưởng hai phía; report SHA-256
+`96d4ef3d7e0bc10046d7d6bf8f02ad602dc758d0cc0544a11a8f00d2d8afd11c` tại
+`local/runs/qa1231-pvp-stalemate-candidate-r1/`. `PVP-QUIT` PASS với hai phía
+thoát lần lượt, forfeit, reward và rejoin; report SHA-256
+`e428f8699c09bfaf1e483150398ebab9a2a8934f7da184587ec3d84af0eb649c` tại
+`local/runs/qa1231-pvp-quit-candidate-r1/`.
 
 Đã thêm regression guard cho lỗi peer MyPage `C→S 69` từng thấy ở probe P499:
 `MyPageSelect69` phải chấp nhận `flag=0` không có `local_index`, và service
