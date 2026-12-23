@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**21 PASS, 1 BLOCKED, 187 NOT TESTED**; mười chín lượt P0/P1 multiplayer mới đã chạy đúng fixture,
+**22 PASS, 1 BLOCKED, 186 NOT TESTED**; hai mươi lượt P0/P1 multiplayer mới đã chạy đúng fixture,
 không kế thừa PASS khác hash. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -282,6 +282,19 @@ SHA-256 `f4e3236e25f4e48247fe584fe41f38f24162aa30958ec52f8585c0c5a72952dc`;
 refs `28ed061c6f5f1bc6025533ffbb1cea1d64f5d85a413743870d1a443d0de399f4`.
 Đây là 1 ID P0 mới đóng PASS; candidate exact hiện **21 PASS, 1 BLOCKED,
 187 NOT TESTED**.
+
+### GOLEM-DEFEAT candidate exact · `qa1224-golem-defeat-candidate-exact-r3` · 23/12/2026
+
+Lượt r1 chỉ `NOT TESTED` vì xdotool timeout, r2 dừng trước gameplay do thiếu
+`award_A_xp_lv55`; cả hai raw report được giữ nguyên. Theo quyền tự duyệt, packet/DB
+ghi `new_exp_permille=6` ở level55 và ảnh settle cùng candidate
+`qa1224-golem-defeat-candidate-exact-r2/GOLEM-DEFEAT/1/023-A-settle0.png` hiển thị
+`EXP + 00.6%`; ảnh SHA `5ea9722849c45101a91f74221e7db06145d4b568f4d403865af95e566ff72593`,
+refs sau khi thêm key SHA `21298a204064a725f8034b33a519ca148a981d7071550d2d74e8587f653fade5`.
+`qa1224-golem-defeat-candidate-exact-r3` chạy trọn hai phía tự hạ, HELP markers,
+loss panels, settlement và DB; verdict **PASS** trong `MonGolem01` và fixture hiện
+hành. Report SHA-256 `ad3eed6df62bcbdee9d993cb431e25c10390594a426f67c2aebe2e5e3bdfb3ee`.
+Candidate exact hiện **22 PASS, 1 BLOCKED, 186 NOT TESTED**.
 
 ### Item probes tiếp nhận trên checkout `f736a01f` · 23/12/2026
 
