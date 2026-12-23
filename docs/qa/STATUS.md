@@ -135,6 +135,26 @@ vẫn `53 PASS / 14 BLOCKED / 142 NOT TESTED`; bốn PASS trên fixture kế ti�
 được dùng khi chốt candidate mới có chủ đích. Không có regression ID mới và
 không có FAIL gameplay trong đợt này.
 
+### BOMB runtime fixture repair · `qa1231` · 23/12/2026
+
+Lượt đầu `qa1231-bomb-candidate-next-preflight` giữ nguyên raw FAIL/BLOCKED:
+`bomb562.sqlite` thiếu các migration F6 của schema 19, server dừng ở
+`step 2/3 ... Schema` trước khi có client gameplay. Report SHA-256
+`21c1dd0a33d962c1d468854a9ab814627679958d6f28d8136128223d1387e1a6`.
+Không quy lỗi gameplay. Codex tạo DB copy QA-only từ schema-19
+`qa1220-gear-cycle-f6.sqlite`, chép hai inventory SKU Bomb đã được fixture cũ
+chứng minh (`kr-item-4100342`, `kr-item-5310033`), pin DB SHA
+`b946bea298243c01f5ac43b2032b23c2f6cea013ba4efa81ca2753c326064661` và fixture
+JSON SHA `e12d3bee1522ef56c95f9b44f9c14d71d25e151806a2d22629300790344b8352`.
+
+Retry Wine thật `qa1231-bomb-candidate-next-r2` trên cùng server/client/refs
+đạt CATALOG và PASS cả `BOMB-COLLIDE` (shared bomb/cancellation/replant,
+UI/action/DB) và `BOMB-HOLD` (hold/release/replant, peer state). Report SHA-256
+`6e0e4200030bed1c49eabf20764f26942d835d6535cd07a90db37ff13f06009a`;
+events `67994372e05ef787b363266ff39b6025cc635867877627a792c50b3e10b5fe0d`,
+`4d53c0bab755bf3c26d96d379e64a10f7233513d3e1a65899e3e9bc53d6c4e09`.
+Đây là fixture kế tiếp, không nâng candidate exact cũ và không xóa raw r1.
+
 ### Audit 30 ID chưa có recipe tự động · `registry()` · 23/12/2026
 
 `registry()` hiện có 30 ID chưa có recipe (5 P0, 22 P1, 3 P2), không thay đổi
