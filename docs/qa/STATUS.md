@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**47 PASS, 3 BLOCKED, 159 NOT TESTED**; bốn mươi lăm lượt P0/P1 multiplayer mới đã chạy đúng fixture,
+**49 PASS, 3 BLOCKED, 157 NOT TESTED**; bốn mươi bảy lượt P0/P1 multiplayer mới đã chạy đúng fixture,
 không kế thừa PASS khác hash. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -40,10 +40,21 @@ không tạo thêm ID; PASS khác hash không được kế thừa.
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 103 | 98 | 46 | 46 | 0 | 3 | 0 | 54 |
+| P0 | 103 | 98 | 48 | 48 | 0 | 3 | 0 | 52 |
 | P1 | 95 | 73 | 1 | 1 | 0 | 0 | 0 | 94 |
 | P2 | 11 | 8 | 0 | 0 | 0 | 0 | 0 | 11 |
-| **Tổng** | **209** | **179** | **47** | **47** | **0** | **3** | **0** | **159** |
+| **Tổng** | **209** | **179** | **49** | **49** | **0** | **3** | **0** | **157** |
+
+### BAG-OPEN và ROOM-HOST candidate exact · `qa1231` · 23/12/2026
+
+Gom hai ca cùng login/lobby preflight. `BAG-OPEN` (24,93 giây) mở túi và quay lại giữ nguyên wallet/equipment;
+`ROOM-HOST` (33,75 giây) chuyển host và rejoin không giữ Ready cũ. Cả hai PASS UI anchors, action window
+và DB lifecycle trên candidate exact. Đây là 2 ID P0 được test lần đầu trong candidate hiện hành và đóng PASS.
+
+Report gom lô `local/runs/qa1231-bag-roomhost-candidate-exact-r1/qa_report.json` SHA-256
+`0bd272bda4f23887a9c381f31573e4da3c26e22aafc21bd92183d242a8ab19d8`; coverage
+`428de0a43ef5a59e7f1bfc0bbcaadadcba18398c3a95999f323149abaf6655e7`; proof sheet
+`b314c16ebe5e364104697d192b7c7748efc7329cd862d312f741224d3728720a`.
 
 ### Host-drop lifecycle candidate exact · `qa1231` · 23/12/2026
 
