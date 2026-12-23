@@ -45,6 +45,18 @@ không tạo thêm ID; PASS khác hash không được kế thừa.
 | P2 | 11 | 8 | 0 | 0 | 0 | 0 | 0 | 11 |
 | **Tổng** | **209** | **179** | **49** | **49** | **0** | **3** | **0** | **157** |
 
+### Room setup and RC2 fixture blockers · `qa1231` · 23/12/2026
+
+`ROOM-TEAM-EARLY` dừng trước gameplay vì exact fixture thiếu oracle `awards`; `tools/qa/wine.py:3179`
+ném `KeyError: 'awards'`. Report `local/runs/qa1231-room-setup-candidate-exact-r1/qa_report.json` giữ
+NOT TESTED/interrupted. `ROOM-BADGE-EXIT` chạy preflight nhưng thiếu captain và badge fixture, nên BLOCKED
+với report `local/runs/qa1231-room-badge-exit-candidate-exact-r1/qa_report.json`. `RC2-GUEST` cần native
+desktop anchors và `RC2-PET` cần Unlock All fixture; cả hai BLOCKED trong
+`local/runs/qa1231-rc2-pet-guest-candidate-exact-r1/qa_report.json`.
+
+Các ca này chưa được tính PASS/FAIL candidate. Đây là thiếu fixture/oracle/môi trường cụ thể, không quy lỗi
+gameplay; thêm dữ liệu sẽ đổi fixture hash nên không retry trên exact bundle cho tới khi pin được input mới.
+
 ### BAG-OPEN và ROOM-HOST candidate exact · `qa1231` · 23/12/2026
 
 Gom hai ca cùng login/lobby preflight. `BAG-OPEN` (24,93 giây) mở túi và quay lại giữ nguyên wallet/equipment;
