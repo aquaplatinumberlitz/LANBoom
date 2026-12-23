@@ -9,7 +9,10 @@ Coverage lịch sử hiện hành là **178 PASS, 5 FAIL, 5 BLOCKED, 0 FLAKY,
 ↔ Linux Wine qua Internet thật tới BoomServer VPS, trọn trận và reconnect/rejoin)
 được tiếp nhận ở lớp coverage lịch sử; đây là build lịch sử, không nâng verdict
 candidate exact hiện hành. Invariant vẫn giữ `PASS+FAIL+BLOCKED+FLAKY+NOT
-TESTED=209` và `tested=PASS+FAIL+FLAKY=183`.
+TESTED=209` và `tested=PASS+FAIL+FLAKY=183`. Preflight VPS hiện tại
+`qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và lưu hash quan
+sát `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary
+VPS khác candidate exact nên không tạo verdict mới.
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
