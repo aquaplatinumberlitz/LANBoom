@@ -45,6 +45,14 @@ không tạo thêm ID; PASS khác hash không được kế thừa.
 | P2 | 11 | 8 | 0 | 0 | 0 | 0 | 0 | 11 |
 | **Tổng** | **209** | **179** | **49** | **49** | **0** | **3** | **0** | **157** |
 
+### Native desktop anchor blocker · `qa1231` · 23/12/2026
+
+`RC2-EXIT` cần native desktop anchors trên exact refs và bị BLOCKED preflight; `S1-STOP` phụ thuộc cùng
+chuỗi login nên dừng với `setup failed in RC2-EXIT`. Report giữ tại
+`local/runs/qa1231-s1-stop-exit-candidate-exact-r1/qa_report.json`. Không có Wine gameplay verdict và
+không retry khi refs exact chưa có anchor; bước xử lý là bổ sung refs/fixture có hash mới rồi chạy lại cả
+chuỗi login-exit/server-stop.
+
 ### Room setup and RC2 fixture blockers · `qa1231` · 23/12/2026
 
 `ROOM-TEAM-EARLY` dừng trước gameplay vì exact fixture thiếu oracle `awards`; `tools/qa/wine.py:3179`
