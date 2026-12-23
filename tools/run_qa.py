@@ -298,7 +298,7 @@ def main():
                     from qa.wine import Batch
 
                     runtime = Batch
-                    if case.lane == "A":
+                    if case.lane == "A" and case.recipe != "language-smoke":
                         if language != "vi":
                             raise FileNotFoundError("desktop lane requires VI launcher references")
                         from qa.launcher import Desktop

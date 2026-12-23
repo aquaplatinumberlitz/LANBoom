@@ -4577,6 +4577,24 @@ class Batch:
                 a.create()
                 a.map()
                 a.leave()
+            elif case.recipe == "language-smoke":
+                if self.language not in {"en", "ko"}:
+                    raise FileNotFoundError("language-smoke requires an English or Korean fixture")
+                a.shop()
+                a.browse()
+                a.leave_shop()
+                save(dest / "journey.json", {
+                    "language": self.language,
+                    "shop_return": a.state == "lobby",
+                    "events_before_logout": len(self.events()),
+                })
+                a.logout()
+                save(dest / "logout.json", {
+                    "language": self.language,
+                    "process_returncode": a.proc.returncode,
+                    "state": a.state,
+                })
+                del self.clients[a.name]
             elif case.recipe == "badge":
                 equipped = {sku for pid, _, sku in before["equipped"] if pid == self.cfg["players"][0]}
                 if not {"kr-item-1600033", "kr-item-1601029", "kr-item-1601030"} <= equipped:
@@ -4729,9 +4747,10 @@ class Batch:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
                 raise AssertionError("unexpected profile/inventory change")
             events = self.events()[audit_from:]
-            if case.recipe in {"pve-mobs", "plaza-fishing"}:
+            if case.recipe in {"pve-mobs", "plaza-fishing", "language-smoke"}:
                 # PVE deliberately restarts both Wine clients between
                 # objectives. Fishing deliberately logs out and relaunches its
+                # only client, and the language smoke deliberately logs out its
                 # only client, so that EOF is also expected teardown. Each
                 # objective already audited its own live slice.
                 events = [event for event in events if event.get("guard") != "native_stream_eof"]

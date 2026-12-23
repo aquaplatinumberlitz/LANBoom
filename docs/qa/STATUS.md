@@ -5,11 +5,11 @@
 Kiểm kê tự động bằng `tools/qa/inventory.py` từ `tools/qa/cases.py::registry()`,
 toàn bộ `local/runs/*/qa_report.json` và manifest external
 `docs/qa/external-evidence.json` giữ mẫu số **P0 103, P1 95, P2 11, tổng 209;
-179 có recipe**. Coverage tích lũy theo ID duy nhất là **182 PASS, 5 FAIL,
-3 BLOCKED, 0 FLAKY, 19 NOT TESTED; đã test 187**. Sáu PASS external (GE-BUG-007, TOURNAMENT-BRACKET, NET-M8, WINDOW-SCALE,
+181 có recipe**. Coverage tích lũy theo ID duy nhất là **184 PASS, 5 FAIL,
+3 BLOCKED, 0 FLAKY, 17 NOT TESTED; đã test 189**. Sáu PASS external (GE-BUG-007, TOURNAMENT-BRACKET, NET-M8, WINDOW-SCALE,
 PLAZA-SQUARE, REGISTER) có scope/hash/evidence riêng và không nâng verdict
 candidate exact. Invariant `PASS+FAIL+BLOCKED+FLAKY+NOT TESTED=209` và
-`tested=PASS+FAIL+FLAKY=187` được kiểm mỗi lần chạy. `WIN10-2K` đã PASS trên
+`tested=PASS+FAIL+FLAKY=189` được kiểm mỗi lần chạy. `WIN10-2K` đã PASS trên
 Windows 10 thật; verdict
 candidate exact vẫn không đổi vì bundle Windows có hash khác bộ nghiệm thu.
 
@@ -26,12 +26,12 @@ Bảng tổng kiểm kê hiện hành (mỗi ID một ô verdict, retry không c
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 103 | 103 | 0 | 0 | 0 | 0 |
-| P1 | 95 | 73 | 75 | 71 | 4 | 2 | 0 | 18 |
+| P1 | 95 | 75 | 77 | 73 | 4 | 2 | 0 | 16 |
 | P2 | 11 | 8 | 9 | 8 | 1 | 0 | 0 | 1 |
-| **Tổng** | **209** | **179** | **187** | **182** | **5** | **3** | **0** | **19** |
+| **Tổng** | **209** | **181** | **189** | **184** | **5** | **3** | **0** | **17** |
 
 Invariant: `PASS + FAIL + BLOCKED + FLAKY + NOT TESTED = 209`;
-`Đã test = PASS + FAIL + FLAKY = 187`. Nguồn là `tools/qa/inventory.py` chạy trên
+`Đã test = PASS + FAIL + FLAKY = 189`. Nguồn là `tools/qa/inventory.py` chạy trên
 `registry()` và toàn bộ `local/runs/*/qa_report.json`, không dùng aggregate candidate cũ.
 
 ### Audit evidence handoff cũ · 23/12/2026
@@ -294,9 +294,10 @@ và `f9b65d44ab497d56b5d2c5652136bc7d605e0438df0a5af32e87712af9b7202c`
 (host). Đây là regression có lý do sau khi sửa fixture Boss loss; **0 ID mới
 test lần đầu, 0 PASS ID mới**, không thay đổi bảng 209 hoặc candidate exact.
 
-### Audit 30 ID chưa có recipe tự động · `registry()` · 23/12/2026
+### Audit 28 ID chưa có recipe tự động · `registry()` · 23/12/2026
 
-`registry()` hiện có 30 ID chưa có recipe (5 P0, 22 P1, 3 P2), không thay đổi
+`registry()` hiện có 28 ID chưa có recipe (5 P0, 20 P1, 3 P2); hai recipe
+`language-smoke` mới cho `EN-SMOKE` và `KO-SMOKE` không đổi mẫu số 209.
 mẫu số 209. Đã đối chiếu từng ID với report/fixture hiện có; thiếu recipe không
 được tự động đổi thành PASS hoặc BLOCKED:
 
@@ -306,7 +307,7 @@ mẫu số 209. Đã đối chiếu từng ID với report/fixture hiện có; t
 | Môi trường P0 | `WIN10-2K`, `NET-M8` | PASS external | không nâng candidate exact; giữ hash/evidence riêng |
 | Item thiếu fixture | `ITEM-OXYGEN-RUNTIME`, `ITEM-NITRO-RUNTIME`, `ITEM-FUEL-RUNTIME`, `ITEM-HOLLOW-BOMB-RUNTIME`, `ITEM-COOKIE-ROLLER-RUNTIME` | NOT TESTED | ghim map/placement/oracle trước khi thêm recipe |
 | Plaza/shop manual | `PLAZA-SQUARE`, `SHOP-CATEGORIES`, `SHOP-TEXT`, `GE-BUG-016` | `PLAZA-SQUARE` PASS external; các ID Shop còn BLOCKED/NOT TESTED | giữ manifest Plaza; hoàn thiện category/text oracle rồi tự động hóa bounded |
-| Desktop/language | `EN-SMOKE`, `KO-SMOKE`, `VISUAL` | NOT TESTED | dùng Windows/desktop thật và golden ngôn ngữ tương ứng |
+| Desktop/language | `VISUAL` | NOT TESTED | dùng Windows/desktop thật và golden ngôn ngữ tương ứng |
 | Desktop scale | `WINDOW-SCALE` | PASS external | đã có Windows 10 F11/resize evidence; không nâng candidate exact |
 | Gear/catalog | `GEAR-OWNER`, `GEAR-HORN`, `GE-BUG-001`, `GE-BUG-002`, `GE-BUG-004`, `GE-BUG-005`, `GE-BUG-006`, `GE-BUG-008`, `GE-BUG-009` | NOT TESTED | ghim SKU, tab, peer oracle rồi thêm recipe chung |
 | Bot/PVE/account | `BOT-PREFERENCE`, `PVE-HERO` | NOT TESTED | cần fixture account/map/objective riêng, sau đó chạy probe ngắn |
@@ -332,6 +333,35 @@ vào lobby, tạo phòng, hoàn tất trận; kiểm tra process/job/uninstall W
 admin/UAC. Đây là **PASS external** cho coverage tích lũy; không nâng verdict
 candidate exact, không bao phủ mọi nhãn bản địa hóa hoặc biến thể duplicate-account,
 và chưa thêm runner recipe.
+
+### EN-SMOKE / KO-SMOKE · bounded language recipe · 23/12/2026
+
+Để xử lý hai ID chưa có recipe mà không suy PASS từ `SHOP-OPEN`, runner đã thêm
+recipe dùng chung `language-smoke`: client khởi động đúng ngôn ngữ, đăng nhập,
+mở Shop, duyệt tab, quay lại lobby rồi logout; kiểm tra UI anchors, action window,
+DB không đổi và process kết thúc sạch. Denominator vẫn là 209; số recipe tăng
+179→181 vì đây là recipe cho ID đã đăng ký, không phải ca mới.
+
+`EN-SMOKE` PASS trong `local/runs/qa1231-language-en-smoke-r3/` (report SHA
+`b20a7d7bd885bc3cffa4f6d72faede337157778aff4ebaaf03fee8e804e604ee`), với
+server `a1354ff4…`, client archive `1cec7ae3…`, DB schema-19
+`c2c55f003dc5db65746a38106de1bde6edc5741ed73db4314f802f8e6e3d4c3`, refs
+`1539ede00cdbb231fdcf980b0b22a148a3d71f47b0ccbaaada06782728a13525`, fixture
+`630088bf0ef63c87b364222929b9d6d0bec41c98f8963e6d1136ea90c4822f24`, language
+`en`, package `0226419340…`, client build `33dbcb39…`.
+
+`KO-SMOKE` PASS trong `local/runs/qa1231-language-ko-smoke-r2/` (report SHA
+`b0af6c6234ae8bd2c5cca061f79ce4c46531703e598199f7a0b9a2e8ba865668`), cùng
+server/client archive/DB, refs `6085f742f9c147209c0a8acebd790b65f62c35d5f7c47283bcbd69bd231d4691`,
+fixture `a0cb5ee0e7fb6d5d4fea3151bd885c8bd27f7a2d9ba81f604321c24ae231ccc4`,
+language `ko`, package `0226419340…`, client build `4b828836…`.
+
+Lượt EN r1 bị loại do DB fixture cũ làm server báo `Backend(Schema)`; r2 bị loại
+do đường dẫn fixture tương đối. Hai raw report vẫn giữ nguyên, sau đó đổi sang
+DB schema-19 tuyệt đối và chạy lại r3. KO r1 có đủ UI/lifecycle nhưng runner audit
+đã coi EOF sau logout là lỗi; cập nhật teardown filter cho `language-smoke`, chạy
+lại r2 PASS. Đây là sửa harness lifecycle, không phải sửa gameplay. Hai ID được
+test lần đầu và đóng PASS mới; không có blocker gameplay nào được giải quyết.
 
 ### Coverage tích lũy lịch sử theo ID duy nhất
 

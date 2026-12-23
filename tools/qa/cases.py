@@ -263,8 +263,8 @@ PVE-MOBS|P0|C|create map ready play result return_room leave|MonGolem01 and mons
 PVE-HERO|P1|C|create map ready play result return_room leave|CAhero01 has actual RPG objective and targets
 PAIRWISE-BROWSE|P1|B||Both orders of Shop and My Page, category and inventory tabs|pairs
 SMART-MONKEY|P1|B||Seeded legal bounded UI transitions and lobby reset|monkey
-EN-SMOKE|P1|A|login shop leave_shop logout|English packaged journey
-KO-SMOKE|P1|A|login shop leave_shop logout|Korean packaged journey
+EN-SMOKE|P1|A|login shop leave_shop logout|English packaged journey|language-smoke
+KO-SMOKE|P1|A|login shop leave_shop logout|Korean packaged journey|language-smoke
 LOBBY-RELOGIN|P0|A|login logout login|Green re-login permits manual Play and password-only login|relogin
 S1-STOP|P0|A|login|Stopping S1 while in lobby restores launcher with an error|stop-server
 WIN10-2K|P0|A|login logout|Real 2560x1440 and DPI, package hash, taskbar
