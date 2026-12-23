@@ -34,6 +34,12 @@ Invariant: `PASS + FAIL + BLOCKED + FLAKY + NOT TESTED = 209`;
 `Đã test = PASS + FAIL + FLAKY = 190`. Nguồn là `tools/qa/inventory.py` chạy trên
 `registry()` và toàn bộ `local/runs/*/qa_report.json`, không dùng aggregate candidate cũ.
 
+Đợt hiện tại đóng mới 3 ID (`EN-SMOKE`, `KO-SMOKE`, `GE-BUG-016`), trong đó hai ID
+đầu có runtime Wine candidate-next và `GE-BUG-016` là external evidence đã đối chiếu;
+đã chạy 2 regression có lý do (EN fixture sau sửa DB path, KO sau sửa EOF teardown),
+giảm 1 BLOCKED lịch sử bằng bằng chứng gear peer. Không có blocker gameplay nào được
+coi là đã sửa; 24 ID còn mở được liệt kê bởi `inventory.py --audit`.
+
 ### Audit evidence handoff cũ · 23/12/2026
 
 Đã kiểm tra lại các thư mục probe được bàn giao trước khi chọn ca mới; không có
