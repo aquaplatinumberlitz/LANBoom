@@ -41,6 +41,17 @@ verdict gameplay hay cộng thêm lượt test.
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `62215e10ea7d4597159f6e30cdd2ee84d0919933735e60ed2d30c24cdf5c80e8`, refs
 `0095350b3ad7bb1b4090437ada74823c0032c9b58a8471e9464db56f0563208f`.
+
+Đã chạy lại bounded `TOURNAMENT-BRACKET` trong namespace thật bằng cùng
+fixture/server/client hiện hành (`qa1230-tournament-full-current-r8`). Round-0
+vẫn thu đủ `196 → 175 → 180` và record bracket tám seed, nhưng sau result
+client A không mở lại được `choose` (`TimeoutError: A: expected choose`), nên
+không có QF/SF/final, champion, reward hoặc relogin. Report/result SHA-256 là
+`a0a7e8493f198735c7d43696f0d842e1333b0740bbd8c9b04c69961a2458b30d` tại
+`local/runs/qa1230-tournament-full-current-r8/result.json`. Giữ
+`TOURNAMENT-BRACKET` **BLOCKED fixture/lifecycle**, không suy PASS từ round-0;
+bước kế tiếp là sửa đường chuyển result → choose hoặc cung cấp route fixture
+được chứng minh, rồi chạy lại full bracket một lần.
 `ITEM-SENSOR-USE`, `ITEM-BOND-TRAP-RUNTIME` và `ITEM-POTION-RUNTIME` đều
 dừng trước khi mở Wine vì môi trường hiện tại thiếu `unshare -Urn`; đây là
 **BLOCKED harness/environment**, không phải lỗi gameplay và không đổi verdict
