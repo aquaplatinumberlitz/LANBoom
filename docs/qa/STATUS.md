@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**22 PASS, 1 BLOCKED, 186 NOT TESTED**; hai mươi lượt P0/P1 multiplayer mới đã chạy đúng fixture,
+**23 PASS, 1 BLOCKED, 185 NOT TESTED**; hai mươi mốt lượt P0/P1 multiplayer mới đã chạy đúng fixture,
 không kế thừa PASS khác hash. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -295,6 +295,16 @@ refs sau khi thêm key SHA `21298a204064a725f8034b33a519ca148a981d7071550d2d74e8
 loss panels, settlement và DB; verdict **PASS** trong `MonGolem01` và fixture hiện
 hành. Report SHA-256 `ad3eed6df62bcbdee9d993cb431e25c10390594a426f67c2aebe2e5e3bdfb3ee`.
 Candidate exact hiện **22 PASS, 1 BLOCKED, 186 NOT TESTED**.
+
+### PEN-DEFEAT candidate exact · `qa1224-pen-defeat-candidate-exact-r1` · 23/12/2026
+
+Ca P0 Monster `MonPen01` chạy hai phía tự hạ, HELP markers, loss panels,
+settlement và DB; không duplicate reward. Verdict **PASS** trong map/fixture hiện
+hành, không suy rộng sang Monster khác. Report SHA-256
+`907904a1f622036c9734745365038bf4beccda783036f50851554f95f333952a`;
+refs `21298a204064a725f8034b33a519ca148a981d7071550d2d74e8587f653fade5`.
+Đây là 1 ID P0 mới đóng PASS; candidate exact hiện **23 PASS, 1 BLOCKED,
+185 NOT TESTED**.
 
 ### Item probes tiếp nhận trên checkout `f736a01f` · 23/12/2026
 
