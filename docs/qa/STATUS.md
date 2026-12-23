@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**25 PASS, 1 BLOCKED, 183 NOT TESTED**; hai mươi ba lượt P0/P1 multiplayer mới đã chạy đúng fixture,
+**26 PASS, 2 BLOCKED, 181 NOT TESTED**; hai mươi bốn lượt P0/P1 multiplayer mới đã chạy đúng fixture,
 không kế thừa PASS khác hash. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -40,15 +40,43 @@ không tạo thêm ID; PASS khác hash không được kế thừa.
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 103 | 98 | 24 | 24 | 0 | 1 | 0 | 78 |
+| P0 | 103 | 98 | 25 | 25 | 0 | 2 | 0 | 76 |
 | P1 | 95 | 73 | 1 | 1 | 0 | 0 | 0 | 94 |
 | P2 | 11 | 8 | 0 | 0 | 0 | 0 | 0 | 11 |
-| **Tổng** | **209** | **179** | **25** | **25** | **0** | **1** | **0** | **183** |
+| **Tổng** | **209** | **179** | **26** | **26** | **0** | **2** | **0** | **181** |
 
-Đợt này không đăng ký ID mới; `WIN10-2K` là 1 ID được test lần đầu và đóng PASS,
-đồng thời giải quyết 1 blocker môi trường. Đã chạy 1 regression mới cho matcher map F2 và
-22 regression F2 integration, cùng 2 regression candidate exact cho PVP 2v2;
-các retry cũ vẫn gộp theo ID, không cộng mẫu số.
+### PVE-BOSS và BOSS-WIN candidate exact · `qa1231` · 23/12/2026
+
+Đã khôi phục server archive cũ từ `local/runs/qa1222-tournament-bind-v2.tar.gz`,
+SHA-256 `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`;
+không có file nào bị xóa. Refs `four782-refs.json` thiếu preview Boss nên Codex
+tự duyệt bổ sung locator `preview_MonWarsBBR` từ `monster456-refs.json` (ảnh
+`local/runs/qa1129-mon435/MAP-FIRST/1/008-A-interrupted.png`, crop
+`[490,350,635,474]`, threshold 10). Quyết định fixture/oracle này được ghi lại
+bằng refs SHA-256 `11a7a88f6678e8f5a93d2c2ee154b11ed0657fc811e0d7457aa961b4ab4a10cf`;
+hash refs cũ vẫn còn trong các report lịch sử.
+
+`PVE-BOSS` chạy Wine thật hai client trên đúng server/client/DB/fixture candidate,
+đủ 10 hit Boss, HP hai phía và chuỗi `205 → 600 → 198` sang Golem; verdict
+**PASS**. Report SHA-256 được lấy từ
+`local/runs/qa1231-pve-boss-candidate-exact-r1/qa_report.json` là
+`43355f7ba51744350ce686463247d0dfef70558959dcda526dbfa5fd5bc85cad`;
+`events.json` là `b55b20cfa9729120855955f4eb7a1d0ce8a96c7b1bd15babbe9236d10a2be33b`
+và `boss-semantic.json` là `ff1063060f1ad265ab118b71ff93f2514d985c3bc4790a13374605963006f24e`.
+Đây là 1 ID P0 mới test và đóng PASS.
+
+`BOSS-WIN` dùng cùng bundle và đã qua Boss transition, nhưng runner `clear_arena`
+để người chơi chết khi mới dọn 3/18 Golem. Giữ **BLOCKED harness/route** (không
+quy lỗi gameplay); report tại
+`local/runs/qa1231-boss-win-candidate-exact-r1/qa_report.json`, raw packet/ảnh/
+`actions.jsonl` cùng thư mục (report SHA-256
+`690f2000f0d3d84af553728bb69de8ba78b983d2651cf25ad3c3abe4c70bcc2f`). Cần sửa route dọn Golem hoặc fixture map rồi chạy
+lại ca gốc; không retry khi chưa có thay đổi harness.
+
+Đợt này không đăng ký ID mới; `PVE-BOSS` là 1 ID được test lần đầu và đóng PASS,
+`BOSS-WIN` được test lần đầu nhưng giữ BLOCKED do route dọn Golem. Đã chạy 1 regression
+mới cho matcher map F2 và 22 regression F2 integration, cùng 2 regression candidate
+exact cho PVP 2v2; các retry cũ vẫn gộp theo ID, không cộng mẫu số.
 Các FAIL/BLOCKED lịch sử khác được giữ nguyên.
 
 `GE-BUG-001` đã sửa ở `room_io.rs`: mọi biến thể `Fm_`, `CaJJ_`, `ExBula` và
