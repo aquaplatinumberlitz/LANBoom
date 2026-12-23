@@ -89,5 +89,26 @@
       "Windows install/process/job/cleanup checks passed without admin or UAC escalation"
     ],
     "limit": "Historical external evidence only; closes cumulative REGISTER coverage and first-login lifecycle on the recorded r48 build. It does not establish the exact current candidate verdict, every localized label, or duplicate-account rejection variants; no runner recipe was added."
+  },
+  {
+    "id": "GE-BUG-016",
+    "status": "PASS",
+    "scope": "qa1224-gebug016-manifest-r1",
+    "evidence": "local/runs/qa1224-gebug016-manifest-r1/manifest.json",
+    "manifest_sha256": "3817663d83603b4134b442b29d974c2ade74333d8f3618a54d9328a0c7294d50",
+    "build": {
+      "server": "a61033c310f218713e78989fecf9d5384fc3b5cadab0030fe53a19458d64093f",
+      "client": "95d411566146a026d1d81bda3ef3a657be222588f985b1a276f79a55bbabf9b3",
+      "db": "ba68f9ed06f581b2f908eba32e67f55a8a52ae8e5e1957935f7f4fe5beb6e190",
+      "fixture": "be37015ab6e233afe57194ecc464321661dd07a6ceb53ff93a00bf761f834b01",
+      "refs": "4a85d85caf29755fe6c064a6861b347fbc776b87b639cf813713c72026ce773b"
+    },
+    "acceptance": [
+      "Badge 1600033 and IDDeco items are pinned in before/badge DB snapshots and equipped slot transitions",
+      "Eight paired A/B badge frames show peer projection across four bounded states",
+      "room-gear.json and actions.jsonl record room projection, equip/remove transitions and lifecycle",
+      "before.json equals after.json; no wallet/inventory mutation"
+    ],
+    "limit": "Codex-composed historical external PASS from preserved GEAR-PEER r2; closes observed Badge/IDDeco/room peer projection only and does not establish exact current candidate or every gear/catalog rule."
   }
 ]

@@ -5,11 +5,11 @@
 Kiểm kê tự động bằng `tools/qa/inventory.py` từ `tools/qa/cases.py::registry()`,
 toàn bộ `local/runs/*/qa_report.json` và manifest external
 `docs/qa/external-evidence.json` giữ mẫu số **P0 103, P1 95, P2 11, tổng 209;
-181 có recipe**. Coverage tích lũy theo ID duy nhất là **184 PASS, 5 FAIL,
-3 BLOCKED, 0 FLAKY, 17 NOT TESTED; đã test 189**. Sáu PASS external (GE-BUG-007, TOURNAMENT-BRACKET, NET-M8, WINDOW-SCALE,
-PLAZA-SQUARE, REGISTER) có scope/hash/evidence riêng và không nâng verdict
+181 có recipe**. Coverage tích lũy theo ID duy nhất là **185 PASS, 5 FAIL,
+2 BLOCKED, 0 FLAKY, 17 NOT TESTED; đã test 190**. Bảy PASS external (GE-BUG-007, TOURNAMENT-BRACKET, NET-M8, WINDOW-SCALE,
+PLAZA-SQUARE, REGISTER, GE-BUG-016) có scope/hash/evidence riêng và không nâng verdict
 candidate exact. Invariant `PASS+FAIL+BLOCKED+FLAKY+NOT TESTED=209` và
-`tested=PASS+FAIL+FLAKY=189` được kiểm mỗi lần chạy. `WIN10-2K` đã PASS trên
+`tested=PASS+FAIL+FLAKY=190` được kiểm mỗi lần chạy. `WIN10-2K` đã PASS trên
 Windows 10 thật; verdict
 candidate exact vẫn không đổi vì bundle Windows có hash khác bộ nghiệm thu.
 
@@ -26,12 +26,12 @@ Bảng tổng kiểm kê hiện hành (mỗi ID một ô verdict, retry không c
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 103 | 103 | 0 | 0 | 0 | 0 |
-| P1 | 95 | 75 | 77 | 73 | 4 | 2 | 0 | 16 |
+| P1 | 95 | 75 | 78 | 74 | 4 | 1 | 0 | 16 |
 | P2 | 11 | 8 | 9 | 8 | 1 | 0 | 0 | 1 |
-| **Tổng** | **209** | **181** | **189** | **184** | **5** | **3** | **0** | **17** |
+| **Tổng** | **209** | **181** | **190** | **185** | **5** | **2** | **0** | **17** |
 
 Invariant: `PASS + FAIL + BLOCKED + FLAKY + NOT TESTED = 209`;
-`Đã test = PASS + FAIL + FLAKY = 189`. Nguồn là `tools/qa/inventory.py` chạy trên
+`Đã test = PASS + FAIL + FLAKY = 190`. Nguồn là `tools/qa/inventory.py` chạy trên
 `registry()` và toàn bộ `local/runs/*/qa_report.json`, không dùng aggregate candidate cũ.
 
 ### Audit evidence handoff cũ · 23/12/2026
@@ -306,7 +306,7 @@ mẫu số 209. Đã đối chiếu từng ID với report/fixture hiện có; t
 | Mode P0/manual | `RANKED-SUPER`, `TOURNAMENT-BRACKET`, `GE-BUG-007` | đã có probe/manual evidence, verdict giới hạn theo hash | giữ manual probe và chạy lại khi candidate/fixture đúng |
 | Môi trường P0 | `WIN10-2K`, `NET-M8` | PASS external | không nâng candidate exact; giữ hash/evidence riêng |
 | Item thiếu fixture | `ITEM-OXYGEN-RUNTIME`, `ITEM-NITRO-RUNTIME`, `ITEM-FUEL-RUNTIME`, `ITEM-HOLLOW-BOMB-RUNTIME`, `ITEM-COOKIE-ROLLER-RUNTIME` | NOT TESTED | ghim map/placement/oracle trước khi thêm recipe |
-| Plaza/shop manual | `PLAZA-SQUARE`, `SHOP-CATEGORIES`, `SHOP-TEXT`, `GE-BUG-016` | `PLAZA-SQUARE` PASS external; các ID Shop còn BLOCKED/NOT TESTED | giữ manifest Plaza; hoàn thiện category/text oracle rồi tự động hóa bounded |
+| Plaza/shop manual | `PLAZA-SQUARE`, `SHOP-CATEGORIES`, `SHOP-TEXT` | `PLAZA-SQUARE` và `GE-BUG-016` PASS external; các ID Shop còn BLOCKED/NOT TESTED | giữ manifest Plaza/gear; hoàn thiện category/text oracle rồi tự động hóa bounded |
 | Desktop/language | `VISUAL` | NOT TESTED | dùng Windows/desktop thật và golden ngôn ngữ tương ứng |
 | Desktop scale | `WINDOW-SCALE` | PASS external | đã có Windows 10 F11/resize evidence; không nâng candidate exact |
 | Gear/catalog | `GEAR-OWNER`, `GEAR-HORN`, `GE-BUG-001`, `GE-BUG-002`, `GE-BUG-004`, `GE-BUG-005`, `GE-BUG-006`, `GE-BUG-008`, `GE-BUG-009` | NOT TESTED | ghim SKU, tab, peer oracle rồi thêm recipe chung |
@@ -363,14 +363,34 @@ DB schema-19 tuyệt đối và chạy lại r3. KO r1 có đủ UI/lifecycle nh
 lại r2 PASS. Đây là sửa harness lifecycle, không phải sửa gameplay. Hai ID được
 test lần đầu và đóng PASS mới; không có blocker gameplay nào được giải quyết.
 
+### GE-BUG-016 · preserved peer gear evidence composition · 23/12/2026
+
+Đã kiểm tra lại `local/runs/qa1224-gear-peer-runtime-r2-standard/` thay vì
+retry route đã chạy. Report của `GEAR-PEER/1` ghi PASS với server
+`a61033c310f218713e78989fecf9d5384fc3b5cadab0030fe53a19458d64093f`, client
+`95d411566146a026d1d81bda3ef3a657be222588f985b1a276f79a55bbabf9b3`, DB
+`ba68f9ed06f581b2f908eba32e67f55a8a52ae8e5e1957935f7f4fe5beb6e190`, fixture
+`be37015ab6e233afe57194ecc464321661dd07a6ceb53ff93a00bf761f834b01` và refs
+`4a85d85caf29755fe6c064a6861b347fbc776b87b639cf813713c72026ce773b`. Codex đã
+duyệt tám crop ghép A/B (`badge0`–`badge3`) bằng mắt: peer nhìn thấy Badge
+`1600033` qua các trạng thái; `badge.json` ghim thêm IDDeco `1601029`, `1601030`,
+`1601031` và slot `217/218`; `room-gear.json` ghi chuỗi projection phòng;
+`before.json` và `after.json` giống nhau, không đổi ví hoặc túi. Manifest
+`local/runs/qa1224-gebug016-manifest-r1/manifest.json` (SHA
+`3817663d83603b4134b442b29d974c2ade74333d8f3618a54d9328a0c7294d50`) ghi rõ
+mapping acceptance, artifact hash và giới hạn. Đây là **PASS external** cho
+đường Badge/IDDeco/room peer đã quan sát; không nâng candidate exact, không
+bao phủ mọi SKU, Shop gating, thuê/hết hạn hoặc mọi loại trang trí. `GE-BUG-016`
+vẫn không có recipe tự động.
+
 ### Coverage tích lũy lịch sử theo ID duy nhất
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 103 | 103 | 0 | 0 | 0 | 0 |
-| P1 | 95 | 73 | 74 | 70 | 4 | 3 | 0 | 18 |
-| P2 | 11 | 8 | 8 | 7 | 1 | 1 | 0 | 2 |
-| **Tổng** | **209** | **179** | **185** | **180** | **5** | **4** | **0** | **20** |
+| P1 | 95 | 75 | 78 | 74 | 4 | 1 | 0 | 16 |
+| P2 | 11 | 8 | 9 | 8 | 1 | 1 | 0 | 1 |
+| **Tổng** | **209** | **181** | **190** | **185** | **5** | **2** | **0** | **17** |
 
 ### Verdict candidate exact hiện hành
 
