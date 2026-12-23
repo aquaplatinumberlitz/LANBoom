@@ -211,6 +211,22 @@ coverage lịch sử; chỉ giải quyết blocker fixture của candidate-next.
 exact `cb702136…` không đổi và không kế thừa PASS khác hash. Coverage batch:
 Monster/Boss co-op, Boss→Golem, host/guest loss, result/reward/DB lifecycle.
 
+### Boss exit lifecycle regression · `qa1231-boss-exit-candidate-next` · 23/12/2026
+
+Tiếp tục cùng fixture outfit Monster đã dùng cho Boss loss, chạy trong một phiên
+`unshare -Urn` với server `a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`,
+client `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
+`c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3` và fixture
+SHA `7d56b2f05ac70d0f48d49b7080a240ddbae02802256997cd240019516bbbd463`.
+`BOSS-EXIT-ROSTER` và `BOSS-EXIT-HOST` đều **PASS**: phía rời ở Boss không tái
+xuất/chồng sai trên Golem, phía còn lại giữ lifecycle hợp lệ; ảnh hai phía,
+action window, packet/events và DB đều khớp. Report SHA-256
+`36d7d97c5a9b167aa8970c52d63850fc90cdf385ba0e4e62b60db56602206d07`, events
+`d1d851d5de7b2fff447a35730d4af28ec5caf83de539f99b3bb2b6320d4c843d` (roster)
+và `f9b65d44ab497d56b5d2c5652136bc7d605e0438df0a5af32e87712af9b7202c`
+(host). Đây là regression có lý do sau khi sửa fixture Boss loss; **0 ID mới
+test lần đầu, 0 PASS ID mới**, không thay đổi bảng 209 hoặc candidate exact.
+
 ### Audit 30 ID chưa có recipe tự động · `registry()` · 23/12/2026
 
 `registry()` hiện có 30 ID chưa có recipe (5 P0, 22 P1, 3 P2), không thay đổi
