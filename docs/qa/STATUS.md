@@ -79,6 +79,25 @@ chính sách không trộn fixture hash. Blocker fixture của hai ID đã đư�
 quyết trong scope mở rộng; bước kế tiếp là gom chúng vào candidate nghiệm thu
 mới chỉ sau khi chạy lại các ca bị ảnh hưởng cùng fixture hash.
 
+### Monster outfit fixture mở rộng · `qa1231` · 23/12/2026
+
+Đối chiếu handoff cũ cho thấy DB đã có đúng ba món `monster456` ở slot 125/130/131
+cho player A. Tôi tạo bản sao QA của DB hiện hành, chép ba inventory/equipped row
+đó và dùng refs `four782` hiện hành để tránh lỗi visual oracle của refs cũ. DB mới
+SHA-256 `94fabc04dc9c45ec724776a93f9956cb20837ab1f8698b13f26cf9eaa0f2a924`,
+fixture JSON SHA-256 `7d56b2f05ac70d0f48d49b7080a240ddbae02802256997cd240019516bbbd463`;
+server/client/DB nền và refs được pin trong report.
+
+Lượt r1 với refs cũ giữ nguyên raw FAIL harness `A: expected lobby`; không quy lỗi
+gameplay. Retry r2 bằng Wine thật trong `unshare -Urn` đạt **PASS** cho cả
+`BOSS-EXIT-ROSTER` và `BOSS-LOSS-HOST`: actor roster, Boss → Golem, exit/loss,
+result, action window và DB settlement khớp. Report
+`local/runs/qa1231-monster-loss-outfit-current-r2/qa_report.json` SHA-256
+`f378c2a1d157a633b432e488adacd7059c87ed6ae2d7dc8138454e19af9b5c9f`, events
+`459318e727d20d9593ce2457651ccf35ac9452f43dc5b1f7e487bbe7d126dbe7` và
+`223c9e50f62afb02568f9cbe22b0d152d777818603426404a5487684258a9121`.
+Đây là fixture scope mới; candidate exact cũ không đổi và raw r1 vẫn được giữ.
+
 ### MAP-FIRST và MAP-EARLY refs blocker · `qa1231` · 23/12/2026
 
 Exact refs không có `ai_list`; runner gate mới ở commit `26e9f725` dừng cả `MAP-FIRST` và `MAP-EARLY`
@@ -404,8 +423,9 @@ tại `local/runs/qa1231-captain-six-idle-candidate-exact-r1/`. Đây là 1 ID P
 nguyên nhân: fixture exact chưa có ba món `monster456` ở slot 125/130/131 cho
 actor A trong oracle màu; report lần lượt tại
 `local/runs/qa1231-boss-loss-host-candidate-exact-r1/` và
-`local/runs/qa1231-boss-exit-roster-candidate-exact-r1/`. Giữ blocker cụ thể,
-không quy lỗi gameplay và không retry khi chưa có fixture/schema thay đổi.
+`local/runs/qa1231-boss-exit-roster-candidate-exact-r1/`. Giữ raw blocker cụ thể,
+không quy lỗi gameplay. Fixture đã được mở rộng và hai ca PASS ở mục Monster
+outfit phía trên; candidate exact cũ vẫn không đổi vì hash fixture khác.
 
 Đợt này không đăng ký ID mới; `PVE-BOSS`, `BOSS-WIN`, `BOSS-DEFEAT`, `SNOW-DEFEAT`,
 `BOSS-HOST-QUIT`, `BOSS-GUEST-QUIT`, `PVE-MOBS`, `PVP-SIX` và `CAPTAIN-SIX` là 9 ID được test lần đầu và
