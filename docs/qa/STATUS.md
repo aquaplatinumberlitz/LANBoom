@@ -116,6 +116,23 @@ không xóa hoặc ghi đè evidence cũ:
 Không có ID mới được đóng PASS và không thay đổi verdict candidate exact
 `53 PASS / 14 BLOCKED / 142 NOT TESTED`.
 
+### AI-DUO/AI-REPEAT candidate-next triage · 23/12/2026
+
+Đã dựng fixture QA-only `qa1231-ai-candidate-next-v2.json` (chmod 0600) từ
+DB schema-19 `qa1220-rank-f6-lv55-ledger.sqlite`, refs AI `ai501-refs.json`,
+client archive `qa1220-f6-stage/LANBoom-Linux.tar.gz` và server archive
+`qa1222-tournament-bind-v2.tar.gz` (server hash `a1354ff4…`). Preflight refs và
+môi trường đều PASS. Lượt Wine bounded gom `AI-DUO` và `AI-REPEAT` trong một
+session kết thúc **FAIL harness/fixture `AI result panel`** ở cả hai ca;
+report `local/runs/qa1231-ai-candidate-next-v2-preflight/qa_report.json`, SHA-256
+`e62bc71151518afe0f26a7144eea834b3a5b65b26882af2ea0b67806dfd4cdc5`.
+Raw events vẫn có các stream `196`, `159`, `175`, `180`, nhưng ảnh cuối đã về
+phòng trước khi result golden/award digits được quan sát. Vì vậy không ghi nhận
+PASS gameplay, không hạ verdict lịch sử đã PASS trên hash khác, và không nâng
+candidate exact; cần xác minh timing/result golden trên đúng package trước khi
+retry. Lượt đầu sai đường dẫn DB (`qa1231-ai-candidate-next-r1`) giữ nguyên raw
+NOT TESTED và không dùng làm verdict.
+
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
 khác candidate exact nên không tạo verdict mới.
