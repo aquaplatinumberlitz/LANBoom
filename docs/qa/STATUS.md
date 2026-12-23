@@ -3622,6 +3622,24 @@ ngoài report đủ điều kiện được thêm ở lớp lịch sử: `RANKED
 `TOURNAMENT-BRACKET` (`qa1219-tournament-win-chain-current-r8`, full chain +
 reconnect trên candidate lịch sử). Evidence mới không thay thế verdict hash khác.
 
+### Tối ưu kiểm kê theo candidate hash · 23/12/2026
+
+`tools/qa/inventory.py` hỗ trợ `--candidate candidate.json` để lọc report theo
+đúng `server`, `client`/`player`, `db` và `fixture` trước khi tính verdict. Bộ
+lọc dùng alias schema cũ nhưng so sánh giá trị tuyệt đối; evidence external chỉ
+được cộng vào coverage tích lũy, không được lọt vào verdict candidate. Vì vậy
+retry khác build không thể kế thừa PASS, và ca chưa xuất hiện trên candidate
+sẽ hiện `NOT TESTED` thay vì bị che bởi lịch sử. Regression `tools/test_run_qa.py`
+đã nâng lên 44/44 PASS. Lệnh kiểm nhanh:
+
+```text
+PYTHONPATH=tools python3 -m qa.inventory local/runs --candidate candidate.json --json candidate-inventory.json
+```
+
+Kiểm kê tích lũy vẫn giữ nguyên 209 ID, 179 recipe, 176 PASS, 5 FAIL,
+7 BLOCKED, 21 NOT TESTED (đã test 181); bảng trên không đổi mẫu số và không
+xóa verdict lịch sử.
+
 `MAP-EARLY` đã retry trên bundle hiện hành qua `qa1223-map-early-current-r1..r8`.
 Các lượt r1–r4 dừng ở cửa sổ early do runner chờ room golden; r5–r8 đã sửa
 runner để pre-position con trỏ, chờ `585` không chụp ảnh và bấm picker ngay.
