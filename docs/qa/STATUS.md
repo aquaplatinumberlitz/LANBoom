@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**35 PASS, 3 BLOCKED, 171 NOT TESTED**; ba mươi ba lượt P0/P1 multiplayer mới đã chạy đúng fixture,
+**36 PASS, 3 BLOCKED, 170 NOT TESTED**; ba mươi bốn lượt P0/P1 multiplayer mới đã chạy đúng fixture,
 không kế thừa PASS khác hash. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -40,10 +40,38 @@ không tạo thêm ID; PASS khác hash không được kế thừa.
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 103 | 98 | 34 | 34 | 0 | 3 | 0 | 66 |
+| P0 | 103 | 98 | 35 | 35 | 0 | 3 | 0 | 65 |
 | P1 | 95 | 73 | 1 | 1 | 0 | 0 | 0 | 94 |
 | P2 | 11 | 8 | 0 | 0 | 0 | 0 | 0 | 11 |
-| **Tổng** | **209** | **179** | **35** | **35** | **0** | **3** | **0** | **171** |
+| **Tổng** | **209** | **179** | **36** | **36** | **0** | **3** | **0** | **170** |
+
+### CAPTAIN-START candidate exact regression · `qa1231` · 23/12/2026
+
+`CAPTAIN-START` được chạy lại trên cùng candidate exact để xác nhận route Captain sau các lượt sáu người.
+Lượt r1 bị **BLOCKED harness** trước khi mở Wine vì shell bên ngoài giữ `.kr-wine-runtime.lock`, xung đột
+với khóa nonblocking của runner (`[Errno 11] Resource temporarily unavailable`). Report r1 được giữ nguyên;
+không quy lỗi gameplay. Sau khi bỏ khóa ngoài và để `tools/qa/wine.py` tự lấy lease, r2 PASS: hai client
+đến arena chơi được, thấy đủ hai leader, action window và DB đều hợp lệ.
+
+Report r2 `local/runs/qa1231-captain-start-candidate-exact-r2/qa_report.json` SHA-256
+`27e9950da27428ff6f3432603fd264eb81ae67fde156c665dd66586cde01680e`; coverage
+`478aba73b7ae308950de643ca595acc6d08fadf7ba8e2358020e5b7435bd5522`. Đây là **1 regression** có lý do
+xác nhận bản sửa cách lấy khóa và route P0; không tăng số ID PASS và không thay đổi mẫu số.
+
+### CAPTAIN-SIX-CONTACT candidate exact · `qa1231` · 23/12/2026
+
+`CAPTAIN-SIX-CONTACT` chạy Wine thật đủ sáu client trên Forest07, đúng server/client/DB/fixture
+candidate exact và refs đã ghim. D bắt đội trưởng đỏ A; probe đồng đội đỏ E trước khi đội trưởng vàng C bị loại;
+runner ghi hai lần captain elimination, sáu result/payment và hủy placement của đội đã thua. Không có retry
+được tính thêm ID. Verdict candidate exact **PASS**.
+
+Evidence report `local/runs/qa1231-captain-six-contact-candidate-exact-r1/qa_report.json` SHA-256
+`a50033460384863a0d934a79d097e21e0d01f6f543d1306142513254842fab0c`; coverage
+`462bbbf316244224ea4fdd0e2088721440b6429d77f841fb4bbc37ad157ee9f3`; proof sheet
+`343dc293c31e3fcced8abf1ed9eb8d2996a3336a92eb3275fe79943ce2d219b8`. Lượt chạy 227,04 giây,
+head `954c10dc`, runner `cfefa005`, server/client/DB/fixture giữ nguyên hash candidate exact ở đầu file.
+Đây là một ID P0 được test lần đầu và đóng PASS; coverage mode/map/lifecycle là Captain 2v2v2,
+Forest07, contact/elimination, sáu result và settlement.
 
 ### PVE-BOSS và BOSS-WIN candidate exact · `qa1231` · 23/12/2026
 
