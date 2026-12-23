@@ -18,7 +18,7 @@ Candidate exact hiện hành lọc theo server
 `1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
 `c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`, fixture
 `cb702136f9012e1c5e5a26985109854967f31de1d73f7041deadbc2ca8c17a0e` cho
-**49 PASS, 9 BLOCKED, 151 NOT TESTED** trên candidate exact; verdict dùng trạng thái mới nhất của từng ID,
+**51 PASS, 9 BLOCKED, 149 NOT TESTED** trên candidate exact; verdict dùng trạng thái mới nhất của từng ID,
 không kế thừa PASS khác hash. Sáu blocker mới đều được phân loại fixture/oracle/anchor cụ thể trong đợt này. Preflight VPS
 `qa1231-net-m8-vps-preflight-r1` chỉ xác nhận tiến trình server và hash quan sát
 `1259e65485f42382d32c4287d559c6b2a5dc45abe3a7578ad6362c4f7bb26249`; binary VPS
@@ -40,10 +40,21 @@ không tạo thêm ID; PASS khác hash không được kế thừa.
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 103 | 98 | 48 | 48 | 0 | 8 | 0 | 47 |
-| P1 | 95 | 73 | 1 | 1 | 0 | 1 | 0 | 93 |
+| P0 | 103 | 98 | 49 | 49 | 0 | 8 | 0 | 46 |
+| P1 | 95 | 73 | 2 | 2 | 0 | 1 | 0 | 92 |
 | P2 | 11 | 8 | 0 | 0 | 0 | 0 | 0 | 11 |
-| **Tổng** | **209** | **179** | **49** | **49** | **0** | **9** | **0** | **151** |
+| **Tổng** | **209** | **179** | **51** | **51** | **0** | **9** | **0** | **149** |
+
+### CAPTAIN-TRANSFER và PVP-CONTACT candidate exact · `qa1231` · 23/12/2026
+
+Gom hai ca cùng fixture bốn chỗ. `CAPTAIN-TRANSFER` (177,92 giây) và `PVP-CONTACT` (73,51 giây) đều
+PASS UI anchors, action window, transfer/contact packet và DB lifecycle trên Forest07. Đây là 1 ID P0 và
+1 ID P1 được test lần đầu trong candidate hiện hành; cả hai đóng PASS.
+
+Report gom lô `local/runs/qa1231-transfer-contact-candidate-exact-r1/qa_report.json` SHA-256
+`480fe9052e5edcc8b90b0772f987e7d146a5b811e0fa73d97f54b26a20235039`; coverage
+`b39886de52d62307ba8daa81448756eceb2ddb541c5a7bb981e529cd578d392e`; proof sheet
+`f2eeaed4fbff347a577804995558863d2efd4964b41991063a4f4d2306f72c29`.
 
 ### ITEM-SENSOR-USE candidate exact triage · `qa1231` · 23/12/2026
 
