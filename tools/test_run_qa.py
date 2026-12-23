@@ -54,6 +54,30 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(sum(result["total"][state] for state in STATES), 3)
         self.assertEqual(result["levels"]["P1"]["BLOCKED"], 1)
 
+    def test_inventory_candidate_filter_rejects_other_hash_and_external_pass(self):
+        from qa.inventory import inventory
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            def report(name, server, status):
+                run = root / name
+                run.mkdir()
+                (run / "qa_report.json").write_text(json.dumps({
+                    "identity": {"inputs": {"server": server, "client": "client-a", "db": "db-a"}},
+                    "fixture": "fixture-a",
+                    "cases": {"PVP-FOUR": {"status": status}},
+                }))
+            report("old", "server-old", "PASS")
+            report("current", "server-current", "BLOCKED")
+
+            out = inventory(root, [{"id": "PVP-FOUR", "status": "PASS"}],
+                            {"server": "server-current", "client": "client-a", "db": "db-a", "fixture": "fixture-a"})
+            row = next(r for r in out["rows"] if r["id"] == "PVP-FOUR")
+            self.assertEqual(out["reports"], 2)
+            self.assertEqual(out["candidate_reports"], 1)
+            self.assertEqual(row["history"], "BLOCKED")
+            self.assertEqual(row["statuses"], ["BLOCKED"])
+
     def test_captain_start_recipe_uses_host_team_and_host_start(self):
         source = (Path(__file__).resolve().parent / "qa" / "wine.py").read_text()
         branch = source.split('elif case.recipe == "captain-start":', 1)[1].split(
