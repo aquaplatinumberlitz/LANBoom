@@ -45,6 +45,17 @@ không tạo thêm ID; PASS khác hash không được kế thừa.
 | P2 | 11 | 8 | 0 | 0 | 0 | 0 | 0 | 11 |
 | **Tổng** | **209** | **179** | **36** | **36** | **0** | **3** | **0** | **170** |
 
+### CAPTAIN-TRANSFER-DROP candidate exact regression · `qa1231` · 23/12/2026
+
+`CAPTAIN-TRANSFER-DROP` chạy lại trên cùng fixture Captain 2P/bot để xác nhận host transfer sau các lượt
+Captain sáu người. Wine thật thu đủ UI anchors, action window và DB lifecycle; verdict vẫn **PASS** trên
+candidate exact. Đây là regression của một ID đã PASS cùng hash, không cộng thêm coverage ID.
+
+Report `local/runs/qa1231-captain-transfer-drop-candidate-exact-r1/qa_report.json` SHA-256
+`73a28caf445c09ce2ebebf73fee90a2edb7574cea262a347e96bf04df0a2c7d3`; coverage
+`46c30561645083e5b0dbe7181d30c2c0c7eb3f2db8d38efbbdf9e16fb4bca46e`. Lượt chạy 208,13 giây,
+được thực hiện để xác nhận route sau thay đổi harness và giữ regression liên quan P0.
+
 ### CAPTAIN-START candidate exact regression · `qa1231` · 23/12/2026
 
 `CAPTAIN-START` được chạy lại trên cùng candidate exact để xác nhận route Captain sau các lượt sáu người.
