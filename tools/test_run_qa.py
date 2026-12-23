@@ -144,6 +144,27 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(missing[0]["key"], "unshare")
         self.assertIn("Operation not permitted", missing[0]["reason"])
 
+    def test_room_list_detection_distinguishes_lobby_shell(self):
+        from qa.actions import room_list_visible
+
+        from PIL import Image
+
+        shell = Image.new("RGB", (800, 600), (0, 62, 166))
+        room = shell.copy()
+        for x in range(220, 350):
+            for y in range(65, 110):
+                room.putpixel((x, y), (54, 202, 253))
+        self.assertFalse(room_list_visible(shell))
+        self.assertTrue(room_list_visible(room))
+
+    def test_create_uses_shared_room_button_coordinate(self):
+        source = (Path(__file__).resolve().parent / "qa" / "actions.py").read_text()
+        branch = source.split("def create(", 1)[1].split("def hold(", 1)[0]
+        self.assertIn("self.hover(288, 68)", branch)
+        self.assertIn("self.click(288, 80)", branch)
+        self.assertIn("self.click(288, 89)", branch)
+        self.assertIn("compact create", branch)
+
     def test_captain_start_recipe_uses_host_team_and_host_start(self):
         source = (Path(__file__).resolve().parent / "qa" / "wine.py").read_text()
         branch = source.split('elif case.recipe == "captain-start":', 1)[1].split(

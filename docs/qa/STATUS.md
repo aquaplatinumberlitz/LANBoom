@@ -5620,3 +5620,23 @@ SHA-256 `a04dcdc9b458af97491f270477f8d849770239e488d4699cd017bbd7417d2503`.
 Không chạy lại bounded route nếu chưa có schema/oracle mới; bước tiếp theo là
 bổ sung fixture record rồi chạy full bracket. Kiểm kê vẫn 209 ID, 179 recipe,
 176 PASS, 5 FAIL, 7 BLOCKED, 21 NOT TESTED, đã test 181.
+
+### Tournament relaunch control r18 · 23/12/2026
+
+`qa1230-tournament-full-current-r18` chạy lại bằng Wine thật trong namespace
+`unshare -Urn`, server archive SHA-256
+`a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`, client
+`a94eb884108577b3f8e01319bc427fa93b8f23d2cdbfd72b70e3c75da4f88cb3`, pack
+`0226419340b7c897a71cb329dde9d0794bffc0523c79c86290ff2a3a7589afd1`, DB
+`c2c55f003dc5db65746a38106de1bde6edc5741ed73dbb4314f802f8e6e3d4c3`.
+Sau khi relaunch cả hai client giữa mỗi vòng, ba vòng control đều thu
+`196 → 175 → 180`, nhưng sidecar kết thúc `round_stage=1`,
+`champion_name=NULL`, `rewarded=0`; route này thực tế quay vào phòng PvP
+thường và không được tournament record nhận. Giữ `TOURNAMENT-BRACKET`
+**BLOCKED fixture/route**, không nâng PASS từ packet hoặc ảnh result của phòng
+thường. Evidence `result.json` SHA-256
+`5610002ffdbb9e36918801251704612e0ace58537fb6dd85245b567181517ec2`,
+`build.json` SHA-256 `64d3b56bdba729e7e4abcb928f8a9471ed90fad0d40e1714fc5be45ecead4290`,
+raw tại `local/runs/qa1230-tournament-full-current-r18/`. Không lặp route này
+cho tới khi có fixture/oracle tournament thật; chuyển công sức sang P0 độc lập
+để tránh đốt thời gian vào retry không tăng coverage.

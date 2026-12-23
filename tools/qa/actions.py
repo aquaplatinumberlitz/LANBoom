@@ -20,6 +20,25 @@ def wait(predicate, deadline, label):
     raise TimeoutError(label)
 
 
+def room_list_visible(frame):
+    """Detect the rendered room-list rail without relying on a new golden.
+
+    The lobby background and the room-list overlay share the same toolbar, but
+    only the overlay paints the cyan ``TẠO PHÒNG`` rail around (220..350,65..110)
+    on the 800x600 game surface.  This bounded color check keeps create/join
+    deterministic after returning from a result panel.
+    """
+    # Sampling every fourth pixel is enough for this solid rail and avoids a
+    # full 5,850-pixel scan on every create attempt.  Keep a small absolute
+    # hit threshold so anti-aliasing or a partially painted frame cannot pass.
+    hits = 0
+    for y in range(65, 110, 4):
+        for x in range(220, 350, 4):
+            _r, g, b = frame.getpixel((x, y))
+            hits += g > 150 and b > 200
+    return hits >= 20
+
+
 def award_xp(won, level, *, first=None):
     """The local EXP percentage uses the recipient's level before the round."""
     key = "award_B_xp" if won else "award_A_xp"
@@ -596,8 +615,34 @@ class Client:
         if sum((coop, monster, captain)) > 1:
             raise ValueError("select a single room type")
         self.screen("lobby")
-        self.click(288, 89)
-        self.screen("choose")
+        if not room_list_visible(self.frame()):
+            # Returning from result/room leaves the lobby shell visible while
+            # the room-list overlay is closed. Open it explicitly instead of
+            # clicking the hidden create-room coordinate.
+            self.click(580, 35)
+            wait(lambda: room_list_visible(self.frame()), self.until(8),
+                 f"{self.name}: room list")
+            self.snap("room-list-open")
+        # The room-list panel has two valid vertical layouts: the compact one
+        # puts the button near y=68, while the legacy one uses y=89. Try the
+        # compact hitbox first and fall back only when the choose panel does
+        # not render; this avoids an extra blind click in the common path.
+        # Hovering the compact rail can expand the panel by ~20 px. Give that
+        # animation a bounded settle window, then click the post-expansion
+        # center instead of releasing at the pre-expansion coordinate.
+        self.hover(288, 68)
+        time.sleep(0.45)
+        self.click(288, 80)
+        try:
+            frame = wait(
+                lambda: (self.frame() if self.visible("choose") else None),
+                self.until(4),
+                f"{self.name}: compact create",
+            )
+            self.snap("choose", frame)
+        except TimeoutError:
+            self.click(288, 89)
+            self.screen("choose")
         start = self.batch.mark(self.name, "create")
         # KR remembers the last mode even after the room is destroyed.
         if captain:
