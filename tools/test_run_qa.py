@@ -189,6 +189,36 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(missing[0]["key"], "unshare")
         self.assertIn("Operation not permitted", missing[0]["reason"])
 
+    def test_pve_hero_static_gate_keeps_missing_semantics_explicit(self):
+        from qa.pve_hero import build_from_paths, build_readiness
+
+        census = {"build": "KR00967", "maps": [{
+            "name": "CAhero01", "family": "CAhero", "category": "rpg",
+            "parse": "exact", "scripted": True,
+            "script_tags": ["mapscript", "mapscriptoption"],
+            "width": 15, "height": 13, "spawns": 8,
+            "drops": [["Item/ItemBomb", 1000]],
+        }]}
+        catalog = {"families": [{"family": "CAhero", "maps": {"exact": ["CAhero01"]}}]}
+        matrix = {"maps": [{"name": "CAhero01", "parse": "exact", "has_script": "yes"}]}
+        probe = {"runs": [{"map": "CAhero01", "map_code": 94, "status": "ok",
+                            "run": "r5d-f2modes/CAhero01"}]}
+        report = build_readiness(census, catalog, matrix, probe)
+        self.assertEqual(report["static_fixture_status"], "PASS")
+        self.assertFalse(report["runtime_ready"])
+        self.assertEqual(report["missing_oracle"], [
+            "objective", "target_set", "completion_trigger", "settlement_and_relogin"
+        ])
+        root = Path(__file__).resolve().parents[1]
+        pinned = build_from_paths(
+            root / "docs/content/census.json",
+            root / "docs/evidence/content/f3-pve-catalog.json",
+            root / "docs/evidence/content/f3-script-authority-matrix.json",
+            root / "docs/evidence/item-families/f2-wine-probe-r5.json",
+        )
+        self.assertEqual(pinned["static_fixture"]["map_code"], 94)
+        self.assertEqual(pinned["missing_oracle"], report["missing_oracle"])
+
     def test_room_list_detection_distinguishes_lobby_shell(self):
         from qa.actions import room_list_visible
 

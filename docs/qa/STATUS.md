@@ -16,6 +16,26 @@ Invariant kiểm tra từ `tools/qa/inventory.py`: `103+95+11=209`,
 với hash server `a1354ff4…`, client `1cec7ae3…`, DB `c2c55f00…` và fixture
 `cb702136…`; lượt mới dùng package khác nên không kế thừa verdict candidate.
 
+### PVE-HERO static fixture gate · `qa1224` · 24/12/2026
+
+Đã chọn `PVE-HERO` làm ca Monster/map P1 kế tiếp và chạy kiểm tĩnh có giới
+hạn, không mở Wine vì acceptance semantic chưa đủ. Tool mới
+`tools/qa/pve_hero.py` đối chiếu census KR, F3 catalog/matrix và probe
+`r5d-f2modes/CAhero01`; report `local/runs/qa1224-pve-hero-static-r1/readiness.json`
+(SHA-256 `031c7671e0423056c78260ad48eb01d0d6a9fb274020d189c861fc77d639b9be`)
+ghim map exact/scripted `CAhero01`, kích thước `15x13`, 8 spawn, 23 dòng drop,
+mã map `94` và room-start runtime `ok`. Regression
+`test_pve_hero_static_gate_keeps_missing_semantics_explicit` PASS.
+
+Gate hiện nêu rõ bốn phần còn thiếu: `objective`, `target_set`,
+`completion_trigger`, `settlement_and_relogin`. Đây là thiếu oracle KR và
+đường chơi mục tiêu, không phải lỗi harness; không thêm recipe hay chạy Wine,
+không chuyển `PVE-HERO` thành PASS/FAIL. Quyết định giữ `NOT TESTED` nằm ở
+`local/runs/qa1224-pve-hero-static-r1/decision.json`; inventory audit cùng lô
+vẫn là 209 đăng ký / 186 recipe / 196 đã test / 191 PASS / 5 FAIL / 13 NOT
+TESTED. Chỉ mở recipe khi có target list, điều kiện hoàn tất và receipt thắng
+hoặc thua sau relogin trên đúng package.
+
 ### Open-P1 triage after `91b26d1b` · 24/12/2026
 
 Đã đọc lại inventory và toàn bộ open-ID audit sau commit `91b26d1b`. Lô này
