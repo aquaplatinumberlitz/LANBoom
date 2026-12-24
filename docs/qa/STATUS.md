@@ -71,6 +71,24 @@ semantic PASS từ packet. `ITEM-BOND-TRAP-RUNTIME` giữ FAIL lịch sử/ca m�
 không bị ghi đè. Inventory vẫn 209 đăng ký, 186 recipe, 196 đã test, 191 PASS,
 5 FAIL, 13 NOT TESTED; không phát hành.
 
+### GE-BUG-001/002 Coloring readiness gate · `qa1231` · 24/12/2026
+
+Đã ghim contract golden `GE-MODE-036` (`CColoringComponent`, room mode 36,
+game type 149, respawn bắt buộc) với hai map đại diện trong catalog package
+hiện tại: `Coloring01` code 213 và `Fm_Coloring03` code 301, đều geometry
+15x13 với 4 spawn. Tool mới `tools/qa/f2_coloring.py` từ chối thiếu map,
+sai mã/kích thước/spawn hoặc golden sai identity; regression mới cùng
+`tools.test_run_qa` đạt 65/65.
+
+Readiness report `local/runs/qa1231-f2-coloring-readiness-r1/readiness.json`
+(SHA-256 `ce381cdc5b06ec8582cee9878070e9e124bf9ece1a3ce43b9a91f4c9cdd9936a`)
+đặt `static_fixture_status=PASS` nhưng `runtime_ready=false`. Bốn oracle còn
+thiếu là `respawn_after_bomb`, `paint_block_obstacle`,
+`tile_score_and_timeout_tie` và `result_reward_and_relogin`; vì vậy chưa thêm
+recipe hoặc chạy Wine cho `GE-BUG-001`/`GE-BUG-002`, không suy semantic PASS từ
+map presence, packet layout hoặc evaluator tĩnh. Inventory vẫn 209 đăng ký,
+186 recipe, 196 đã test, 191 PASS, 5 FAIL, 13 NOT TESTED; không phát hành.
+
 ### F2 Baseball/Kart fail-closed guard · `qa1226` · 24/12/2026
 
 Kiểm tra tiếp `GE-BUG-004` cho thấy `room/f2_special.rs` còn gom

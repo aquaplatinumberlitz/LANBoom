@@ -293,6 +293,33 @@ class RunnerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "fixed floor mismatch"):
             validate_bond_fixture(fixture, dict(metadata, fixed_floor=[11, 1, 225]))
 
+    def test_coloring_readiness_pins_golden_and_both_map_variants(self):
+        from qa.f2_coloring import build_readiness
+
+        catalog = {"maps": {
+            name: {**values, "geometry": "PASS"}
+            for name, values in {
+                "Coloring01": {"code": 213, "width": 15, "height": 13, "spawns": 4},
+                "Fm_Coloring03": {"code": 301, "width": 15, "height": 13, "spawns": 4},
+            }.items()
+        }}
+        golden = {"modes": [{
+            "id": "GE-MODE-036", "room_mode_id": 36,
+            "component": "CColoringComponent (0x637910, game_type=149)",
+            "status": "CONFIRMED", "respawn": True,
+            "codex_test": "Coloring01 & Fm_Coloring03: nổ bóng phải hồi sinh",
+            "pass_fail": "FAIL nếu Fm_Coloring03 rơi về PvP thường",
+            "win_condition": "Hết giờ đội tô nhiều ô màu hơn thắng",
+            "lanboom_divergence": "obstacle and score FAIL",
+        }]}
+        report = build_readiness(catalog, golden)
+        self.assertEqual(report["static_fixture_status"], "PASS")
+        self.assertFalse(report["runtime_ready"])
+        self.assertEqual(report["maps"]["Fm_Coloring03"]["code"], 301)
+        self.assertIn("respawn_after_bomb", report["missing_oracle"])
+        with self.assertRaisesRegex(FileNotFoundError, "Fm_Coloring03"):
+            build_readiness({"maps": {"Coloring01": catalog["maps"]["Coloring01"]}}, golden)
+
     def test_f2_mode_readiness_pins_representatives_without_runtime_pass(self):
         from qa.f2_modes import build_readiness
 
