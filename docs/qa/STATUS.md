@@ -16,6 +16,21 @@ Invariant kiểm tra từ `tools/qa/inventory.py`: `103+95+11=209`,
 với hash server `a1354ff4…`, client `1cec7ae3…`, DB `c2c55f00…` và fixture
 `cb702136…`; lượt mới dùng package khác nên không kế thừa verdict candidate.
 
+### GE-BUG-008 StageClear packaging fix · `qa1224` · 24/12/2026
+
+Đã sửa commit `e981212e07b59afae0ecf945d47c632ebb2da391`: full-game pack giờ
+ghi `stage_clear_maps` **chỉ** khi catalog có đủ hai map và đúng mã đã được ghim
+qua runtime `MonWarsBBR (774) → MonGolem01 (501)`, với `boss_object_id=0` và
+HP `10 → 1`. Codex tự duyệt quyết định oracle/fixture này theo bằng chứng đã có
+và ghi lại tại `local/runs/qa1224-stageclear-pack-r1/decision.json` (SHA-256
+`5323677fe6478f4c279ba6c2b7bca72655caeddb64d96aacdb0fbe0a16cf9e49`). Không
+suy ra các chuỗi Monster khác; nếu thiếu map hoặc mã không khớp thì không phát
+`stage_clear_maps`. Regression `tools/test_kr_pack_config.py` 34/34, toàn bộ
+`tools.test_run_qa` 56/56 và Rust StageClear 5/5 đều PASS. Đây là sửa packaging,
+chưa nâng verdict runtime: cần build archive mới rồi chạy Wine hai client để
+kiểm anger phase, `196 → 175 → 180`, chuyển màn và relogin. Candidate exact và
+mọi FAIL/BLOCKED lịch sử giữ nguyên; mẫu số vẫn 209.
+
 ### GE-BUG-011 package preflight follow-up · `qa1224` · 24/12/2026
 
 Đã chạy preflight bounded với fixture Dragoni schema-19 hiện có. Archive thử
