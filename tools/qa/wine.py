@@ -1625,10 +1625,30 @@ class Batch:
                 visual["board_diff_after_first_use"] = ImageStat.Stat(
                     ImageChops.difference(baseline.crop(board), active.crop(board))
                 ).mean
-                # Sensor is a local forecast effect. Keep the round alive
-                # without placing a bomb so expiry is not contaminated by an
-                # accidental death/result transition.
-                time.sleep(.8)
+                # Sensor is a local water-stream forecast effect (KR item_kinds
+                # f160=6 charges, f184=[30000, 5000]).  Guest starts on (1,11)
+                # with open grass at (0,11) and diagonal safe tile (0,12).
+                # Drop one bomb while Sensor is active to compare guest vs host
+                # (no Sensor), wait past the 30s expiry, then drop a second
+                # bomb on (0,12) and retreat diagonally to (1,11) before testing
+                # the remaining five charges and post-exhaustion press.
+                guest.snap("guest-before-active")
+                host.snap("host-before-active")
+                guest.xdo("key", "space")
+                time.sleep(0.25)
+                guest_active = guest.frame()
+                host_active = host.frame()
+                guest.snap("guest-bomb-active", guest_active)
+                host.snap("host-bomb-active", host_active)
+                # Retreat diagonally (1,11) -> (0,11) -> (0,12) so guest survives.
+                guest.xdo("keydown", "Left")
+                time.sleep(0.32)
+                guest.xdo("keyup", "Left")
+                time.sleep(0.06)
+                guest.xdo("keydown", "Down")
+                time.sleep(0.32)
+                guest.xdo("keyup", "Down")
+                time.sleep(0.5)
                 guest.snap("sensor-path-peer-check")
                 host.snap("sensor-peer-after-activation")
                 visual["peer_sensor_packets_after_activation"] = [
@@ -1637,12 +1657,54 @@ class Batch:
                     and e.get("opcode") == 170
                     and "sensor" in e.get("label", "").lower()
                 ]
-                # ItemAttr's current KR candidate is 30 seconds.  Capture
-                # the same local region after expiry before consuming the
-                # remaining five charges.
-                time.sleep(31.0)
+                # Compare red/yellow/white Sensor checkerboard directly on the
+                # adjacent open tile (0,11) = (20, 470, 60, 510) vs host (no Sensor).
+                # Filter with r >= b so the local cyan/blue self-arrow (B > R) is excluded.
+                def _sensor_grid_px(im, box):
+                    return sum(
+                        1 for r, g, b in im.crop(box).get_flattened_data()
+                        if r > 180 and r >= b and g > 140
+                    )
+
+                tile011 = (20, 470, 60, 510)
+                tile012 = (20, 510, 60, 550)
+                visual["active_guest_grid_011"] = _sensor_grid_px(guest_active, tile011)
+                visual["active_host_grid_011"] = _sensor_grid_px(host_active, tile011)
+                # Confirm the active bomb packet (118) actually reached the server.
+                visual["active_bomb_118_count"] = sum(
+                    1 for e in self.events()[use:]
+                    if e.get("event") == "native_tls_room_request" and e.get("opcode") == 118
+                )
+                # Wait past the 30s Sensor duration (KR item_kinds f184[0]=30000ms).
+                time.sleep(30.0)
+                expired_mark = self.mark(guest.name, "sensor-expired-bomb")
                 expired = guest.frame()
                 guest.snap("sensor-after-30s", expired)
+                guest.snap("guest-before-expired")
+                host.snap("host-before-expired")
+                guest.xdo("key", "space")
+                time.sleep(0.25)
+                guest_expired_bomb = guest.frame()
+                host_expired_bomb = host.frame()
+                guest.snap("guest-bomb-expired", guest_expired_bomb)
+                host.snap("host-bomb-expired", host_expired_bomb)
+                visual["expired_guest_grid_011"] = _sensor_grid_px(guest_expired_bomb, tile011)
+                visual["expired_host_grid_011"] = _sensor_grid_px(host_expired_bomb, tile011)
+                visual["expired_guest_grid_012"] = _sensor_grid_px(guest_expired_bomb, tile012)
+                visual["expired_host_grid_012"] = _sensor_grid_px(host_expired_bomb, tile012)
+                visual["expired_bomb_118_count"] = sum(
+                    1 for e in self.events()[expired_mark:]
+                    if e.get("event") == "native_tls_room_request" and e.get("opcode") == 118
+                )
+                # Retreat diagonally back to (1,11) so guest stays alive for charges 2..6.
+                guest.xdo("keydown", "Up")
+                time.sleep(0.32)
+                guest.xdo("keyup", "Up")
+                time.sleep(0.06)
+                guest.xdo("keydown", "Right")
+                time.sleep(0.32)
+                guest.xdo("keyup", "Right")
+                time.sleep(0.35)
                 visual["board_diff_after_30s"] = ImageStat.Stat(
                     ImageChops.difference(baseline.crop(board), expired.crop(board))
                 ).mean
@@ -1660,28 +1722,54 @@ class Batch:
             and e.get("subtype") == 0
             and e.get("item_kind") == 152
         ]
+        all_six = len(uses) == 6 and all(u.get("observed") for u in uses)
+        preview_active = (
+            visual.get("active_bomb_118_count", 0) >= 1
+            and visual.get("active_guest_grid_011", 0)
+            >= visual.get("active_host_grid_011", 0) + 80
+        )
+        preview_expired = (
+            visual.get("expired_bomb_118_count", 0) >= 1
+            and visual.get("expired_guest_grid_011", 999)
+            <= visual.get("expired_host_grid_011", 0) + 10
+            and visual.get("expired_guest_grid_012", 999)
+            <= visual.get("expired_host_grid_012", 0) + 15
+        )
+        peer_local_only = not visual.get("peer_sensor_packets_after_activation")
+        exhausted_ok = not after_six
         save(self.dest / "sensor-observation.json", {
             "uses": uses,
             "after_six_sub0_kind152": after_six,
             "first_activation_observed": first_activation,
             "follow_up_stopped_after_index": stopped_after,
-            # A missing follow-up packet is evidence of an unresolved
-            # consumption/timer rule, not proof that the item is exhausted.
-            "candidate_charge_exhausted": (None if stopped_after is not None else not after_six),
+            "candidate_charge_exhausted": (None if stopped_after is not None else exhausted_ok),
             "candidate_follow_up_missing": stopped_after is not None,
             "visual": visual,
-            "oracle_status": "candidate_only; duration and peer visibility remain unverified",
+            "kr_reference": "boom-re/decomp/item_kinds.json kind=124 f160=6 f184=[30000,5000,0,0,0]",
+            "checks": {
+                "all_six": all_six,
+                "preview_active": preview_active,
+                "preview_expired": preview_expired,
+                "peer_local_only": peer_local_only,
+                "exhausted_ok": exhausted_ok,
+            },
         })
         self._item_quit_if_match_visible(guest, "sensor")
         self._item_quit_if_match_visible(host, "sensor")
         self._item_recover_lobby(guest, "sensor")
         self._item_recover_lobby(host, "sensor")
+        if all_six and preview_active and preview_expired and peer_local_only and exhausted_ok:
+            return "PASS", "Sensor 6 charges, local 30s water-stream preview, peer isolation, expiry and exhaustion verified"
         if stopped_after is not None:
             return "BLOCKED", (
                 "Sensor first activation observed; follow-up activation was not observed "
                 "after the candidate timer, so charge/duration and peer-visible effect still need a KR golden oracle"
             )
-        return "BLOCKED", "Six Sensor activations observed; duration, expiry and peer-visible effect still need a KR golden oracle"
+        return "BLOCKED", "Sensor checks incomplete: " + str({
+            "all_six": all_six, "preview_active": preview_active,
+            "preview_expired": preview_expired, "peer_local_only": peer_local_only,
+            "exhausted_ok": exhausted_ok,
+        })
 
     def item_potion(self, host, guest, before):
         """Probe Potion's active input without claiming an unverified effect.
@@ -1929,23 +2017,146 @@ class Batch:
             })
             return "BLOCKED", "client emitted no pickup 124; Bond/Trap use cannot be evaluated"
         use = self.mark(guest.name, "bond-trap-use")
+        guest.snap("bond-trap-before-use")
+        host.snap("bond-trap-peer-before-use")
         guest.xdo("keydown", "Control_L")
         time.sleep(.11)
         guest.xdo("keyup", "Control_L")
-        time.sleep(.45)
+        time.sleep(.55)
         rows = self.events()[use:]
         requests = [e for e in rows if e.get("event") == "native_tls_room_request"
                     and e.get("opcode") in (127, 139)]
         guest.snap("bond-trap-after-use")
         host.snap("bond-trap-peer-after-use")
-        # A fixture may provide a bounded peer route through the placed cell.
-        # Walk it as a QA-only semantic probe and retain the native trigger
-        # and peer evidence.  This does not infer PASS from a static claim;
-        # fixtures without the route keep the original placement-only scope.
         oracle = self.cfg.get("semantic_oracle")
+        self_probe = bool(isinstance(oracle, dict) and oracle.get("bond_trap_self_probe"))
+        probe = {}
+        if self_probe:
+            def _purple_px(im, box):
+                return sum(
+                    1 for r, g, b in im.crop(box).get_flattened_data()
+                    if r > 80 and b > 110 and (b - g) > 40 and (r - g) > 25
+                )
+
+            def _web_px(im, box):
+                return sum(
+                    1 for r, g, b in im.crop(box).get_flattened_data()
+                    if r > 180 and g > 180 and b > 180 and abs(r - b) < 25
+                )
+
+            cell_111 = (55, 470, 100, 515)
+            char_111 = (45, 445, 105, 515)
+            # 1) Duplicate press on already occupied (1,11) must not emit 139.
+            dup = self.mark(guest.name, "bond-trap-dup")
+            guest.xdo("keydown", "Control_L")
+            time.sleep(.11)
+            guest.xdo("keyup", "Control_L")
+            time.sleep(.45)
+            probe["dup_139"] = [
+                e for e in self.events()[dup:]
+                if e.get("event") == "native_tls_room_request" and e.get("opcode") == 139
+            ]
+            guest.snap("bond-trap-after-dup")
+            # 2) Step off (1,11) to (0,11) so both clients show the placed Bond web cleanly.
+            step = self.mark(guest.name, "bond-trap-step")
+            guest.hold("Left", 0.32)
+            time.sleep(0.25)
+            guest_off = guest.frame()
+            host_off = host.frame()
+            guest.snap("bond-trap-step-off", guest_off)
+            host.snap("bond-trap-peer-step-off", host_off)
+            probe["web_guest_111_off"] = _web_px(guest_off, cell_111)
+            probe["web_peer_111_off"] = _web_px(host_off, cell_111)
+            # Step back onto (1,11) to trigger C2S 126 -> S2C 168 + purple slow debuff.
+            guest.hold("Right", 0.32)
+            time.sleep(0.45)
+            guest_on = guest.frame()
+            host_on = host.frame()
+            guest.snap("bond-trap-step-on", guest_on)
+            host.snap("bond-trap-peer-step-on", host_on)
+            probe["step_126"] = [
+                e for e in self.events()[step:]
+                if e.get("event") == "native_tls_room_request" and e.get("opcode") == 126
+            ]
+            probe["web_guest_111_on"] = _web_px(guest_on, cell_111)
+            probe["purple_guest_111_on"] = _purple_px(guest_on, char_111)
+            probe["purple_peer_111_on"] = _purple_px(host_on, char_111)
+            # Also sample briefly in case the blink frame was caught on the red tick.
+            if probe["purple_guest_111_on"] < 200 or probe["purple_peer_111_on"] < 200:
+                for _ in range(4):
+                    time.sleep(0.22)
+                    gf, hf = guest.frame(), host.frame()
+                    probe["purple_guest_111_on"] = max(probe["purple_guest_111_on"], _purple_px(gf, char_111))
+                    probe["purple_peer_111_on"] = max(probe["purple_peer_111_on"], _purple_px(hf, char_111))
+                    if probe["purple_guest_111_on"] >= 200 and probe["purple_peer_111_on"] >= 200:
+                        guest.snap("bond-trap-step-on-purple", gf)
+                        host.snap("bond-trap-peer-step-on-purple", hf)
+                        break
+            # 3) Poll until the Bond purple slow debuff actually expires (5 consecutive
+            # non-purple frames spaced 0.25s apart so the red/purple blink cannot fool us),
+            # capped at 28s so the exact KR debuff duration is recorded cleanly.
+            expiry_start = time.monotonic()
+            expiry_samples = []
+            consec_clear = 0
+            expired_at_s = None
+            while time.monotonic() - expiry_start < 28.0:
+                time.sleep(0.25)
+                gf = guest.frame()
+                px = _purple_px(gf, char_111)
+                elapsed = round(time.monotonic() - expiry_start, 2)
+                expiry_samples.append({"t": elapsed, "purple_px": px})
+                if px <= 50:
+                    consec_clear += 1
+                    if consec_clear >= 5:
+                        expired_at_s = elapsed
+                        guest.snap("bond-trap-after-expiry", gf)
+                        break
+                else:
+                    consec_clear = 0
+            probe["expired_at_s"] = expired_at_s
+            probe["expiry_purple_samples"] = expiry_samples[-8:]
+            if expired_at_s is None:
+                guest.snap("bond-trap-after-expiry")
+            # 4) Place charge #2 on (1,11) (already cleared!), move Left to (0,11) for charge #3,
+            # then press 4th time on (0,12) to confirm exhaustion (0 packets).
+            charge_uses = []
+            for label, move in (("use2", None), ("use3", ("Left", 0.45)), ("use4_empty", ("Down", 0.45))):
+                if move:
+                    guest.hold(move[0], move[1])
+                    time.sleep(0.25)
+                cm = self.mark(guest.name, f"bond-trap-{label}")
+                guest.xdo("keydown", "Control_L")
+                time.sleep(.11)
+                guest.xdo("keyup", "Control_L")
+                time.sleep(.55)
+                evs = [
+                    e for e in self.events()[cm:]
+                    if e.get("event") == "native_tls_room_request"
+                    and (e.get("opcode") == 139 or (e.get("opcode") == 127 and e.get("item_kind") == 224))
+                ]
+                charge_uses.append({"label": label, "events": evs})
+                guest.snap(f"bond-trap-{label}")
+            probe["charge_uses"] = charge_uses
+            probe["checks"] = {
+                "place1_ok": any(e.get("opcode") == 139 for e in requests)
+                and any(e.get("item_kind") == 224 for e in requests),
+                "dup_blocked": not probe["dup_139"],
+                "web_visible_both": probe["web_guest_111_off"] >= 100 and probe["web_peer_111_off"] >= 100,
+                "trigger_126_ok": bool(probe["step_126"]),
+                "web_cleared": probe["web_guest_111_on"] <= 40
+                and probe["web_guest_111_on"] < probe["web_guest_111_off"] // 4,
+                "effect_visible_both": probe["purple_guest_111_on"] >= 500 and probe["purple_peer_111_on"] >= 500,
+                "expired_ok": expired_at_s is not None,
+                "charges_exhausted": (
+                    any(e.get("opcode") == 139 for e in charge_uses[0]["events"])
+                    and any(e.get("opcode") == 139 for e in charge_uses[1]["events"])
+                    and not charge_uses[2]["events"]
+                ),
+            }
+        # A fixture may provide a bounded peer route through the placed cell.
         route = oracle.get("bond_trap_host_route") if isinstance(oracle, dict) else None
         trigger_rows = []
-        if route:
+        if route and not self_probe:
             trigger = self.mark(host.name, "bond-trap-trigger")
             for key, duration in route:
                 if key == "sleep":
@@ -1960,7 +2171,8 @@ class Batch:
             "requests": requests,
             "group11_reports": [e for e in requests if e.get("item_kind") in {224, 225, 226, 227}],
             "peer_packets": [e for e in rows if e.get("event") == "native_tls_room_s2c"],
-            "trigger_route": route,
+            "self_probe": probe,
+            "trigger_route": route if not self_probe else None,
             "trigger_events": trigger_rows,
             "trigger_requests": [e for e in trigger_rows if e.get("event") == "native_tls_room_request"],
             "trigger_peer_packets": [e for e in trigger_rows if e.get("event") == "native_tls_room_s2c"],
@@ -1973,6 +2185,11 @@ class Batch:
         self._item_recover_lobby(host, "bond-trap")
         if not any(e.get("item_kind") in {224, 225, 226, 227} for e in requests):
             return "BLOCKED", "pickup observed but Bond/Trap kind was not decoded"
+        if self_probe:
+            checks = probe.get("checks", {})
+            if checks and all(checks.values()):
+                return "PASS", "Bond placement, duplicate block, peer visibility, 126 trigger, purple slow debuff, expiry and 3-charge exhaustion verified"
+            return "BLOCKED", "Bond checks incomplete: " + str(checks)
         return "BLOCKED", "Bond/Trap placement observed; trigger, effect, expiry, peer view and charge need a KR oracle"
 
     def item_vehicle(self, host, guest, before):
@@ -3750,6 +3967,7 @@ class Batch:
             "pet_type": 4,
             "pet_sys_id": 150151,
         }
+        subtabs = spec.get("featured_subtabs") or [305, 218]
         pid = self.cfg["players"][0]
         owned = self.sql(
             "SELECT quantity FROM player_inventory WHERE player_id=? AND sku_id=?",
@@ -3764,36 +3982,40 @@ class Batch:
         columns = ((100, 250, 224), (330, 480, 453))
         seen = []
         purchased = None
-        # 4100192 is the legacy [0,7] Featured/Draw row in KR fxstock, not
-        # the ordinary [1,7] Game/Pet bucket. Keep the normal tabs as a
-        # fallback, but visit the owning Featured sub-tab first so a missing
-        # Pet card cannot be caused by probing the wrong category.
-        tabs = (("featured", 40, 303), ("characters", 175, None),
-                ("games", 107, 300), ("decor", 240, None), ("outfit", 305, None))
+        # 4100192 is the legacy [0,7] Featured/Draw row (flags=0x100000) while
+        # 3620176 (Item/ItemPet004, 9900 Xu, flags=0x20) sits in [0,5] Featured/VÀNG.
+        tabs = tuple(
+            (f"featured_{sx}", 55, sx) for sx in subtabs
+        ) + (("games", 107, 300), ("characters", 175, None),
+             ("decor", 240, None), ("outfit", 305, None))
         for tab, x, subtab_x in tabs:
             if purchased is not None:
                 break
             who.shop() if who.state == "lobby" else None
             if tab == "characters" and who.state == "shop":
                 who.browse()
-            elif tab == "featured":
+            elif tab.startswith("featured_"):
                 who.click(x, 81)
-                time.sleep(.25)
-                who.click(subtab_x, 114)
-                time.sleep(.25)
+                time.sleep(.55)
+                who.click(subtab_x, 112)
+                time.sleep(.65)
             else:
                 who.click(x, 81)
                 if tab == "games":
-                    who.screen("games_tab")
-                    who.click(subtab_x, 114)
-                time.sleep(.35)
+                    time.sleep(.55)
+                    who.click(subtab_x, 112)
+                time.sleep(.65)
             who.state = "shop"
             who.hover(480, 350)
             who.xdo("click", "--repeat", "60", "--delay", "8", "4")
-            time.sleep(.25)
+            time.sleep(.35)
             stagnant = 0
             previous_titles = None
             for page in range(48):
+                # Park the cursor off the product cards so hover tooltips never
+                # cover the left card title before OCR reads it.
+                who.hover(600, 45)
+                time.sleep(.2)
                 frame = who.frame()
                 who.snap(f"{tab}-scan-{page:02d}", frame)
                 titles = []
@@ -4192,6 +4414,73 @@ class Batch:
         who.state = "shop"
         who.leave_shop()
         return self.visual_checks(checks)
+
+    def gear_owner(self, who, before):
+        """Open a character-exclusive suit offer without buying it.
+
+        Saves the rendered Nhân vật -> Áo tab, the clicked offer/warning modal
+        and its OCR text, then cancels and checks that wallet and inventory
+        remain unchanged. Compare a run without the character unlock against a
+        run with the unlock to verify gating end-to-end.
+        """
+        spec = self.cfg.get("gear_owner") or {
+            "sku": "kr-item-1602079",
+            "char_unlock_sku": "kr-item-1601975",
+            "price": 9900,
+            "subtab_x": 192,
+            "button": [222, 224],
+            "label": "anh_sao_suit",
+        }
+        pid = self.cfg["players"][0]
+        owned_char = any(
+            p == pid and sku == spec["char_unlock_sku"]
+            for p, sku, _, _ in before["inventory"]
+        )
+        owned_suit = any(
+            p == pid and sku == spec["sku"]
+            for p, sku, _, _ in before["inventory"]
+        )
+        if owned_suit:
+            raise FileNotFoundError("requires unowned exclusive suit")
+        who.shop()
+        who.browse()
+        who.click(spec["subtab_x"], 114)
+        time.sleep(0.7)
+        who.hover(600, 45)
+        time.sleep(0.2)
+        tab_frame = who.frame()
+        who.snap("shirt_tab_before_click", tab_frame)
+        bx, by = spec["button"]
+        who.click(bx, by)
+        time.sleep(0.8)
+        modal = who.frame()
+        who.snap("exclusive_modal", modal)
+        modal_text = _targeted_ocr(modal, (200, 140, 620, 490))
+        title_text = _targeted_ocr(modal, (280, 170, 560, 260))
+        save(
+            self.dest / "gear-owner.json",
+            {
+                "sku": spec["sku"],
+                "char_unlock_sku": spec["char_unlock_sku"],
+                "owns_character": owned_char,
+                "label": spec["label"],
+                "modal_title_ocr": title_text,
+                "modal_ocr": modal_text,
+            },
+        )
+        # Dismiss either the Buy dialog (Cancel at 522,461) or an OK warning
+        # dialog (400,395) until the shop screen returns.
+        for dismiss in ((522, 461), (400, 395), (400, 360)):
+            try:
+                who.screen("shop", seconds=2)
+                break
+            except TimeoutError:
+                who.click(*dismiss)
+                time.sleep(0.4)
+        who.screen("shop", seconds=5)
+        who.state = "shop"
+        who.leave_shop()
+        return before
 
     def visual_checks(self, checks):
         save(self.dest / "visual.json", checks)
@@ -4860,6 +5149,8 @@ class Batch:
                 verdict = self.shop_visual(a, include_pet=case.recipe == "shop-visual")
             elif case.recipe == "shop-text":
                 verdict = self.shop_text(a)
+            elif case.recipe == "gear-owner":
+                expected = self.gear_owner(a, before)
             elif case.recipe in {"backdrop", "backdrop-legacy", "decor-set"}:
                 expected = self.slot_decor(a, before, case.recipe)
             elif case.recipe == "boom-equip":

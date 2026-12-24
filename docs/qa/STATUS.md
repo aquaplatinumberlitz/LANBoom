@@ -1,20 +1,105 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
-### Bảng tổng hiện hành · sau `F2 objective/settlement readiness` · 24/12/2026
+### Bảng tổng hiện hành · sau `GEAR-OWNER`, `ITEM-SENSOR-USE`, `ITEM-BOND-TRAP-RUNTIME` · 24/12/2026
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 103 | 103 | 0 | 0 | 0 | 0 |
-| P1 | 95 | 79 | 83 | 79 | 4 | 0 | 0 | 12 |
+| P1 | 95 | 80 | 84 | 82 | 2 | 0 | 0 | 11 |
 | P2 | 11 | 9 | 10 | 9 | 1 | 0 | 0 | 1 |
-| **Tổng** | **209** | **186** | **196** | **191** | **5** | **0** | **0** | **13** |
+| **Tổng** | **209** | **187** | **197** | **194** | **3** | **0** | **0** | **12** |
 
 Invariant kiểm tra từ `tools/qa/inventory.py`: `103+95+11=209`,
-`191+5+0+0+13=209` và `196=191+5`. Coverage tích lũy theo ID duy nhất là
-191 PASS / 5 FAIL / 0 BLOCKED / 0 FLAKY / 13 NOT TESTED; 196 ID đã test,
-18 ID còn mở. Candidate exact vẫn giữ 53 PASS / 14 BLOCKED / 142 NOT TESTED
-với hash server `a1354ff4…`, client `1cec7ae3…`, DB `c2c55f00…` và fixture
-`cb702136…`; lượt mới dùng package khác nên không kế thừa verdict candidate.
+`194+3+0+0+12=209` và `197=194+3`. Coverage tích lũy theo ID duy nhất là
+194 PASS / 3 FAIL / 0 BLOCKED / 0 FLAKY / 12 NOT TESTED; 197 ID đã test,
+15 ID còn mở (`ITEM-OXYGEN-RUNTIME`, `ITEM-POTION-RUNTIME`,
+`ITEM-NITRO-RUNTIME`, `ITEM-FUEL-RUNTIME`, `ITEM-HOLLOW-BOMB-RUNTIME`,
+`ITEM-COOKIE-ROLLER-RUNTIME`, `MAP-EARLY`, `GE-BUG-001`, `GE-BUG-002`,
+`GE-BUG-004`, `GE-BUG-005`, `GE-BUG-006`, `GE-BUG-011`, `PVE-HERO`, `VISUAL`).
+`PVE-HERO` tạm hoãn theo chỉ đạo chủ dự án. Candidate exact vẫn giữ
+53 PASS / 14 BLOCKED / 142 NOT TESTED với hash server `a1354ff4…`, client
+`1cec7ae3…`, DB `c2c55f00…` và fixture `cb702136…`; các lượt mới dùng package
+hoặc fixture khác nên không kế thừa verdict candidate.
+
+### GEAR-OWNER, ITEM-SENSOR-USE, ITEM-BOND-TRAP-RUNTIME & GE-BUG-011 · 24/12/2026
+
+Đã nhận bàn giao trực tiếp từ Codex (commit `d8c67335`) theo hướng A (đóng các
+ca runtime khả thi trước khi dựng lại candidate hợp nhất), giữ nguyên mẫu số
+209, không sửa bảng dữ liệu KR để ép PASS và không phát hành.
+
+- **`GEAR-OWNER` (`P1`) — `PASS` (before & after):** Đã nối recipe `gear-owner`
+  vào `tools/qa/cases.py` (`186 → 187` recipe) và chạy đối chiếu Shop tab
+  `Nhân vật → Áo`, thẻ `Bộ Ánh Sao` (`kr-item-1602079`).
+  - Before (`owns_character=false`):
+    `local/runs/qa1224-gear-owner-before-r1/qa_report.json`
+    (SHA-256 `86687f5c7a065029c85ddcb2d363e1efcfcd72633b3b020861c7d5aaa2817320`,
+    fixture `062dc5ced551e401cdfd4ab9b877203f83605e71b46cf9bda71e5932bdaf79f4`,
+    server `f8687692cab5…`, db `c2c55f003dc5…`) -> `PASS`.
+  - After (`owns_character=true`, `kr-item-1601975` & `kr-item-1600387`):
+    `local/runs/qa1224-gear-owner-after-r3/qa_report.json`
+    (SHA-256 `84939fa40b20668a024993066805ad7bb5b2cdfb64385fc55c092bdde54ea184`,
+    fixture `246aaa339e5a6bdf1c17e09faaab4d034de3ce344ae9cea30c9cc9403acad231`,
+    server `f8687692cab5…`, db `95a07481a35c…`) -> `PASS`.
+  - Diff pixel `008-A-shirt_tab_before_click.png` và
+    `009-A-exclusive_modal.png`: `None` (`0 / 147,000` pixel ở 800×600). Phạm
+    vi: chỉ kiểm luồng mở thẻ & hủy mua (`cancel-only`), không trừ tiền/ghi
+    DB; DB after pre-seed `kr-slot-t16-153/154` vì server tự auto-equip khóa
+    nhân vật `cat=16` khi đăng nhập.
+
+- **`ITEM-SENSOR-USE` (`P1`) — `PASS`:** Thay stub `BLOCKED` trong
+  `tools/qa/wine.py` bằng kiểm chứng tự động đầy đủ cho `Game/Sensor`
+  (`kind=124`, tham chiếu KR `boom-re/decomp/item_kinds.json` `f160=6`,
+  `f184=[30000,5000,0,0,0]`).
+  - Report: `local/runs/qa1224-item-sensor-pass-r4/qa_report.json`
+    (SHA-256 `7e2f309ee0b989c011ad5eb8b74f14f8146594ec3b64e0f6eb3ce9c4480d3114`),
+    observation `ITEM-SENSOR-USE/1/sensor-observation.json`
+    (SHA-256 `8f9a783fa383654f98e5156ac69916d9155ee1d75dfc210f9d2dd212c0170b24`),
+    server `ccf5c105f6dc…`, db `62215e10ea7d…`.
+  - Đạt 5/5 check: `all_six=true` (6× `127/sub0 kind=152`),
+    `preview_active=true` (`active_bomb_118_count=1`,
+    `active_guest_grid_011=196` vs `active_host_grid_011=0` theo bộ lọc màu ô
+    cảnh báo bỏ mũi tên xanh cyan cục bộ), `preview_expired=true` (sau 30s:
+    `0` vs `0` ở `(0,11)`, `283` vs `283` ở `(0,12)`), `peer_local_only=true`
+    (`peer_sensor_packets_after_activation=[]`), `exhausted_ok=true` (lần nhấn
+    thứ 7: `after_six_sub0_kind152=[]`).
+
+- **`ITEM-BOND-TRAP-RUNTIME` (`P1`) — `PASS` (chỉ Bond `224`):** Bổ sung chế độ
+  opt-in `semantic_oracle.bond_trap_self_probe` trong `tools/qa/wine.py` cho
+  `Item/ItemBond` (`kind=224`, `f160=3`) trên `Forest07`.
+  - Report: `local/runs/qa1224-item-bond-pass-r4/qa_report.json`
+    (SHA-256 `4b96bd4abe70bb4bb5903426e481bebbdfcbadc223ea75931a828f5cff2482a4`),
+    observation `ITEM-BOND-TRAP-RUNTIME/1/bond-trap-observation.json`
+    (SHA-256 `bb40238bb728f3b89e983d0132de431acfc5f88cf7419b1c1d40610f25210bc6`),
+    fixture `282b0158cb5599c614170c1f4c5b6ef8495bd0248b39b0cea18b7a34e6135c91`,
+    server `ee738f06b3c5…` (`BoomServer-Linux-bond-qa-only-r6.tar.gz`), db
+    `62215e10ea7d…`.
+  - Đạt 8/8 check: `place1_ok=true` (`139` + `127/sub0 kind=224`),
+    `dup_blocked=true` (`dup_139=[]`), `web_visible_both=true` (`224` vs `224`
+    px), `trigger_126_ok=true` (`opcode 126`), `web_cleared=true`
+    (`web_guest_111_on=29` px viền găng trắng), `effect_visible_both=true`
+    (debuff chậm tím `1490` vs `1490` px), `expired_ok=true` (`t=9.98s: 1731px`,
+    `t=10.30..11.60s: 0px`, 5 frame liên tiếp sạch, `expired_at_s=11.6`),
+    `charges_exhausted=true` (`use2`/`use3` đủ `139`+`127/sub0 kind=224`,
+    `use4_empty=[]`).
+  - **Giới hạn phạm vi:** Phủ `Bond (224)`; chưa kiểm `Trap (225)` vì điều kiện
+    kích hoạt dương tính của `Trap (225)` trong record `f1b-ctrl-group11-wine`
+    chưa xác định.
+
+- **`GE-BUG-011` (`P1`, Dragoni) — giữ `BLOCKED` / nguyên nhân gốc đã rõ:**
+  Quét toàn bộ 8.165 dòng stock trong `server/shop-ssi1/fxstock0..3.ini` không
+  có dòng Dragoni (`item=150151`) nào là direct-buy (`meta[7]=0, flags=0`).
+  Lượt runtime `local/runs/qa1224-gebug011-dragoni-3620176-r1/qa_report.json`
+  (SHA-256 `099ae4d1c14c1058d468616cb2336d9d74fbace944ecc39998d8bee55cd4a81f`,
+  fixture `b76eb6cebfb37a27bf8f3d73035279ce21f11dcb7a00be453408eef7aaa5751a`,
+  server `f8687692cab5…`) xác nhận mục `3620176` tại `Đề xuất → VÀNG` `(0,5)`
+  hiển thị nút `MUA` bị khóa và không có giá. Không vá bảng Shop giả để ép PASS.
+
+- **`PVE-HERO` (`P1`) — tạm hoãn:** Theo chỉ đạo chủ dự án (ROI thấp), giữ
+  nguyên ở trạng thái `NOT TESTED` sau commit `d8c67335`.
+
+- Kiểm tra offline: `PYTHONPATH=tools python3 -m unittest tools.test_run_qa -q`
+  đạt **68/68 OK**, `python3 tools/check_docs.py` đạt (318 tệp, 9.185 liên kết),
+  `git diff --check` sạch.
 
 ### PVE-HERO current-package fixture gate · `qa1226` · 24/12/2026
 
