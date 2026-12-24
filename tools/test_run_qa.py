@@ -924,3 +924,8 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(cases["ITEM-POTION-RUNTIME"].recipe, "item-potion")
         self.assertEqual(cases["ITEM-SCANNER-RUNTIME"].steps.split()[-1], "quit_match")
         self.assertEqual(cases["ITEM-BOND-TRAP-RUNTIME"].steps.split()[-1], "quit_match")
+
+    def test_bot_preference_has_bounded_runtime_recipe(self):
+        cases = {case.id: case for case in registry()}
+        self.assertEqual(cases["BOT-PREFERENCE"].recipe, "bot-preference")
+        self.assertEqual(cases["BOT-PREFERENCE"].lane, "C")

@@ -695,8 +695,8 @@ class Client:
         finally:
             self.xdo("keyup", key)
 
-    def bot_command(self, command):
-        self.screen("bot_host")
+    def bot_command(self, command, *, screen="bot_host"):
+        self.screen(screen)
         start = self.batch.mark(self.name, command)
         self.click(247, 534)
         self.xdo("type", "--delay", "75", "--file", "-", text="!bot " + command)

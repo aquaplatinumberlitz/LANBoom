@@ -217,7 +217,7 @@ GE-BUG-016|P1|C|create leave|Compare Badge 1600033, IDDeco and room decoration o
 READY-EARLY|P0|C|join ready leave_ready|Guest Ready 95 after 585 but before setup; host sees Ready and both return to lobby|ready-early
 READY-REPEAT|P1|C|create ready play result return_room ready play result return_room leave|Ready and Start with unmoved cursors after previous round; check requests 95 and 104 and peer UI|repeat
 BOT-REPLACE|P0|C|create ready play result return_room leave|Kick, fail bot provisioning for add and fill, retry as same host and finish Forest07; final 30 gold and 07.5% digits|bot-replace
-BOT-PREFERENCE|P1|C|create leave logout login|Failed bot match preference write preserves current setting across relogin
+BOT-PREFERENCE|P1|C|create leave logout login|Failed bot match preference write preserves current setting across relogin|bot-preference
 BOMB-COLLIDE|P0|C|create map ready play result return_room leave|Same tile: one shared bomb, one cancellation, both replant and lose with two receipts|bomb-collide
 BOMB-HOLD|P0|C|create map ready play quit_match|Hold space while escaping the first blast then release and replant; compare 118/159 and lingering bombs on both views|bomb-hold
 PEN-ROSTER|P0|C|create map ready play quit_match|MonPen01: check initial map monster delegations and both HUDs only|roster-MonPen01

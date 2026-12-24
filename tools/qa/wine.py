@@ -836,6 +836,85 @@ class Batch:
         if after != (before[0] + 30, before[1] + 30):
             raise AssertionError("wrong host reward")
 
+    def bot_preference(self, who, before):
+        """Verify failed bot-preference persistence is fail-closed."""
+        if "bot_host" not in self.refs:
+            raise FileNotFoundError("need bot_host chat reference")
+        account_id = int(self.cfg["players"][0])
+        player_name = self.cfg["accounts"]["A"][0]
+        sidecar = Path(str(self.db) + ".bot-preferences.sqlite")
+        if not sidecar.exists():
+            raise FileNotFoundError("bot preference sidecar was not created at startup")
+
+        def preference():
+            with closing(sqlite3.connect(sidecar.as_uri() + "?mode=ro", uri=True)) as db:
+                row = db.execute(
+                    "SELECT allow_matchmaking_bots FROM bot_preferences WHERE account_id=?",
+                    (account_id,),
+                ).fetchone()
+            return None if row is None else bool(row[0])
+
+        created = who.create()
+        if self.event(created, "native_tls_room_map_selected").get("map_name") != "Forest07":
+            raise AssertionError("bot preference room selected an unexpected map")
+        baseline = who.frame()
+        who.bot_command("match off")
+        wait(
+            lambda: ImageStat.Stat(ImageChops.difference(baseline, who.frame())).mean[0] > 1,
+            who.until(5),
+            "bot preference off reply",
+        )
+        who.snap("preference-off-response")
+        if preference() is not False:
+            raise AssertionError("successful !bot match off was not persisted")
+        save(self.dest / "preference-off.json", {
+            "account_id": account_id,
+            "player_name": player_name,
+            "allow_matchmaking_bots": False,
+            "sidecar": sidecar.name,
+        })
+
+        lock = sqlite3.connect(sidecar, timeout=0.1)
+        try:
+            lock.execute("BEGIN IMMEDIATE")
+            baseline = who.frame()
+            who.bot_command("match on")
+            wait(
+                lambda: ImageStat.Stat(ImageChops.difference(baseline, who.frame())).mean[0] > 1,
+                who.until(5),
+                "bot preference failed-write reply",
+            )
+            who.snap("preference-write-failed-response")
+            if preference() is not False:
+                raise AssertionError("failed !bot match on changed persisted preference")
+            save(self.dest / "preference-write-failed.json", {
+                "allow_matchmaking_bots_after_failure": False,
+                "writer_lock": "BEGIN IMMEDIATE",
+                "observed_before_unlock": preference(),
+            })
+        finally:
+            lock.rollback()
+            lock.close()
+
+        who.leave()
+
+        save(self.dest / "preference-before-relogin.json", {"allow_matchmaking_bots": preference()})
+        reopened, _ = self.reopen_client(who, evidence="preference-before-relogin.log")
+        after_relogin = preference()
+        save(self.dest / "preference-after-relogin-observed.json", {
+            "allow_matchmaking_bots": after_relogin,
+        })
+        if after_relogin is not False:
+            raise AssertionError("preference changed after relogin")
+        save(self.dest / "preference-relogin.json", {
+            "allow_matchmaking_bots": False,
+            "client": reopened.name,
+            "sidecar": sidecar.name,
+        })
+        if self.snapshot() != before:
+            raise AssertionError("bot preference probe changed account inventory or wallet")
+        return "PASS", "failed bot preference write preserved cache, sidecar row and relogin state"
+
     def migration(self, guest, host, *, forfeit, drop=False, captain=False):
         if "host1" not in self.refs:
             raise FileNotFoundError("need two-seat room fixture")
@@ -4748,6 +4827,8 @@ class Batch:
                 verdict = self.item_drill(a, b, before)
             elif case.recipe == "item-remote-bomb":
                 verdict = self.item_remote_bomb(a, b, before)
+            elif case.recipe == "bot-preference":
+                verdict = self.bot_preference(a, before)
             else:
                 paths = (
                     list(browse_pairs())
@@ -4803,7 +4884,7 @@ class Batch:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
                 raise AssertionError("unexpected profile/inventory change")
             events = self.events()[audit_from:]
-            if case.recipe in {"pve-mobs", "plaza-fishing", "language-smoke"}:
+            if case.recipe in {"pve-mobs", "plaza-fishing", "language-smoke", "bot-preference"}:
                 # PVE deliberately restarts both Wine clients between
                 # objectives. Fishing deliberately logs out and relaunches its
                 # only client, and the language smoke deliberately logs out its
