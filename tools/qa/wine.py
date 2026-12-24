@@ -1976,6 +1976,14 @@ class Batch:
         check_respawn = bool(spec.get("check_respawn_no_early_175", False))
         wait_settlement = bool(spec.get("wait_timeout_settlement", False))
         observe_s = float(spec.get("observe_seconds", 4.0))
+        objective_sweep = spec.get("objective_sweep", [])
+        objective_wait_s = float(spec.get("objective_wait_seconds", 4.0))
+        expected_objective_c2s = {
+            int(op) for op in spec.get("expect_objective_c2s_opcodes", [])
+        }
+        expected_objective_s2c = {
+            int(op) for op in spec.get("expect_objective_s2c_opcodes", [])
+        }
 
         opened = host.create()
         selected = self.event(opened, "native_tls_room_map_selected")
@@ -2098,6 +2106,31 @@ class Batch:
             host.snap(f"f2-{name}-host-active")
             guest.snap(f"f2-{name}-guest-active")
 
+        # Mission modes require a real client objective action.  A map entry
+        # and movement packets are lifecycle evidence only, so an opt-in
+        # fixture may provide a bounded movement/bomb sweep.  The sweep is
+        # recorded and objective opcodes are checked below; it never acts as
+        # a semantic PASS by itself.
+        objective_mark = self.mark(guest.name, f"f2-{name}-objective-sweep")
+        for step in objective_sweep:
+            who = host if step.get("client", "guest") == "host" else guest
+            key = step.get("key")
+            seconds = float(step.get("seconds", 0.0))
+            if key not in {"Left", "Right", "Up", "Down"}:
+                raise ValueError(f"unsupported F2 objective sweep key: {key!r}")
+            if seconds <= 0 or seconds > 8:
+                raise ValueError("F2 objective sweep step must be between 0 and 8 seconds")
+            who.hold(key, seconds)
+            if step.get("bomb"):
+                who.xdo("keydown", "space")
+                time.sleep(0.12)
+                who.xdo("keyup", "space")
+            time.sleep(float(step.get("pause", 0.2)))
+        if objective_sweep:
+            time.sleep(objective_wait_s)
+            host.snap(f"f2-{name}-host-objective")
+            guest.snap(f"f2-{name}-guest-objective")
+
         settlement = None
         if wait_settlement:
             deadline = start_wall + 108.0
@@ -2189,6 +2222,26 @@ class Batch:
             if e.get("event") in ("native_tls_room_s2c", "native_tls_room_request")
             and e.get("opcode") in (182, 186, 207, 208, 212, 229, 231, 236, 256, 351, 353, 357, 369, 659)
         ]
+        objective_candidates = [
+            e for e in self.events()[objective_mark:]
+            if e.get("event") in ("native_tls_room_request", "native_tls_room_s2c")
+            and e.get("opcode") in (62, 93, 159, 182, 186, 262)
+        ]
+        objective_candidate_c2s = sorted({e.get("opcode") for e in objective_candidates
+                                if e.get("event") == "native_tls_room_request"})
+        objective_candidate_s2c = sorted({e.get("opcode") for e in objective_candidates
+                                if e.get("event") == "native_tls_room_s2c"})
+        objective_rows = [
+            e for e in objective_candidates
+            if (e.get("event") == "native_tls_room_request"
+                and e.get("opcode") in expected_objective_c2s)
+            or (e.get("event") == "native_tls_room_s2c"
+                and e.get("opcode") in expected_objective_s2c)
+        ]
+        objective_c2s = sorted({e.get("opcode") for e in objective_rows
+                                if e.get("event") == "native_tls_room_request"})
+        objective_s2c = sorted({e.get("opcode") for e in objective_rows
+                                if e.get("event") == "native_tls_room_s2c"})
 
         checks = {
             "map_selected_ok": selected.get("map_name") == name,
@@ -2207,6 +2260,10 @@ class Batch:
             checks["match_recorded_ok"] = len(settlement["matches"]) == 1
             checks["ledger_recorded_ok"] = len(settlement["ledger"]) == 2
             checks["player_delta_ok"] = bool(settlement["player_deltas"])
+        if objective_sweep:
+            checks["objective_event_ok"] = bool(
+                expected_objective_c2s or expected_objective_s2c
+            ) and bool(objective_rows)
 
         save(self.dest / f"f2-{name}-observation.json", {
             "map_name": name,
@@ -2223,6 +2280,14 @@ class Batch:
             "c2s_opcodes": c2s_ops,
             "special_events_count": len(special_events),
             "special_events_sample": special_events[:25],
+            "objective_sweep": objective_sweep,
+            "expected_objective_c2s_opcodes": sorted(expected_objective_c2s),
+            "expected_objective_s2c_opcodes": sorted(expected_objective_s2c),
+            "objective_candidate_c2s_opcodes": objective_candidate_c2s,
+            "objective_candidate_s2c_opcodes": objective_candidate_s2c,
+            "objective_c2s_opcodes": objective_c2s,
+            "objective_s2c_opcodes": objective_s2c,
+            "objective_event_count": len(objective_rows),
             "settlement": settlement,
             "checks": checks,
         })
@@ -2286,6 +2351,11 @@ class Batch:
                     who.leave()
                 except (TimeoutError, AssertionError, FileNotFoundError):
                     pass
+        if objective_sweep and not objective_rows:
+            return "NOT TESTED", (
+                f"{name}: bounded objective sweep emitted no objective opcode; "
+                "map/lifecycle evidence is insufficient"
+            )
         if not all(checks.values()):
             return "FAIL", f"F2 {name}: checks failed {checks}"
         return "PASS", f"F2 {name} (code={code}): checks {checks} passed"

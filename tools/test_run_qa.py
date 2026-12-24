@@ -445,6 +445,25 @@ class RunnerTests(unittest.TestCase):
         self.assertIn("self.click(288, 89)", branch)
         self.assertIn("compact create", branch)
 
+    def test_f2_objective_probe_cannot_pass_from_map_entry_only(self):
+        source = (Path(__file__).resolve().parent / "qa" / "wine.py").read_text()
+        branch = source.split("def f2_mode_probe(", 1)[1].split("    def item_potion(", 1)[0]
+        self.assertIn('objective_event_ok', branch)
+        self.assertIn('map/lifecycle evidence is insufficient', branch)
+        self.assertIn('expect_objective_c2s_opcodes', branch)
+        self.assertIn('expect_objective_s2c_opcodes', branch)
+        self.assertIn('objective_candidates', branch)
+        self.assertIn('objective_c2s_opcodes', branch)
+        self.assertIn('objective_s2c_opcodes', branch)
+
+    def test_f2_objective_probe_does_not_treat_bomb_tick_as_objective(self):
+        source = (Path(__file__).resolve().parent / "qa" / "wine.py").read_text()
+        branch = source.split("def f2_mode_probe(", 1)[1].split("    def item_potion(", 1)[0]
+        self.assertIn('expected_objective_c2s', branch)
+        self.assertIn('expected_objective_s2c', branch)
+        self.assertIn('e.get("opcode") in expected_objective_c2s', branch)
+        self.assertIn('e.get("opcode") in expected_objective_s2c', branch)
+
     def test_captain_start_recipe_uses_host_team_and_host_start(self):
         source = (Path(__file__).resolve().parent / "qa" / "wine.py").read_text()
         branch = source.split('elif case.recipe == "captain-start":', 1)[1].split(

@@ -2,9 +2,9 @@
   {
     "id": "GE-BUG-005",
     "status": "NOT TESTED",
-    "scope": "qa1224-f2-rabbit01-r3, qa1224-f2-hamster01-r3, qa1224-f2-cajj-wriggle07-r3",
-    "reason": "The retained Wine runs prove map selection only (map_selected_ok); no CatchTick159 objective, score, winner, timeout or reset oracle was exercised.",
-    "evidence": "local/runs/qa1224-f2-rabbit01-r3/GE-BUG-005/1/f2-Rabbit01-observation.json"
+    "scope": "qa1224-f2-rabbit01-r3, qa1224-f2-hamster01-r3, qa1224-f2-cajj-wriggle07-r3, qa1224-f2-wriggle-objective-sweep-r4",
+    "reason": "The bounded Wriggle sweep reached only bomb tick S2C 159; the fixture pins authoritative objective C2S 262 or S2C 93, neither appeared. No objective completion, score, winner, timeout or reset oracle was exercised.",
+    "evidence": "local/runs/qa1224-f2-wriggle-objective-sweep-r4/GE-BUG-005/1/f2-CaJJ_Wriggle07-observation.json"
   },
   {
     "id": "ITEM-BOND-TRAP-RUNTIME",

@@ -10,7 +10,7 @@
 | **Tổng** | **207** | **196** | **202** | **202** | **0** | **3** | **0** | **2** |
 
 Invariant kiểm tra từ `tools/qa/inventory.py`: `103+93+11=207`,
-`202+0+3+0+2=207` và `202=202+0` (`reports=2168`, `recipe=196`). Toàn bộ
+`202+0+3+0+2=207` và `202=202+0` (`reports=2174`, `recipe=196`). Toàn bộ
 **103/103 P0** và **11/11 P2** đều `PASS`; registry hiện còn **0 FAIL**.
 Theo chỉ đạo chủ dự án về ROI, `PVE-HERO` và `VISUAL` được loại khỏi registry
 QA hiện hành; raw evidence và lịch sử Git vẫn giữ nguyên. Có **5 ID mở**:
@@ -21,8 +21,22 @@ QA hiện hành; raw evidence và lịch sử Git vẫn giữ nguyên. Có **5 I
 - `GE-BUG-004` (`P1`, `NOT TESTED`, `Baseball`/`Kart` fail-closed tại `f2_special.rs:78`,
   chưa có map `Kart` trong gói do lỗi parser `Tile12_Ground/Race13` và `Baseball01`
   lỗi `Tile70_Ground/Tile...`; chưa capture codec KR).
-- `GE-BUG-005` giữ `NOT TESTED`: ba lượt F2 chỉ ghi `map_selected_ok`, chưa
-  thực hiện objective, score, winner, timeout hoặc reset.
+- `GE-BUG-005` giữ `NOT TESTED`: lượt `qa1224-f2-wriggle-objective-sweep-r4`
+  chạy được bounded movement/bomb nhưng chỉ phát bomb tick `S2C 159`; fixture
+  pin objective authoritative `C2S 262`/`S2C 93`, cả hai đều vắng. Chưa có
+  objective completion, score, winner, timeout hoặc reset.
+
+### GE-BUG-005 strict objective-oracle rerun · `qa1224-f2-wriggle-objective-sweep-r4` · 24/12/2026
+
+Đã sửa `tools/qa/wine.py` để objective sweep chỉ được tính khi fixture pin
+opcode objective theo nguồn KR; các packet ứng viên vẫn lưu riêng để tránh
+nhầm bomb tick `159` thành objective. Regression mới trong
+`tools/test_run_qa.py` chặn trường hợp đó. Wine thật với gói
+`local/runs/qa1224-f2-packs/CaJJ_Wriggle07/BoomServer-Linux.tar.gz` và fixture
+SHA-256 `b316ce290df0d08aecffd7c3e3579a0b78d45a7deab94934c4092ef7aa75e569`
+ghi `objective_candidate_s2c_opcodes=[159]`,
+`objective_s2c_opcodes=[]`, `objective_event_count=0`; verdict trung thực là
+`NOT TESTED`. Raw run giữ nguyên tại `local/runs/qa1224-f2-wriggle-objective-sweep-r4/`.
 
 ### Audit các lượt agy · 24/12/2026
 
