@@ -160,6 +160,31 @@ ghi `objective_candidate_s2c_opcodes=[159]`,
 `objective_s2c_opcodes=[]`, `objective_event_count=0`; verdict trung thực là
 `NOT TESTED`. Raw run giữ nguyên tại `local/runs/qa1224-f2-wriggle-objective-sweep-r4/`.
 
+### GE-BUG-005 Wriggle01 fixture route check · `qa1225-f2-wriggle01-objective-r1..r2` · 25/12/2026
+
+Đã kiểm tra map đại diện KR `Wriggle01` bằng archive QA-only hiện hành
+`local/runs/qa1224-f2-packs/CaJJ_Wriggle07/BoomServer-Linux.tar.gz`. Archive
+đã chứa `Wriggle01.json` và `Wriggle01.rules.json` (map code `1115`, 15×13,
+bốn spawn); catalog và CATALOG đều PASS (`373` hình học, `8.165` stock).
+Fixture objective ghim `C→S262` và `S→C93`, giữ nguyên raw tại
+`local/runs/qa1225-f2-wriggle01-objective-r1..r2/`.
+
+R1 dừng trước khi mở client vì lệnh bao ngoài giữ cùng
+`.kr-wine-runtime.lock` mà runner cần khóa non-blocking; đây là lỗi harness,
+không phải gameplay. R2 chạy lại với khóa nội bộ của runner, nhưng
+`native_tls_room_map_selected` vẫn trả `CaJJ_Wriggle07` (code `177`) từ fixed
+room thay vì `Wriggle01` (`1115`), nên dừng trước gameplay với
+`F2 fixture requires Wriggle01`. Không có packet objective, score, result hay
+settlement mới. Đây là blocker route/fixture cụ thể; không chuyển
+`GE-BUG-005` thành FAIL hoặc PASS và không retry cùng route khi chưa có map
+selection fixture/recipe.
+
+Static guard regression trên HEAD vẫn PASS: `cargo test --manifest-path
+rust/Cargo.toml --locked -p kr-service --lib f2_` chạy `52/52`, gồm
+`room::f2_special::tests::baseball_and_kart_fail_closed_before_capong_packets`,
+matcher toàn bộ catalog F2 và score tracking Rabbit/Hamster/Wriggle. Các test
+này chỉ giữ fail-closed/static contract; không thay thế Wine objective oracle.
+
 ### Kart fixture gate for `ITEM-NITRO-RUNTIME`, `ITEM-FUEL-RUNTIME`, `GE-BUG-004` · 24/12/2026
 
 Đối chiếu lại nguồn hiện hành cho Kart: profile `Kart02` và rules sidecar trong
