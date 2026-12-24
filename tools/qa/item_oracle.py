@@ -29,6 +29,54 @@ SENSOR_REQUIRED_ORACLE = (
     "round_reset_and_relogin",
 )
 
+ACTIVE_ITEM_KINDS = {
+    "kart": 40,
+    "nitro": 153,
+    "fuel": 154,
+}
+
+
+def validate_active_item_fixture(fixture, map_payload, rules_payload):
+    """Fail closed when an active-item recipe names a different floor item.
+
+    Kart runs previously pinned ``wire_kind=153`` (Nitro) while the generated
+    map still placed Fuel ``154``.  That mismatch can only produce a clean
+    no-pickup BLOCKED run, so catch it before Wine and retain the exact map
+    placement/rules identity in the preflight result.
+    """
+    spec = fixture.get("active_item")
+    if not isinstance(spec, dict):
+        raise ValueError("active_item fixture is missing")
+    name = str(spec.get("name", "")).lower()
+    kind = int(spec.get("wire_kind", -1))
+    expected_kind = ACTIVE_ITEM_KINDS.get(name)
+    if expected_kind is None or kind != expected_kind:
+        raise ValueError(f"active item kind mismatch: {name}={kind}")
+    placements = map_payload.get("placements", [])
+    expected_name = f"Item/{name.title()}"
+    matching = [row for row in placements if row.get("name") == expected_name]
+    if not matching:
+        raise ValueError(f"{map_payload.get('name')}: missing {expected_name} placement")
+    fixed = rules_payload.get("floor", {}).get("fixed", [])
+    placement = matching[0]
+    expected_floor = [int(placement["y"]), int(placement["x"]), kind]
+    if not any(len(row) == 3 and [int(v) for v in row] == expected_floor for row in fixed):
+        if any(len(row) == 3 and int(row[2]) == kind for row in fixed):
+            raise ValueError(
+                f"{map_payload.get('name')}: floor coordinate order mismatch; "
+                f"expected row,col,kind={expected_floor}"
+            )
+        raise ValueError(f"{map_payload.get('name')}: fixed floor has no {kind} ({name})")
+    return {
+        "status": "PASS",
+        "name": name,
+        "wire_kind": kind,
+        "map": map_payload.get("name"),
+        "placement": placement,
+        "expected_floor": expected_floor,
+        "fixed_floor": [row for row in fixed if len(row) == 3 and int(row[2]) == kind],
+    }
+
 
 def _sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()

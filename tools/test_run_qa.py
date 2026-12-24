@@ -481,6 +481,31 @@ class RunnerTests(unittest.TestCase):
         self.assertIn('route=vehicle_route', branch)
         self.assertIn('item_route if item_route is not None', branch)
 
+    def test_kart_active_item_fixture_rejects_nitro_fuel_mismatch(self):
+        from qa.item_oracle import validate_active_item_fixture
+
+        fixture = {"active_item": {"name": "nitro", "wire_kind": 153}}
+        payload = {
+            "name": "Kart02",
+            "placements": [{"name": "Item/Nitro", "x": 1, "y": 8}],
+        }
+        rules = {"floor": {"fixed": [[8, 1, 153]]}}
+        report = validate_active_item_fixture(fixture, payload, rules)
+        self.assertEqual(report["status"], "PASS")
+        self.assertEqual(report["expected_floor"], [8, 1, 153])
+        with self.assertRaisesRegex(ValueError, "coordinate order mismatch"):
+            validate_active_item_fixture(
+                fixture,
+                payload,
+                {"floor": {"fixed": [[1, 8, 153]]}},
+            )
+        with self.assertRaisesRegex(ValueError, "missing Item/Nitro"):
+            validate_active_item_fixture(
+                fixture,
+                {**payload, "placements": [{"name": "Item/Fuel", "x": 1, "y": 8}]},
+                rules,
+            )
+
     def test_captain_start_recipe_uses_host_team_and_host_start(self):
         source = (Path(__file__).resolve().parent / "qa" / "wine.py").read_text()
         branch = source.split('elif case.recipe == "captain-start":', 1)[1].split(

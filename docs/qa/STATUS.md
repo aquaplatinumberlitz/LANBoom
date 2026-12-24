@@ -72,6 +72,30 @@ placement cùng cột spawn; run r40 report SHA-256
 `local/runs/qa1225-kart-nitro-r40/ITEM-NITRO-RUNTIME/1/`. Không có bằng chứng
 mount/use/peer boost, vì vậy chưa chạy Fuel hoặc GE-BUG-004 trên cùng route.
 
+### Kart wire-floor and pickup diagnosis · `qa1225-kart-nitro-r45..r52` · 25/12/2026
+
+Giữ nguyên raw r45/r46 (archive bọc sai root và thiếu `pack-data/manifest.json`),
+r47–r50 (route/tọa độ), r51 và r52. Validator mới bắt buộc floor dùng thứ tự
+`[row=y, col=x, kind]`; archive hiện hành pin `Kart02.rules.json` là
+`[[9,1,40],[8,1,153]]`, wire floor `data/940eaf7b45c5821d66f3731f7581b4119728b6d88905d7dcb1c516439760e771.bin`
+(74 bytes), `item_policy=report_derived_full_game`, và archive SHA-256
+`fa04d4e30b8449ddf8cc9ae72d613120ae3562224d847c7d023db395928757aa`.
+`kr-package.py verify` và CATALOG đều PASS (`374` map, `8,165` stock).
+
+Lượt r51/r52 đã chứng minh **Kart mount**: guest đi đúng tới ô Kart, phát
+`C→S124`, và cả hai stream nhận `S→C165`; evidence
+`local/runs/qa1225-kart-nitro-r52/ITEM-NITRO-RUNTIME/1/pickup-nitro-vehicle.json`
+(SHA-256 `aada01d746ce415cfd7e8b4a6b07adff3be56f09b53eaf0279176e5ad564c2b9`).
+Sau khi mounted, Nitro ở ô kế bên vẫn không phát `C→S124` trong r52; report SHA-256
+`1423ea2603c38ca467b042e044d47824158ce64481985d82957d75f1fb78b098`, raw
+`pickup-nitro-missing.json` SHA-256 `741402dc86f4155eceee71d68dea06c998075efd8eae398be11c74cfb6467e3f`.
+Static KR evidence `docs/evidence/content/f1-full-ida-clusters.json` ghi
+kind `153` có `pickup_outcome=reject` nhưng `use_outcome=dedicated_arm`; vì vậy
+floor Nitro trực tiếp chưa phải fixture pickup authoritative. `ITEM-NITRO-RUNTIME`
+giữ **BLOCKED** (không nâng PASS/FAIL), `ITEM-FUEL-RUNTIME` và `GE-BUG-004` chưa
+chạy theo phụ thuộc Kart. Bước tiếp theo cần capture KR Nitro/Oil acquisition
+hoặc fixture mode có cơ chế cấp Nitro; không retry cùng floor route.
+
 ### Kart Nitro telemetry follow-up · `qa1224-kart-nitro-r22..r27` · 25/12/2026
 
 Đã cherry-pick commit shop/L10n `fb516750` thành `7e4a4c77`; `python3
