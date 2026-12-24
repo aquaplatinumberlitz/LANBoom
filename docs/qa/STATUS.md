@@ -38,6 +38,19 @@ objective, target set, completion trigger hay settlement/relogin của CAhero01.
 profile hoặc static script. Mẫu số giữ 209, raw run cũ giữ nguyên và không
 phát hành.
 
+Lượt tooling `qa1224-pve-hero-static-r3` bổ sung kiểm cặp payload/sidecar của
+package: map `CAhero01` phải là code 94, lưới 15x13, đúng 8 spawn và 195 ô;
+`CAhero01.rules.json` phải cùng kích thước, đủ 195 terrain kinds và trỏ đúng
+`payload_sha256` của map. Regression `test_pve_hero_fixture_gate_pairs_map_and_rules_sidecar`
+và toàn bộ `tools.test_run_qa` đạt 63/63. Readiness report
+`local/runs/qa1224-pve-hero-static-r3/readiness.json` có SHA-256
+`fb3bd8ffe3988caa244590e4a9f3919edb8e8102014989f11275526b5b6f0828`;
+payload/sidecar lần lượt `e43c7e05…` và `48823d00…`, với hash nội tại map
+`31e6d216…`. Đây là kiểm định danh tính fixture đã loại bỏ blocker sidecar;
+không làm rõ objective, target set, completion trigger hoặc settlement, nên
+runtime vẫn mở và chưa có recipe/Wine. Inventory vẫn giữ 209 đăng ký, 186
+recipe, 196 đã test, 191 PASS, 5 FAIL và 13 NOT TESTED; không phát hành.
+
 ### F2 Baseball/Kart fail-closed guard · `qa1226` · 24/12/2026
 
 Kiểm tra tiếp `GE-BUG-004` cho thấy `room/f2_special.rs` còn gom

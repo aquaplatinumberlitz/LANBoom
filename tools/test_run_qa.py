@@ -234,6 +234,33 @@ class RunnerTests(unittest.TestCase):
             "authority_status_not_confirmed", "wire_status_not_captured"
         ])
 
+    def test_pve_hero_fixture_gate_pairs_map_and_rules_sidecar(self):
+        from qa.pve_hero import validate_packaged_fixture
+
+        map_payload = {
+            "name": "CAhero01", "map_code": 94, "width": 15, "height": 13,
+            "scripted": True,
+            "spawns": [[0, 0], [14, 0], [1, 0], [13, 0],
+                       [0, 12], [1, 12], [13, 12], [14, 12]],
+            "cells": [[0, -1, -1]] * 195,
+            "placements": [], "payload_sha256": "a" * 64,
+        }
+        rules_payload = {"terrain": {
+            "width": 15, "height": 13, "kinds": [0] * 195,
+            "map_sha256": "a" * 64,
+        }}
+        report = validate_packaged_fixture(map_payload, rules_payload)
+        self.assertEqual(report["status"], "PASS")
+        self.assertEqual(report["cells"], 195)
+        self.assertEqual(report["spawns"], 8)
+        for key, value in (("map_code", 95), ("scripted", False)):
+            broken = dict(map_payload, **{key: value})
+            with self.assertRaisesRegex(ValueError, "packaged fixture mismatch"):
+                validate_packaged_fixture(broken, rules_payload)
+        broken_rules = {"terrain": dict(rules_payload["terrain"], map_sha256="b" * 64)}
+        with self.assertRaisesRegex(ValueError, "rules map hash mismatch"):
+            validate_packaged_fixture(map_payload, broken_rules)
+
     def test_f2_mode_readiness_pins_representatives_without_runtime_pass(self):
         from qa.f2_modes import build_readiness
 

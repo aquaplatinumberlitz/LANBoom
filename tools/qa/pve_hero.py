@@ -19,6 +19,56 @@ REQUIRED_ORACLE = (
 )
 
 
+def validate_packaged_fixture(map_payload, rules_payload, *, map_name="CAhero01"):
+    """Validate the exact map/rules pair used by the bounded PVE-HERO probe.
+
+    The sidecar is a package identity check only.  It deliberately does not
+    infer the RPG objective or result semantics from terrain or placements.
+    """
+    if map_payload.get("name") != map_name:
+        raise ValueError(f"{map_name}: map payload name mismatch")
+    expected = {
+        "map_code": 94,
+        "width": 15,
+        "height": 13,
+        "scripted": True,
+        "spawns": [[0, 0], [14, 0], [1, 0], [13, 0],
+                   [0, 12], [1, 12], [13, 12], [14, 12]],
+    }
+    for key, value in expected.items():
+        if map_payload.get(key) != value:
+            raise ValueError(f"{map_name}: packaged fixture mismatch: {key}")
+    cells = map_payload.get("cells")
+    terrain = rules_payload.get("terrain", {})
+    if not isinstance(cells, list) or len(cells) != 15 * 13:
+        raise ValueError(f"{map_name}: expected 195 map cells")
+    if terrain.get("width") != 15 or terrain.get("height") != 13:
+        raise ValueError(f"{map_name}: rules geometry mismatch")
+    if len(terrain.get("kinds", [])) != len(cells):
+        raise ValueError(f"{map_name}: rules terrain length mismatch")
+    payload_hash = map_payload.get("payload_sha256")
+    if not isinstance(payload_hash, str) or len(payload_hash) != 64:
+        raise ValueError(f"{map_name}: missing payload hash")
+    if terrain.get("map_sha256") != payload_hash:
+        raise ValueError(f"{map_name}: rules map hash mismatch")
+    return {
+        "map": map_name,
+        "map_code": map_payload["map_code"],
+        "width": map_payload["width"],
+        "height": map_payload["height"],
+        "spawns": len(map_payload["spawns"]),
+        "cells": len(cells),
+        "placements": len(map_payload.get("placements", [])),
+        "scripted": map_payload["scripted"],
+        "payload_sha256": payload_hash,
+        "rules_map_sha256": terrain["map_sha256"],
+        "terrain_sha256": hashlib.sha256(
+            json.dumps(terrain["kinds"], separators=(",", ":")).encode()
+        ).hexdigest(),
+        "status": "PASS",
+    }
+
+
 def _sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
@@ -103,7 +153,8 @@ def build_readiness(census, catalog, matrix, probe, plan=None, *, map_name="CAhe
     return report
 
 
-def build_from_paths(census_path, catalog_path, matrix_path, probe_path, plan_path=None):
+def build_from_paths(census_path, catalog_path, matrix_path, probe_path, plan_path=None,
+                     map_path=None, rules_path=None):
     paths = (census_path, catalog_path, matrix_path, probe_path)
     data = [json.loads(Path(path).read_bytes()) for path in paths]
     # The committed F2 probe keeps runs grouped by batch; normalize that
@@ -126,6 +177,14 @@ def build_from_paths(census_path, catalog_path, matrix_path, probe_path, plan_pa
             "path": str(plan_path),
             "sha256": _sha(plan_path),
         }
+    if (map_path is None) != (rules_path is None):
+        raise ValueError("map_path and rules_path must be supplied together")
+    if map_path:
+        map_payload = json.loads(Path(map_path).read_bytes())
+        rules_payload = json.loads(Path(rules_path).read_bytes())
+        report["packaged_fixture"] = validate_packaged_fixture(map_payload, rules_payload)
+        report["sources"]["map_payload"] = {"path": str(map_path), "sha256": _sha(map_path)}
+        report["sources"]["rules_payload"] = {"path": str(rules_path), "sha256": _sha(rules_path)}
     return report
 
 
@@ -136,9 +195,12 @@ def main():
     parser.add_argument("--matrix", type=Path, required=True)
     parser.add_argument("--probe", type=Path, required=True)
     parser.add_argument("--plan", type=Path)
+    parser.add_argument("--map", dest="map_path", type=Path)
+    parser.add_argument("--rules", dest="rules_path", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    report = build_from_paths(args.census, args.catalog, args.matrix, args.probe, args.plan)
+    report = build_from_paths(args.census, args.catalog, args.matrix, args.probe, args.plan,
+                              args.map_path, args.rules_path)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(args.out)
