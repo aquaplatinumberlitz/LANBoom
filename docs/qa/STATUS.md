@@ -27,6 +27,31 @@ QA hiện hành; raw evidence và lịch sử Git vẫn giữ nguyên. Có **5 I
   pin objective authoritative `C2S 262`/`S2C 93`, cả hai đều vắng. Chưa có
   objective completion, score, winner, timeout hoặc reset.
 
+### Bond/Trap `kind=225` bounded retry · `qa1225-trap-runtime-r4` · 25/12/2026
+
+Đã chạy Wine thật bằng archive QA-only Forest07 r4 (server SHA-256
+`08998914dbd3f11b73d6078df39770bc4e3ad6878601e0e3197a364bc7abc573`), client
+`1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
+`62215e10ea7d4597159f6e30cdd2ee84d0919933735e60ed2d30c24cdf5c80e8`, package
+`0226419340b7c897a71cb329dde9d0794bffc0523c79c86290ff2a3a7589afd1`, and
+fixture `fb09e8afa5b57056bc3ad61aae1c9ce15c8c9d7b1f35a61410c073afe5934498`.
+`CATALOG` PASS (`373` map geometries, `8,165` stock rows). Both clients reached
+`196 → 175 → 180`, and pickup `124 → 165` was observed. The Trap self-probe sent
+the client's placement path, but the server rejected the `139` request on the
+guest stream before a normalized placement/peer `173`; no authoritative
+`126/168` trigger or effect was observed. The harness then timed out at cleanup
+(`B: expected lobby`).
+
+This is retained as raw **FAIL/BLOCKED fixture-oracle evidence**, not a gameplay
+PASS: `place1_ok=false`, `trigger_126_ok=false`, `effect_visible_both=false`,
+`charges_exhausted=false`, report SHA-256
+`de32b08aa29a0995fc8e6b5313e3ab3995be67dc6c1f3de5bf08909845545e4c`. The
+current override remains **BLOCKED** because the registered Bond/Trap acceptance
+still lacks authoritative placement, trigger/effect, expiry, charge and peer
+oracle. Do not retry this route without a captured/decoded `139` body or a new
+fixture; move next to an independent open ID. Inventory stays 207 registered,
+196 recipes, 202 PASS / 1 FAIL / 2 BLOCKED / 2 NOT TESTED; no release.
+
 ### Kart02 pickup fixture rerun · `qa1225-kart-nitro-r33..r40` · 25/12/2026
 
 Giữ nguyên mọi raw run r33–r40. r33–r37 lần lượt bị loại do archive root, manifest

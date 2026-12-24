@@ -9,8 +9,8 @@
   {
     "id": "ITEM-BOND-TRAP-RUNTIME",
     "status": "BLOCKED",
-    "scope": "qa1224-item-bond-pass-r4",
-    "reason": "The retained semantic run covers Bond kind=224 only. Trap kind=225 trigger/effect/expiry/charge remains untested, so the registered Bond/Trap family acceptance is incomplete.",
-    "evidence": "local/runs/qa1224-item-bond-pass-r4/ITEM-BOND-TRAP-RUNTIME/1/bond-trap-observation.json"
+    "scope": "qa1224-item-bond-pass-r4, qa1225-trap-runtime-r4",
+    "reason": "The retained semantic run covers Bond kind=224 only. The bounded Trap kind=225 retry reached the match and pickup, but the client's placement request was rejected before an authoritative 139/173 placement, trigger, effect, expiry, charge or peer oracle; the registered Bond/Trap family acceptance is incomplete.",
+    "evidence": "local/runs/qa1225-trap-runtime-r4/ITEM-BOND-TRAP-RUNTIME/1/bond-trap-observation.json"
   }
 ]
