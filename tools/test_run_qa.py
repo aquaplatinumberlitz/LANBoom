@@ -661,6 +661,21 @@ class RunnerTests(unittest.TestCase):
         partial["maps"]["MonGolem01"] = {}
         require_maps("boss-win", partial)
 
+    def test_pve_hero_current_fixture_gate_pins_map_identity(self):
+        from qa.catalog import require_maps, require_pve_hero_fixture
+
+        catalog = {"maps": {"CAhero01": {
+            "code": 94, "geometry": "PASS", "width": 15, "height": 13, "spawns": 8,
+        }}}
+        require_maps("pve-hero", catalog)
+        require_pve_hero_fixture(catalog)
+        for key, value in (("code", 95), ("width", 19), ("spawns", 4), ("geometry", "FAIL")):
+            broken = {"maps": {"CAhero01": dict(catalog["maps"]["CAhero01"], **{key: value})}}
+            with self.assertRaisesRegex(ValueError, "CAhero01 fixture mismatch"):
+                require_pve_hero_fixture(broken)
+        with self.assertRaisesRegex(FileNotFoundError, "CAhero01"):
+            require_pve_hero_fixture({"maps": {}})
+
     def test_catalog_missing_manifest_is_a_package_blocker(self):
         from qa.catalog import inspect
 

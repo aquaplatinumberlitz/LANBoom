@@ -16,6 +16,28 @@ Invariant kiểm tra từ `tools/qa/inventory.py`: `103+95+11=209`,
 với hash server `a1354ff4…`, client `1cec7ae3…`, DB `c2c55f00…` và fixture
 `cb702136…`; lượt mới dùng package khác nên không kế thừa verdict candidate.
 
+### PVE-HERO current-package fixture gate · `qa1226` · 24/12/2026
+
+Sau triage open P1, đã kiểm archive QA-only hiện hành
+`local/runs/qa1224-gebug008-stageclear-pack-r1/BoomServer-Linux.tar.gz`
+(SHA-256 `f8687692cab5fdbb88cdaf67883028f9e24c0b3633a62dc93bacd23519eb1e73`)
+và thêm gate package `require_pve_hero_fixture`. Catalog report
+`local/runs/qa1226-pve-hero-fixture-r1/catalog.json` (SHA-256
+`a05ef0dd555a0118f366b7720d0b892be1133269adec2207978b1d089231757a`) đạt
+373 map geometries, 8.165 stock rows và không có lỗi. `CAhero01` được ghim
+đúng code 94, lưới 15x13, 8 spawn và geometry `PASS`; receipt
+`fixture-receipt.json` có SHA-256 `1ec1a8aaf4ff5e62a3c9b172cb1418f91a8f31190cb78d960bc242a1f9487662`.
+Regression `test_pve_hero_current_fixture_gate_pins_map_identity` PASS cùng
+bộ `tools.test_run_qa` 60/60.
+
+Gate này loại bỏ blocker package/fixture cho bước tiếp theo nhưng không tạo
+recipe hoặc mở Wine: các nguồn F3 vẫn để `kr_wire_route`, `trigger_execution`,
+`monster_ai`, `rewards` ở `unknown`, và chưa có oracle authoritative cho
+objective, target set, completion trigger hay settlement/relogin của CAhero01.
+`PVE-HERO` vì vậy tiếp tục `NOT TESTED`; không suy PASS từ room entry, map
+profile hoặc static script. Mẫu số giữ 209, raw run cũ giữ nguyên và không
+phát hành.
+
 ### PVE-HERO static fixture gate · `qa1224` · 24/12/2026
 
 Đã chọn `PVE-HERO` làm ca Monster/map P1 kế tiếp và chạy kiểm tĩnh có giới

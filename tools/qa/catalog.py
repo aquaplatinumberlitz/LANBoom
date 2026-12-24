@@ -32,11 +32,29 @@ def require_maps(recipe, catalog):
         stages = ("MonPen01", "MonGolem01")
     elif recipe in {"golem-win", "golem-hold", "golem-miss", "golem-lane", "golem-sync", "boom-art"}:
         stages = ("MonGolem01",)
+    elif recipe == "pve-hero":
+        stages = ("CAhero01",)
     else:
         return
     missing = [stage for stage in stages if stage not in catalog.get("maps", {})]
     if missing:
         raise FileNotFoundError("S1 package missing map(s): " + ", ".join(missing))
+
+
+def require_pve_hero_fixture(catalog):
+    """Validate the current CAhero representative before admitting Wine.
+
+    This is deliberately a geometry/package gate.  It does not assert the
+    RPG objective, target list, trigger, or settlement semantics, which still
+    require authoritative runtime evidence.
+    """
+    row = catalog.get("maps", {}).get("CAhero01")
+    if row is None:
+        raise FileNotFoundError("S1 package missing map(s): CAhero01")
+    expected = {"code": 94, "geometry": "PASS", "width": 15, "height": 13, "spawns": 8}
+    mismatches = [key for key, value in expected.items() if row.get(key) != value]
+    if mismatches:
+        raise ValueError("CAhero01 fixture mismatch: " + ", ".join(mismatches))
 
 
 def digest(path):
@@ -113,7 +131,13 @@ def inspect(server, kr):
         )
         if file not in pins or name in rows:
             errors.append(file)
-        rows[name] = {"code": m["map_code"], "geometry": "PASS" if same else "FAIL" if src else "BLOCKED"}
+        rows[name] = {
+            "code": m["map_code"],
+            "geometry": "PASS" if same else "FAIL" if src else "BLOCKED",
+            "width": m.get("width"),
+            "height": m.get("height"),
+            "spawns": len(m.get("spawns", [])),
+        }
     if not rows or len(rows) != len({r["code"] for r in rows.values()}):
         errors.append("missing maps or duplicate map codes")
     expected = {f"fxstock{i}.ini" for i in range(4)}
