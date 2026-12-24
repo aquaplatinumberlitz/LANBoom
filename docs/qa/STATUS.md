@@ -1,20 +1,28 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
-### Bảng tổng hiện hành · sau `SHOP-TEXT` · 24/12/2026
+### Bảng tổng hiện hành · sau `BOT-PREFERENCE` · 24/12/2026
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 103 | 103 | 0 | 0 | 0 | 0 |
-| P1 | 95 | 76 | 80 | 76 | 4 | 0 | 0 | 15 |
+| P1 | 95 | 77 | 81 | 77 | 4 | 0 | 0 | 14 |
 | P2 | 11 | 9 | 10 | 9 | 1 | 0 | 0 | 1 |
-| **Tổng** | **209** | **183** | **193** | **188** | **5** | **0** | **0** | **16** |
+| **Tổng** | **209** | **184** | **194** | **189** | **5** | **0** | **0** | **15** |
 
 Invariant kiểm tra từ `tools/qa/inventory.py`: `103+95+11=209`,
-`188+5+0+0+16=209` và `193=188+5`. Coverage tích lũy theo ID duy nhất là
+`189+5+0+0+15=209` và `194=189+5`. Coverage tích lũy theo ID duy nhất là
 188 PASS / 5 FAIL / 0 BLOCKED / 0 FLAKY / 16 NOT TESTED; 193 ID đã test,
 21 ID còn mở. Candidate exact vẫn giữ 53 PASS / 14 BLOCKED / 142 NOT TESTED
 với hash server `a1354ff4…`, client `1cec7ae3…`, DB `c2c55f00…` và fixture
 `cb702136…`; lượt mới dùng package khác nên không kế thừa verdict candidate.
+
+### BOT-PREFERENCE bounded runtime · 24/12/2026
+
+Đã bổ sung recipe `bot-preference` và regression `test_bot_preference_has_bounded_runtime_recipe`; mẫu số không đổi. Lượt r1 bị BLOCKED vì gọi Wine ngoài `unshare -Urn`, r2 phát hiện golden phòng không phù hợp lobby, r3–r4 xác định chat command phải chạy trong waiting room, r5–r7 sửa timing/async writer lock, r8 giữ đúng giá trị nhưng audit nhầm EOF của client cố ý relaunch. Các lượt trước được giữ nguyên.
+
+Lượt authoritative `qa1224-bot-preference-current-r9` chạy Wine thật dưới `unshare -Urn` trên server archive F6 (`qa1220-f6-stage/BoomServer-Linux.tar.gz`), client hash `1cec7ae3…`, fixture `qa1220-f6-stage/fixture.json`, DB disposable schema-19. Ca tạo phòng Forest07, ghi `/bot match off`, giữ `BEGIN IMMEDIATE` trên `accounts.sqlite.bot-preferences.sqlite` để buộc `/bot match on` thất bại, xác nhận preference vẫn `false` trước khi mở khóa, rời phòng, relaunch/relogin và đọc lại `false`; inventory/wallet không đổi. Ảnh phản hồi, snapshot sidecar và relogin nằm tại `local/runs/qa1224-bot-preference-current-r9/BOT-PREFERENCE/1/`. Report SHA-256 `c6f5b859554a739f9180486ff6fa806f0952cc68d203c2425bcba623a236c961`. Verdict **PASS** trong đúng bundle này; không suy rộng sang candidate exact khác hash.
+
+Đợt này: 1 ID test lần đầu, 1 PASS mới, 0 blocker gameplay; 1 regression runner chạy vì bổ sung recipe và 1 lifecycle filter chạy vì relaunch có EOF hợp lệ. Coverage hiện hành: 209 đăng ký / 184 recipe / 194 đã test / 189 PASS / 5 FAIL / 0 BLOCKED / 0 FLAKY / 15 NOT TESTED. ID còn mở: `ITEM-SENSOR-USE`, `ITEM-BOND-TRAP-RUNTIME`, `ITEM-OXYGEN-RUNTIME`, `ITEM-POTION-RUNTIME`, `ITEM-NITRO-RUNTIME`, `ITEM-FUEL-RUNTIME`, `ITEM-HOLLOW-BOMB-RUNTIME`, `ITEM-COOKIE-ROLLER-RUNTIME`, `MAP-EARLY`, `GEAR-OWNER`, `GE-BUG-001`, `GE-BUG-002`, `GE-BUG-004`, `GE-BUG-005`, `GE-BUG-006`, `GE-BUG-008`, `GE-BUG-009`, `GE-BUG-011`, `PVE-HERO`, `VISUAL`.
 
 ### SHOP-TEXT bounded runtime · 24/12/2026
 
