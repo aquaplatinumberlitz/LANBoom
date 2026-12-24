@@ -192,7 +192,7 @@ GE-BUG-004|P1|C|create map ready play result return_room leave|Kart laps and Bas
 GE-BUG-005|P1|C|create map ready play result return_room leave|F2 objective, score and win across Rabbit, Hamster, Wriggle and related modes
 GE-BUG-006|P1|C|create map ready play result return_room leave|F2 per-player result, EXP and gold match settlement
 GE-BUG-007|P0|C|create map ready play result return_room leave|Compare visible, active and required monsters with map-specific roster and hits
-GE-BUG-008|P1|C|create map ready play result return_room leave|Boss HP, anger and next-stage script
+GE-BUG-008|P1|C|create map ready play result return_room leave|Boss HP, anger and next-stage script|pve-boss
 AI-DUO|P0|C|create start result return_room leave|Forest24 two humans against two bots; both idle losses and both rewards; final 30 gold and 07.5% digits|ai-duo
 AI-REPEAT|P0|C|create solo_start result return_room solo_start result return_room leave|AI opponent defeats idle player twice on Forest24; check both settlements and +30 each round; final 30 gold and 07.5% digits|ai-repeat
 AI-DESERT|P1|C|create map solo_start quit_match|Desert05: two bot bombs received by both peers with idle human; exit without reward|ai-desert

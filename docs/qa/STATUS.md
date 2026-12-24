@@ -1,18 +1,18 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
-### Bảng tổng hiện hành · sau `BOT-PREFERENCE` · 24/12/2026
+### Bảng tổng hiện hành · sau `GE-BUG-008 StageClear` · 24/12/2026
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 103 | 103 | 0 | 0 | 0 | 0 |
-| P1 | 95 | 77 | 81 | 77 | 4 | 0 | 0 | 14 |
+| P1 | 95 | 78 | 82 | 78 | 4 | 0 | 0 | 13 |
 | P2 | 11 | 9 | 10 | 9 | 1 | 0 | 0 | 1 |
-| **Tổng** | **209** | **184** | **194** | **189** | **5** | **0** | **0** | **15** |
+| **Tổng** | **209** | **185** | **195** | **190** | **5** | **0** | **0** | **14** |
 
 Invariant kiểm tra từ `tools/qa/inventory.py`: `103+95+11=209`,
-`189+5+0+0+15=209` và `194=189+5`. Coverage tích lũy theo ID duy nhất là
-189 PASS / 5 FAIL / 0 BLOCKED / 0 FLAKY / 15 NOT TESTED; 194 ID đã test,
-20 ID còn mở. Candidate exact vẫn giữ 53 PASS / 14 BLOCKED / 142 NOT TESTED
+`190+5+0+0+14=209` và `195=190+5`. Coverage tích lũy theo ID duy nhất là
+190 PASS / 5 FAIL / 0 BLOCKED / 0 FLAKY / 14 NOT TESTED; 195 ID đã test,
+19 ID còn mở. Candidate exact vẫn giữ 53 PASS / 14 BLOCKED / 142 NOT TESTED
 với hash server `a1354ff4…`, client `1cec7ae3…`, DB `c2c55f00…` và fixture
 `cb702136…`; lượt mới dùng package khác nên không kế thừa verdict candidate.
 
@@ -30,6 +30,33 @@ suy ra các chuỗi Monster khác; nếu thiếu map hoặc mã không khớp th
 chưa nâng verdict runtime: cần build archive mới rồi chạy Wine hai client để
 kiểm anger phase, `196 → 175 → 180`, chuyển màn và relogin. Candidate exact và
 mọi FAIL/BLOCKED lịch sử giữ nguyên; mẫu số vẫn 209.
+
+### GE-BUG-008 StageClear runtime · `qa1224` · 24/12/2026
+
+Đã nối `GE-BUG-008` vào recipe bounded `pve-boss` hiện hữu; registry vẫn giữ
+209 ID, recipe tăng từ 184 lên 185. Archive QA-only được tạo từ HEAD hiện tại,
+không phải gói phát hành: `local/runs/qa1224-gebug008-stageclear-pack-r1/BoomServer-Linux.tar.gz`
+(SHA-256 `f8687692cab5fdbb88cdaf67883028f9e24c0b3633a62dc93bacd23519eb1e73`,
+manifest `b1320586f1945769db09ce6277a9aee69f5ec396ac2f8396e7d6eb6fba9c93b3`).
+Fixture schema-19 là `qa1224-pve-mobs-current-r1.json` (SHA-256
+`6baa517534fcddc21cf6f3b5d956bff4a238261314b426993bf9bcf3c4f4e0b4`), client
+`1cec7ae3…`, refs `monster456-refs-pve-r1`.
+
+`qa1224-gebug008-stageclear-current-r2` đạt **PASS** cho cả `GE-BUG-008` và
+`PVE-BOSS` trên Wine thật hai client trong `unshare -Urn`. CATALOG đạt 373 map
+geometry và 8.165 stock rows. Mỗi ca ghi đủ 10 hit Boss trên object `0`, ảnh
+HP hai phía, và hai stream `205 → 600 → 198` chuyển từ `MonWarsBBR (774)` sang
+`MonGolem01 (501)`; `boss-semantic.json` có SHA-256
+`2a4d13cfb76c29fe3851ca1ab92318855a268f799e6a67c6ebb631ebdb1fe52d`. Report
+SHA-256 là `71f25020265b5450a8c7da32afbac69f3cb4482234ca12e13c015594124e0f2a`,
+events của `GE-BUG-008` là `bf5bb706b1132c41ce6e32dd75813e61831631b0d5849b1253bab7510f9ced8d`;
+events của `PVE-BOSS` là `cb981db67b7597736f09689dc67cd67e9f5ad81e2702c45335a3db8ad23fc471`.
+
+Recipe này dừng có chủ ý tại Golem handoff sau khi xác nhận StageClear và thoát
+về sảnh; nó chưa chấm đủ 18 Golem, settlement thắng/thua hoặc relogin. Vì vậy
+verdict PASS chỉ đóng hành vi Boss HP/phase/StageClear đã đo trên đúng hash này,
+không suy ra full victory hay phát hành/Open Beta. Lượt r1 bị BLOCKED do lock
+harness lồng nhau được giữ nguyên tại `qa1224-gebug008-stageclear-current-r1`.
 
 ### GE-BUG-011 package preflight follow-up · `qa1224` · 24/12/2026
 
