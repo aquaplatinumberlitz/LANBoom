@@ -38,6 +38,19 @@ ghi `objective_candidate_s2c_opcodes=[159]`,
 `objective_s2c_opcodes=[]`, `objective_event_count=0`; verdict trung thực là
 `NOT TESTED`. Raw run giữ nguyên tại `local/runs/qa1224-f2-wriggle-objective-sweep-r4/`.
 
+### Kart fixture gate for `ITEM-NITRO-RUNTIME`, `ITEM-FUEL-RUNTIME`, `GE-BUG-004` · 24/12/2026
+
+Đối chiếu lại nguồn hiện hành cho Kart: profile `Kart02` và rules sidecar trong
+`local/runs/f2f3-wine-probe/r32e-f2-kart02/catalog/` có hash lần lượt
+`2043d37c…` và `44a65aa0…`, nhưng đây là capture/catalog local, chưa nằm trong
+gói QA hiện tại `qa1224-wave12-pack` (SHA-256 `6f2a8b4e…`), gói chỉ có
+`Baseball03` trong nhánh F2 đặc biệt. Hai gói item gần nhất chỉ đặt
+`Item/ItemAirship` + Nitro/Fuel trên `Forest07` (hash archive
+`fb4ad177…`/`af94790…`), nên không đáp ứng điều kiện “đang cưỡi Kart”.
+Không suy PASS từ các gói Airship; bước tiếp là tạo archive QA-only có
+`Kart02.json` + rules, pin map packet/placement và chạy lại Nitro/Fuel cùng
+GE-BUG-004. Tới khi đó ba ID giữ `BLOCKED`/`NOT TESTED` đúng phạm vi.
+
 ### Audit các lượt agy · 24/12/2026
 
 Đã đối chiếu commit `13d9e4ef`, `e9566549`, `e9f9f944`, `6f417ff7` và
