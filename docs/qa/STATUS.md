@@ -51,6 +51,24 @@ không làm rõ objective, target set, completion trigger hoặc settlement, nê
 runtime vẫn mở và chưa có recipe/Wine. Inventory vẫn giữ 209 đăng ký, 186
 recipe, 196 đã test, 191 PASS, 5 FAIL và 13 NOT TESTED; không phát hành.
 
+### PVE-HERO recipe-admission regression · `qa1224-pve-hero-admission-r1` · 24/12/2026
+
+Đã nối `require_pve_hero_fixture` vào đường `require_maps("pve-hero", ...)`.
+Trước đây một recipe tương lai chỉ cần thấy tên `CAhero01` là có thể mở Wine,
+trong khi mã map, kích thước, spawn hoặc cờ hình học bị sai vẫn lọt qua. Regression
+`test_pve_hero_recipe_admission_rejects_wrong_geometry` kiểm bốn trường hợp sai
+và giữ fail-closed; cùng `tools.test_run_qa` đạt **67/67**, `check_docs.py` đạt.
+Readiness report hiện hành ở
+`local/runs/qa1224-pve-hero-admission-r1/readiness.json` (SHA-256
+`fb3bd8ffe3988caa244590e4a9f3919edb8e8102014989f11275526b5b6f0828`), với
+`CAhero01` code 94, 15x13, 8 spawn, 195 ô, 119 placement và sidecar hash
+`31e6d216…` khớp. Đây là blocker admission/package đã được loại bỏ; không phải
+oracle gameplay. Bốn phần semantic `objective`, `target_set`,
+`completion_trigger` và `settlement_and_relogin` vẫn unknown, nên không thêm
+recipe và không mở Wine. Quyết định `decision.json` có hash
+`12a2f3bdb44c7fd3d8cbde7260885aefd928c472a9f2f9d89d019efd3bb7c0cb`.
+Mẫu số 209, raw run cũ giữ nguyên và không phát hành.
+
 ### ITEM-BOND-TRAP-RUNTIME fixture/oracle gate · `qa1231` · 24/12/2026
 
 Đã chuyển mục tiêu tiếp theo sang `ITEM-BOND-TRAP-RUNTIME` vì có archive

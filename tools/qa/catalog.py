@@ -39,6 +39,11 @@ def require_maps(recipe, catalog):
     missing = [stage for stage in stages if stage not in catalog.get("maps", {})]
     if missing:
         raise FileNotFoundError("S1 package missing map(s): " + ", ".join(missing))
+    # Presence alone is insufficient for the CA Hero probe.  Admit Wine only
+    # when the current package carries the exact representative geometry; the
+    # objective and settlement oracle remain a separate runtime gate.
+    if recipe == "pve-hero":
+        require_pve_hero_fixture(catalog)
 
 
 def require_pve_hero_fixture(catalog):
