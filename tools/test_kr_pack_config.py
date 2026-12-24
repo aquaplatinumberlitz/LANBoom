@@ -273,6 +273,21 @@ class ConfigureTests(unittest.TestCase):
         self.assertNotIn(3001, roster['characters'])
         self.assertEqual(roster['pack_stats'], {k: self.stats[k] for k in ('0', '1')})
 
+    def test_full_game_emits_only_pinned_stage_clear_route(self):
+        self.write_map('MonWarsBBR', code=774, scripted=True)
+        self.write_map('MonGolem01', code=501, scripted=True)
+        room, _ = self.configure(('MonWarsBBR', 'MonGolem01'), 'full-game')
+        self.assertEqual(room['stage_clear_maps'], [
+            {'map_code': 774, 'boss_object_id': 0, 'boss_hp': 10},
+            {'map_code': 501, 'boss_object_id': 0, 'boss_hp': 1},
+        ])
+
+    def test_full_game_does_not_infer_stage_clear_route_from_names(self):
+        self.write_map('MonWarsBBR', code=774, scripted=True)
+        self.write_map('MonGolem01', code=999, scripted=True)
+        room, _ = self.configure(('MonWarsBBR', 'MonGolem01'), 'full-game')
+        self.assertNotIn('stage_clear_maps', room)
+
     def test_full_game_respects_coop_single_team_start_overrides(self):
         self.write_map(MAPS[0])
         key = 'allow_coop_single_team_start'

@@ -41,6 +41,14 @@ _PVE_MONSTER_COOP_MAPS = frozenset((
     'HiddenCatchTest00',
 ))
 
+# The only StageClear chain with a pinned runtime route and boss authority in
+# this checkout.  Keep this explicit and narrow: adding a map to the catalog
+# alone does not prove a transition or boss HP for that map.
+_CONFIRMED_STAGE_CLEAR_ROUTE = (
+    ('MonWarsBBR', 774, 0, 10),
+    ('MonGolem01', 501, 0, 1),
+)
+
 # Without a local map table, the room picker otherwise displays the pack
 # key and clips the stage number. In the room the client strips the -1
 # stage suffix before clipping to 12 bytes (949x), not 12 characters.
@@ -704,6 +712,20 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
         room['terrain'] = choices[0]['terrain']
     if scope == 'f1-a' or full:
         enable_floor_policies(room, floor_kinds, scope=scope)
+    if scope == 'full-game':
+        # Rust validates every explicit StageClear row against the generated
+        # map catalog.  Enable only the route backed by pinned KR/runtime
+        # evidence; do not infer chains for the other Monster families.
+        room.pop('stage_clear_maps', None)
+        by_name = {
+            name: json.loads((cache / (name + '.json')).read_bytes())['map_code']
+            for name in maps
+        }
+        if all(by_name.get(name) == code for name, code, *_ in _CONFIRMED_STAGE_CLEAR_ROUTE):
+            room['stage_clear_maps'] = [
+                dict(map_code=code, boss_object_id=object_id, boss_hp=boss_hp)
+                for _, code, object_id, boss_hp in _CONFIRMED_STAGE_CLEAR_ROUTE
+            ]
     if scripted or scope == 'full-game':
         room['allow_f1e_dynamic_scripts'] = True
     if opt_in:
