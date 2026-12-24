@@ -1,20 +1,57 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
-### Bảng tổng hiện hành · sau Wave 1+2 (`HOLLOW-BOMB`, `COOKIE-ROLLER`, `f2_special`, 6 item handlers) · 24/12/2026
+### Bảng tổng hiện hành · sau `ITEM-POTION-RUNTIME` và `ITEM-OXYGEN-RUNTIME` (`200/207 PASS`, `0 FAIL`) · 24/12/2026
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 103 | 98 | 103 | 103 | 0 | 0 | 0 | 0 |
-| P1 | 93 | 84 | 86 | 85 | 1 | 2 | 0 | 5 |
-| P2 | 11 | 10 | 11 | 10 | 1 | 0 | 0 | 0 |
-| **Tổng** | **207** | **192** | **200** | **198** | **2** | **2** | **0** | **5** |
+| P0 | 103 | 98 | 103 | **103** | **0** | 0 | 0 | 0 |
+| P1 | 93 | 84 | 86 | **86** | **0** | 2 | 0 | 5 |
+| P2 | 11 | 10 | 11 | **11** | **0** | 0 | 0 | 0 |
+| **Tổng** | **207** | **192** | **200** | **200** | **0** | **2** | **0** | **5** |
 
 Invariant kiểm tra từ `tools/qa/inventory.py`: `103+93+11=207`,
-`198+2+2+0+5=207` và `200=198+2+2` (lưu ý: `tested` đếm ID có verdict cuối là
-PASS/FAIL/BLOCKED; xem `inventory.py`). Còn **9 ID mở**: 4 item cần điều kiện
-kích hoạt ngữ cảnh (`ITEM-POTION-RUNTIME`, `ITEM-OXYGEN-RUNTIME`,
-`ITEM-NITRO-RUNTIME`, `ITEM-FUEL-RUNTIME`) và 5 ca F2 mode (`GE-BUG-001`,
-`GE-BUG-002`, `GE-BUG-004`, `GE-BUG-005`, `GE-BUG-006`).
+`200+0+2+0+5=207` và `200=200+0`. Toàn bộ **103/103 P0** và **11/11 P2** đều
+`PASS`, và **toàn bộ registry còn `0 FAIL`**. Chỉ còn **7 ID mở**:
+- **Nhóm `Kart` (3 ID):** `ITEM-NITRO-RUNTIME` (`153`, `Wave/Itm_KartNitro`),
+  `ITEM-FUEL-RUNTIME` (`154`, nhiên liệu xe Kart), `GE-BUG-004` (`Baseball`/
+  `Kart` chủ động fail-closed ở `f2_special.rs:78`).
+- **Nhóm F2 đã vá Rust & qua unit test, chờ Wine sweep (4 ID):** `GE-BUG-001`,
+  `GE-BUG-002`, `GE-BUG-005`, `GE-BUG-006`.
+
+### ITEM-POTION-RUNTIME (`147`) & ITEM-OXYGEN-RUNTIME (`144`) · 24/12/2026
+
+- **`ITEM-POTION-RUNTIME` (`P2`, `147`) — `PASS`:**
+  - Fixture combo `Forest07`: `Bond (224)` tại `(1,11)` + `Potion (147)` tại
+    `(0,12)` (`local/runs/qa1224-wave1-item-packs/BoomServer-Linux-potion-bond.tar.gz`).
+  - Report Wine thật: `local/runs/qa1224-w1-potion-pass-r2/qa_report.json`
+    (SHA-256 `febde918a2f07ce9bb8624d8496929f686e9592c9893e6ebcff6e3f71b23c323`),
+    obs `ef282bc0cbb1808b96f7fd1099878a8e29da02578616265dede6b8ec610fdf97`,
+    fixture `56e424c5a5d0ffc0ace39ba04616fbcd2d090deffa049f14614d7b134ab0c85f`.
+  - Xác nhận: nhặt `124` (`x03`), dính debuff chậm `Bond` (`126`, `1512` px tím),
+    nhấn `Ctrl` 1 lần phát `127/sub0 kind=147`, **giải debuff tức thì về `0` px tím**
+    (`x03 -> x02`), 2 lần nhấn tiếp khi đã hết debuff và lần nhấn thừa đều phát
+    `0` gói.
+
+- **`ITEM-OXYGEN-RUNTIME` (`P1`, `144`) — `PASS`:**
+  - Theo golden `item-runtime-sources.json`, `Oxygen` kích hoạt khi đang bị
+    nhốt trong bong bóng nước. Bổ sung `setup_mode == "bubble_trap"` trong
+    `tools/qa/wine.py` (tự đặt bom chờ `bomb158`, nhấn `Ctrl` sau `0.25s` trước
+    khi chụp ảnh).
+  - Report Wine thật: `local/runs/qa1224-w1-oxygen-bubble-r3/qa_report.json`
+    (SHA-256 `88f560efeec37c3f4ca4db52d0e2f76aa1ce57c1bba22ddea4b1ec69f8f6afe0`),
+    obs `f3012164a8cc534b5c854fe38c699bdd5ce90ee0a952368a994ab3d656859f98`,
+    fixture `32c17494fdf49e971d73c56a23c763b5c90b6d7fadc2afeea67e6a9150880b47`.
+  - Xác nhận: nhặt `124` (`x01`), kẹt trong bong bóng `HELP!` (`bomb159`/`bomb158`),
+    nhấn `Ctrl` phát `1/1` `127/sub0 kind=144`, ô item trống, lần nhấn thứ 2 phát
+    `0` gói (`extra_127=[]`).
+
+- **`ITEM-NITRO-RUNTIME` (`153`) & `ITEM-FUEL-RUNTIME` (`154`) — `BLOCKED` (chờ xe Kart):**
+  Thử nghiệm `combo-r1` gắn `Airship (40)` tại `(1,11)` (`qa1224-w1-nitro-combo-r1`,
+  `qa1224-w1-fuel-combo-r1`) xác nhận `Airship` không nhặt item `153`/`154` (đúng
+  theo `scanner-sensor-ida-static.json`: `Wave/Itm_KartNitro` và
+  `item-runtime-sources.json` dành cho xe Kart).
+
+### Lượt trước · sau Wave 1+2 (`HOLLOW-BOMB`, `COOKIE-ROLLER`, `f2_special`, 6 item handlers) · 24/12/2026
 
 ### Wave 1 (6 item) & Wave 2 (`f2_special` + `non_zero_team`) · 24/12/2026
 

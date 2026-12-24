@@ -1774,26 +1774,84 @@ class Batch:
         kind = int(spec["wire_kind"])
         charges = int(spec["charges"])
         use_key = spec.get("use_key", "Control_L")
+        setup_mode = spec.get("setup_mode")
         self._item_start(host, guest)
         try:
-            pickup_mark = self._item_pickup(guest, name)
+            if setup_mode == "bond_debuff":
+                # (1,11) holds Bond(224), (0,12) holds Potion(147).
+                # Step 1: pick up Bond at (1,11) and drop web there.
+                self._item_pickup(guest, f"{name}-bond", seconds=0.45)
+                guest.xdo("keydown", "Control_L")
+                time.sleep(0.12)
+                guest.xdo("keyup", "Control_L")
+                time.sleep(0.45)
+                guest.snap(f"{name}-web-placed")
+                # Step 2: back off to (0,11), down to (0,12) to pick up Potion(147).
+                guest.hold("Left", 0.40)
+                time.sleep(0.15)
+                pickup_mark = self._item_pickup(guest, name, route=[("Down", 0.45)])
+                # Step 3: return onto web at (1,11) to trigger 126 purple slow debuff.
+                debuff_mark = self.mark(guest.name, f"{name}-trigger-debuff")
+                guest.hold("Up", 0.45)
+                time.sleep(0.12)
+                guest.hold("Right", 0.45)
+                time.sleep(0.55)
+                debuff_126 = [
+                    e for e in self.events()[debuff_mark:]
+                    if e.get("event") == "native_tls_room_request" and e.get("opcode") == 126
+                ]
+                debuff_frame = guest.frame()
+                guest.snap(f"{name}-debuffed", debuff_frame)
+            elif setup_mode == "bubble_trap":
+                # Pick up Oxygen(144) at (1,11), plant a bomb and stay on it
+                # until bomb158 fires (trapped in bubble), then press Ctrl
+                # IMMEDIATELY before any slow screenshot calls!
+                pickup_mark = self._item_pickup(guest, name)
+                bomb_mark = self.mark(guest.name, f"{name}-self-bomb")
+                guest.xdo("keydown", "space")
+                time.sleep(0.12)
+                guest.xdo("keyup", "space")
+                self.event(bomb_mark, "native_tls_room_s2c", 158, 8)
+                time.sleep(0.25)
+                debuff_126 = [
+                    e for e in self.events()[bomb_mark:]
+                    if e.get("event") == "native_tls_room_s2c" and e.get("opcode") in (158, 159, 160)
+                ]
+                debuff_frame = None
+            elif setup_mode == "vehicle_mount":
+                # (1,11) holds Airship(40), (0,12) holds Nitro(153) or Fuel(154).
+                self._item_pickup(guest, f"{name}-vehicle", seconds=0.45)
+                guest.snap(f"{name}-mounted")
+                guest.hold("Left", 0.40)
+                time.sleep(0.15)
+                pickup_mark = self._item_pickup(guest, name, route=[("Down", 0.45)])
+                debuff_126 = []
+                debuff_frame = None
+            else:
+                pickup_mark = self._item_pickup(guest, name)
+                debuff_126 = []
+                debuff_frame = None
         except TimeoutError:
             self._item_quit_if_match_visible(guest, name)
             self._item_quit_if_match_visible(host, name)
             self._item_recover_lobby(guest, name)
             self._item_recover_lobby(host, name)
             save(self.dest / f"{name}-observation.json", {
-                "name": name, "wire_kind": kind, "pickup": "NOT OBSERVED",
-                "events": self.events(),
+                "name": name, "wire_kind": kind, "setup_mode": setup_mode,
+                "pickup": "NOT OBSERVED", "events": self.events(),
             })
-            return "BLOCKED", f"client emitted no pickup 124 for {name} (kind={kind})"
+            return "BLOCKED", f"client emitted no pickup 124 for {name} (kind={kind}, setup={setup_mode})"
 
         pickup_rows = self.events()[pickup_mark:]
         pickup_124 = [e for e in pickup_rows if e.get("opcode") == 124]
-        before_guest = guest.frame()
-        before_host = host.frame()
-        guest.snap(f"{name}-before-use")
-        host.snap(f"{name}-peer-before-use")
+        if setup_mode == "bubble_trap":
+            before_guest = None
+            before_host = None
+        else:
+            before_guest = guest.frame()
+            before_host = host.frame()
+            guest.snap(f"{name}-before-use")
+            host.snap(f"{name}-peer-before-use")
 
         uses = []
         for idx in range(1, charges + 1):
@@ -1834,24 +1892,54 @@ class Batch:
         ]
 
         from PIL import ImageChops, ImageStat
-        guest_diff = ImageStat.Stat(ImageChops.difference(
-            before_guest.convert("RGB"), after_guest.convert("RGB")
-        )).mean
-        host_diff = ImageStat.Stat(ImageChops.difference(
-            before_host.convert("RGB"), after_host.convert("RGB")
-        )).mean
+        if before_guest is not None and before_host is not None:
+            guest_diff = ImageStat.Stat(ImageChops.difference(
+                before_guest.convert("RGB"), after_guest.convert("RGB")
+            )).mean
+            host_diff = ImageStat.Stat(ImageChops.difference(
+                before_host.convert("RGB"), after_host.convert("RGB")
+            )).mean
+        else:
+            guest_diff = None
+            host_diff = None
         matched_uses = sum(
             1 for u in uses
             if any(e.get("opcode") == 127 and e.get("item_kind") == kind for e in u["requests"])
         )
-        checks = {
-            "pickup_124_ok": bool(pickup_124),
-            "all_charges_ok": matched_uses == charges,
-            "exhausted_ok": extra_127 == [],
-        }
+        purple_before = None
+        purple_after = None
+        if setup_mode == "bond_debuff" and debuff_frame is not None:
+            def _purple_px(img):
+                crop = img.convert("RGB").crop((40, 440, 120, 520))
+                return sum(1 for r, g, b in crop.getdata() if b > 100 and r > 80 and g < 90)
+            purple_before = _purple_px(debuff_frame)
+            purple_after = _purple_px(after_guest)
+            checks = {
+                "pickup_124_ok": bool(pickup_124),
+                "debuff_126_ok": bool(debuff_126),
+                "debuff_active": purple_before >= 500,
+                "cured_on_first_use": (
+                    any(e.get("opcode") == 127 and e.get("item_kind") == kind for e in uses[0]["requests"])
+                    and purple_after <= 50
+                ),
+                "no_waste_when_healthy": all(
+                    not any(e.get("opcode") == 127 and e.get("item_kind") == kind for e in u["requests"])
+                    for u in uses[1:]
+                ) and extra_127 == [],
+            }
+        else:
+            checks = {
+                "pickup_124_ok": bool(pickup_124),
+                "all_charges_ok": matched_uses == charges,
+                "exhausted_ok": extra_127 == [],
+            }
         save(self.dest / f"{name}-observation.json", {
             "name": name,
             "wire_kind": kind,
+            "setup_mode": setup_mode,
+            "debuff_126": debuff_126,
+            "purple_before": purple_before,
+            "purple_after": purple_after,
             "expected_charges": charges,
             "pickup_124": pickup_124,
             "uses": uses,
@@ -1865,6 +1953,10 @@ class Batch:
         self._item_quit_if_match_visible(host, name)
         self._item_recover_lobby(guest, name)
         self._item_recover_lobby(host, name)
+        if setup_mode == "bond_debuff":
+            if not all(checks.values()):
+                return "FAIL", f"{name} kind={kind}: debuff cure checks failed {checks}"
+            return "PASS", f"{name} kind={kind}: Bond debuff (126, {purple_before}px) cured immediately (127/sub0, {purple_after}px) with no healthy waste"
         if not checks["all_charges_ok"]:
             return "BLOCKED", f"{name} kind={kind}: observed {matched_uses}/{charges} matching 127/sub0 uses (inspect {name}-observation.json)"
         if not checks["exhausted_ok"]:
