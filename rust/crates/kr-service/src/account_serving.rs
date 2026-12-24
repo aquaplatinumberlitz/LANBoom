@@ -561,16 +561,15 @@ impl LoadedShopSsi1Catalog {
             }
         }
 
-        // Normalize icon paths lacking the `"Icon/"` prefix (e.g. `150443` `ItemHammer11` and
-        // `150444` `ItemHammer12` in `fxstock1.ini`) so `CCAPassShop::sub_94ABE0` (`sub_1169550`)
-        // resolves `CharTE:Icon/ItemHammer11` without returning NULL.
+        // Normalize verified broken KR 00967 icon paths (`Item/PetNNN`, `ItemHammer11/12`,
+        // `ItemItemPetKey`, speaker prefixes, fishing/quest items, and case mismatches)
+        // so `CSysItem` (`S->C 51`) matches `fxstock` and resolves real `.idx` sprites.
         for rec in sys_items_by_id.values_mut() {
-            if !rec.icon.is_empty()
-                && !rec.icon.contains(&b'/')
-                && rec.icon.starts_with(b"ItemHammer")
-            {
-                let mut normalized = b"Icon/".to_vec();
-                normalized.extend_from_slice(&rec.icon);
+            if let Some(normalized) = kr_wire::kr00967::f4_shop_mypage::normalize_kr00967_icon(
+                rec.item_type,
+                rec.item_id,
+                &rec.icon,
+            ) {
                 rec.icon = normalized;
             }
         }

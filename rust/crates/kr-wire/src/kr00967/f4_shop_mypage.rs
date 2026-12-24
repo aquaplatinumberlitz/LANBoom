@@ -1538,6 +1538,121 @@ pub struct FxStockItemMeta {
     pub name: Vec<u8>,
 }
 
+/// Normalize known broken KR 00967 `fxstock` icon paths to real sprite entries
+/// verified present in `fx.idx`, `CharTE.idx`, or `FxDesktop.idx`.
+///
+/// Only verified mappings are rewritten here; categories resolved by `CA.exe`
+/// via `field_56`/`field_68`/`field_80` (such as `cat = 14` bombs and
+/// `cat = 19` cosmetics) are left untouched.
+pub fn normalize_kr00967_icon(item_type: u8, item_id: u32, icon: &[u8]) -> Option<Vec<u8>> {
+    match item_type {
+        // Early KR pets list `Item/PetNNN` even though `fx.idx` stores
+        // `Item/ItemPetNNN` (causing the orange gift-box fallback), and
+        // Dragoni (`150151`) carries `Item/AvatarDeco` on legacy rows.
+        59 => {
+            if let Some(suffix) = icon.strip_prefix(b"Item/Pet")
+                && matches!(
+                    suffix,
+                    b"001" | b"002" | b"003" | b"005" | b"010" | b"012" | b"013"
+                )
+            {
+                let mut out = Vec::with_capacity(b"Item/ItemPet".len() + suffix.len());
+                out.extend_from_slice(b"Item/ItemPet");
+                out.extend_from_slice(suffix);
+                Some(out)
+            } else if item_id == 150_151 && icon == b"Item/AvatarDeco" {
+                Some(b"Item/ItemPet004".to_vec())
+            } else {
+                None
+            }
+        }
+        // Pet seal key misses the `/` separator in `fxstock1.ini`.
+        60 if icon == b"ItemItemPetKey" => Some(b"Item/ItemPetKey".to_vec()),
+        // Hammers miss the `Icon/` prefix in `fxstock1.ini`.
+        34 if matches!(icon, b"ItemHammer11" | b"ItemHammer12") => {
+            let mut out = Vec::with_capacity(b"Icon/".len() + icon.len());
+            out.extend_from_slice(b"Icon/");
+            out.extend_from_slice(icon);
+            Some(out)
+        }
+        // Speakers stored under `Icon/` or `LineFriends/` live under `Item/` in `fx.idx`.
+        15 if icon == b"Icon/ItemSpeaker_star" => Some(b"Item/ItemSpeaker_star".to_vec()),
+        15 if icon == b"Item/ItemSpeaker_christmas_hat" => {
+            Some(b"Item/ItemSpeaker_Christmas_Hat".to_vec())
+        }
+        15 if icon == b"Item/ItemSpeaker_christmas_snowman" => {
+            Some(b"Item/ItemSpeaker_Christmas_SnowMan".to_vec())
+        }
+        15 if icon == b"Item/ItemSpeaker_christmas_tree" => {
+            Some(b"Item/ItemSpeaker_Christmas_Tree".to_vec())
+        }
+        15 if matches!(
+            icon,
+            b"LineFriends/ItemSpeaker_Line_Boss"
+                | b"LineFriends/ItemSpeaker_Line_Brown"
+                | b"LineFriends/ItemSpeaker_Line_Choco"
+                | b"LineFriends/ItemSpeaker_Line_Cony"
+                | b"LineFriends/ItemSpeaker_Line_James"
+        ) =>
+        {
+            let tail = &icon[b"LineFriends/".len()..];
+            let mut out = Vec::with_capacity(b"Item/".len() + tail.len());
+            out.extend_from_slice(b"Item/");
+            out.extend_from_slice(tail);
+            Some(out)
+        }
+        // Quest/fishing/event items miss the `Icon/` prefix (`CharTE.idx`/`FxDesktop.idx`).
+        32 if matches!(
+            icon,
+            b"ItemDIYCoin"
+                | b"ItemDiamond00"
+                | b"ItemDiamond01"
+                | b"ItemDiamond02"
+                | b"ItemDiamond03"
+                | b"ItemDice"
+                | b"ItemQtrigger_Ring"
+                | b"ItemQtrigger_Violet"
+                | b"ItemStarSeed"
+                | b"Item_Stamp"
+                | b"Itemtrigger_Green"
+                | b"Itemtrigger_Red"
+                | b"Itemtrigger_cube01"
+                | b"Itemtrigger_cube02"
+                | b"Itemtrigger_cube03"
+                | b"Itemtrigger_cube04"
+                | b"Itemtrigger_pyramid01"
+                | b"Itemtrigger_pyramid02"
+                | b"Itemtrigger_pyramid03"
+                | b"Itemtrigger_pyramid04"
+                | b"Itemtrigger_pyramid05"
+                | b"Itemtrigger_pyramid06"
+                | b"Itemtrigger_pyramid07"
+                | b"Itemtrigger_pyramid08"
+                | b"LeiTicket"
+                | b"RPG_ItemJewelR_004"
+                | b"itemlure"
+                | b"itemreel"
+                | b"note_blue"
+                | b"note_green"
+                | b"note_orange"
+                | b"note_sblue"
+        ) =>
+        {
+            let mut out = Vec::with_capacity(b"Icon/".len() + icon.len());
+            out.extend_from_slice(b"Icon/");
+            out.extend_from_slice(icon);
+            Some(out)
+        }
+        // Exact case fixes verified against `fx.idx` and `CharTE.idx`.
+        13 if icon == b"Item/LucciBagX50" => Some(b"Item/LucciBagx50".to_vec()),
+        26 if icon == b"Icon/SetCharDeco_0073Icon" => Some(b"Icon/SetCharDeco_0073icon".to_vec()),
+        26 if icon == b"Icon/SetHanarum_0006icon" => Some(b"Icon/SetHanarum_0006Icon".to_vec()),
+        26 if icon == b"Icon/Set_DecorationIcon" => Some(b"Icon/Set_decorationicon".to_vec()),
+        26 if icon == b"Icon/set_defaulticon" => Some(b"Icon/Set_defaulticon".to_vec()),
+        _ => None,
+    }
+}
+
 /// Effective price, crossed-out reference price, currency (`0 = Xu/Cash`, `1 = Vàng/Lucci`),
 /// and visibility (`enabled`) applied when dynamically rewriting an `fxstock` `Ssi1Stream`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1790,7 +1905,9 @@ pub fn rewrite_fxstock_stream(
     }
 
     struct SlicedRecord {
-        prefix: (usize, usize),
+        prefix_before_icon: (usize, usize),
+        icon_slice: (usize, usize),
+        icon_override: Option<Vec<u8>>,
         mid: (usize, usize),
         tail: (usize, usize),
         patch: FxStockRecordPatch,
@@ -1801,15 +1918,19 @@ pub fn rewrite_fxstock_stream(
     for _ in 0..count {
         let rec_start = off;
         let key = u32_at(raw, &mut off)?;
-        let _ = take_at(raw, &mut off, 1)?; // item_type
+        let (type_s, _) = take_at(raw, &mut off, 1)?; // item_type
+        let item_type = raw[type_s];
         let name_len = usize::try_from(u32_at(raw, &mut off)?)
             .map_err(|_| invalid_data("fxstock name len"))?;
         let _ = take_at(raw, &mut off, name_len)?;
-        let _ = take_at(raw, &mut off, 12)?; // _w1, item_id, bundle_count
+        let _ = take_at(raw, &mut off, 4)?; // _w1
+        let item_id = u32_at(raw, &mut off)?;
+        let _ = take_at(raw, &mut off, 4)?; // bundle_count
+        let prefix_before_icon_end = off;
         let icon_len = usize::try_from(u32_at(raw, &mut off)?)
             .map_err(|_| invalid_data("fxstock icon len"))?;
-        let _ = take_at(raw, &mut off, icon_len)?;
-        let prefix_end = off;
+        let icon_slice = take_at(raw, &mut off, icon_len)?;
+        let icon_override = normalize_kr00967_icon(item_type, item_id, &raw[icon_slice.0..icon_slice.1]);
 
         let orig_price = u32_at(raw, &mut off)?;
         let orig_ref_price = u32_at(raw, &mut off)?;
@@ -1833,11 +1954,14 @@ pub fn rewrite_fxstock_stream(
             || patch.ref_price != orig_ref_price
             || patch.currency != orig_currency
             || tab_changed
+            || icon_override.is_some()
         {
             any_changed = true;
         }
         records.push(SlicedRecord {
-            prefix: (rec_start, prefix_end),
+            prefix_before_icon: (rec_start, prefix_before_icon_end),
+            icon_slice,
+            icon_override,
             mid,
             tail,
             patch,
@@ -1858,7 +1982,15 @@ pub fn rewrite_fxstock_stream(
             continue;
         }
         kept_count = kept_count.saturating_add(1);
-        new_raw.extend_from_slice(&raw[rec.prefix.0..rec.prefix.1]);
+        new_raw.extend_from_slice(&raw[rec.prefix_before_icon.0..rec.prefix_before_icon.1]);
+        let icon_bytes = rec
+            .icon_override
+            .as_deref()
+            .unwrap_or(&raw[rec.icon_slice.0..rec.icon_slice.1]);
+        let icon_len_u32 = u32::try_from(icon_bytes.len())
+            .map_err(|_| invalid_input("fxstock icon exceeds u32"))?;
+        new_raw.extend_from_slice(&icon_len_u32.to_le_bytes());
+        new_raw.extend_from_slice(icon_bytes);
         new_raw.extend_from_slice(&rec.patch.price.to_le_bytes());
         new_raw.extend_from_slice(&rec.patch.ref_price.to_le_bytes());
         if let Some(tab) = rec.patch.direct_buy_tab {
