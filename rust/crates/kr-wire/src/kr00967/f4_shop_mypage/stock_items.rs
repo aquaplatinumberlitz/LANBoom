@@ -31,7 +31,8 @@ fn infer_avatar_slot_kind(name: &[u8]) -> u32 {
     {
         return 5;
     }
-    if contains_bytes(&lower, b"glass")
+    if lower.starts_with(b"bc ")
+        || contains_bytes(&lower, b"glass")
         || contains_bytes(&lower, b"face")
         || contains_bytes(&lower, b"eye")
         || contains_bytes(&lower, b"mask")
@@ -214,9 +215,13 @@ fn infer_sysitem_fields(
             // placeholder.  The native generic projection used by the old
             // client selects one of the three verified generic avatar sets.
             // Explicit set rows above retain their measured character IDs.
+            // Verified against FxContents `Attr/BomberAttr` (`0xB34030`):
+            // char_id 2 maps to `Character/C03` which has 0 `Icon/A03_*` entries
+            // in KR 00967 (guaranteed orange gift-box fallback), whereas:
+            //   5 -> C06 (262 icons), 6 -> C02 (283 icons), 8 -> C08 (224 icons).
             let character = match char_hint {
-                2 | 6 | 8 => u32::from(char_hint),
-                _ => [2, 6, 8][item_id as usize % 3],
+                5 | 6 | 8 => u32::from(char_hint),
+                _ => [5, 6, 8][item_id as usize % 3],
             };
             let character = if slot == 5 { 6 } else { character };
             let seq = if slot == 5 {
@@ -226,8 +231,9 @@ fn infer_sysitem_fields(
             };
             (character, slot, seq)
         }
-        // Character decorations (`cat = 12`): `sub_1168E40` -> `"Icon/CharDeco_%c%04dIcon"`.
-        12 => {
+        // Character decorations (`cat = 12`) & MotionBlur plus (`cat = 20`):
+        // `sub_1168E40` -> `"Icon/CharDeco_%c%04dIcon"`.
+        12 | 20 => {
             if item_id == 299_999 {
                 return (0, 4, 124);
             }
@@ -402,7 +408,7 @@ fn generic_char_deco_rows_use_shop_layer_and_special_character_hint() {
         infer_sysitem_fields(12, 70_003, b"Item/CharDeco", b"", 0, [2, 9]),
         (0, 8, 2)
     );
-    for (hint, expected) in [(4u16, 2u32), (27, 8), (28, 2)] {
+    for (hint, expected) in [(4u16, 5u32), (27, 8), (28, 5)] {
         assert_eq!(
             infer_sysitem_fields(
                 19,
@@ -416,6 +422,20 @@ fn generic_char_deco_rows_use_shop_layer_and_special_character_hint() {
             expected
         );
     }
+    // Regression: char_id 2 maps to C03 (0 Icon/A03_* entries in KR 00967).
+    assert_eq!(
+        infer_sysitem_fields(19, 153_432, b"Item/AvatarDeco", b"BC gau meo", 2, [0, 7]),
+        (5, 1, 3)
+    );
+    assert_eq!(
+        infer_sysitem_fields(19, 153_186, b"Item/AvatarDeco", b"", 0, [0, 7]),
+        (5, 10, 5)
+    );
+    // Regression: cat 20 MotionBlur plus (`10023`, Vút vút cộng) must not fall to (0,0,0).
+    assert_eq!(
+        infer_sysitem_fields(20, 10_023, b"Item/MotionBlur", b"", 0, [2, 9]),
+        (0, 8, 5)
+    );
 }
 
 #[test]
@@ -428,7 +448,7 @@ fn real_generic_avatar_rows_use_verified_charte_sets() {
         for (rec, _tab) in parse_fxstock_sysitems_with_tabs(&stream.stream_bytes).unwrap() {
             if rec.item_type == 19 && avatar_set_fields(rec.item_id).is_none() {
                 assert!(
-                    matches!(rec.field_56, 2 | 6 | 8),
+                    matches!(rec.field_56, 5 | 6 | 8),
                     "unsupported generic avatar {} -> {}",
                     rec.item_id,
                     rec.field_56

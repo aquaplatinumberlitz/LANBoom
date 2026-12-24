@@ -24,6 +24,7 @@ class ShopL10nAuditTest(unittest.TestCase):
         )
         self.assertEqual(audit.normalize_kr00967_icon(32, 1_601_646, 'ItemStarSeed'), 'Icon/ItemStarSeed')
         self.assertEqual(audit.normalize_kr00967_icon(13, 1_700_103, 'Item/LucciBagX50'), 'Item/LucciBagx50')
+        self.assertEqual(audit.normalize_kr00967_icon(20, 10_023, 'Item/MotionBlur'), 'Item/AdvMotionBlur')
         self.assertEqual(
             audit.normalize_kr00967_icon(26, 1_600_159, 'Icon/SetCharDeco_0073Icon'),
             'Icon/SetCharDeco_0073icon',
@@ -40,6 +41,8 @@ class ShopL10nAuditTest(unittest.TestCase):
     def test_full_kr00967_shop_icons_and_pet_l10n_keys_pass(self):
         report = audit.audit_shop_and_pet_l10n(KR_ROOT)
         self.assertEqual(report['broken_direct_icons'], [])
+        self.assertEqual(report['broken_indirect_icons'], [])
+        self.assertEqual(report['stock_items_issues'], [])
         self.assertEqual(report['missing_pet_ability_desc'], [])
         self.assertEqual(report['dup_keys'], [])
         self.assertEqual(report['zero_bundles'], [])

@@ -1643,6 +1643,10 @@ pub fn normalize_kr00967_icon(item_type: u8, item_id: u32, icon: &[u8]) -> Optio
             out.extend_from_slice(icon);
             Some(out)
         }
+        // `type = 20` (`10023`, Shashashak Plus / Vút vút cộng) is not routed
+        // through `sub_1168E40` by CA.exe's Shop renderer; `fx.idx` ships
+        // `Item/AdvMotionBlur` rather than `Item/MotionBlur`.
+        20 if icon == b"Item/MotionBlur" => Some(b"Item/AdvMotionBlur".to_vec()),
         // Exact case fixes verified against `fx.idx` and `CharTE.idx`.
         13 if icon == b"Item/LucciBagX50" => Some(b"Item/LucciBagx50".to_vec()),
         26 if icon == b"Icon/SetCharDeco_0073Icon" => Some(b"Icon/SetCharDeco_0073icon".to_vec()),
