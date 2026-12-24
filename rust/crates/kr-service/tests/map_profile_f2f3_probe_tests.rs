@@ -59,6 +59,11 @@ fn map_profile_loads_verified_f2_probes() {
     let files = FixtureDir::new();
     for (name, code, scripted, spawn_count) in [
         ("Coloring01", 213, true, 4),
+        // Fm_Coloring03 is the full-game variant used by the bounded F2
+        // investigation. Keep its verified map code and four-seat profile in
+        // the static admission regression even though runtime semantics are
+        // still pending a KR oracle.
+        ("Fm_Coloring03", 301, true, 4),
         ("Hamster01", 355, true, 8),
         ("Gumiho01", 344, true, 8),
         ("SuperFighter16", 1075, false, 8),

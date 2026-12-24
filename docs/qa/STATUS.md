@@ -41,6 +41,41 @@ số 209. Mọi raw run trước đó được giữ nguyên. Bước tiếp là
 thật cùng oracle semantic độc lập cho một ID trên trước khi mở Wine; không phát
 hành/Open Beta.
 
+### F2 Coloring oracle/fixture triage · 24/12/2026
+
+Theo yêu cầu kiểm lại `GE-BUG-001` và `GE-BUG-002`, đã đối chiếu golden
+`docs/qa/golden/game-modes.json` (SHA-256
+`909a555994b3fcde03c21ed111698ab77cbcec35ca3c6737054eda4e4e814219`) với
+catalog và bằng chứng KR F2. Catalog gói hiện tại có geometry PASS cho
+`Coloring01` (code 213) và `Fm_Coloring03` (code 301), nhưng đây chỉ là dữ liệu
+map. `f2-core-modes-win-rules-re.json` (SHA-256
+`9bac562543c289e31ef8696d7423c7c3de99d9f87cd0636ce537dad9f5bc87e7`) ghi
+`static_complete_runtime_pending` và nêu rõ score authority/win còn unknown;
+`f2-result175-and-score-banner-re.json` giữ unknown cho winner/draw, score,
+EXP/Lucci và reset. `f2-special-mode-inround-wire-re.json` chỉ xác nhận layout
+packet tĩnh, không xác nhận server emission hoặc luật semantic.
+
+Fixture `local/runs/p111-coloring-mode36/fixture-receipt.json` là
+`emu_choice` candidate trên server `8fe1301b`; preflight chỉ kiểm service health
+và các capture cũ dừng ở room-start/packet observation. Nó không ghim route
+hai client để tự nổ bóng, phá khối sơn, đếm tile, timeout/tie hoặc receipt
+settlement trên archive schema-19 hiện tại. Vì vậy chưa đủ oracle/fixture để
+mở Wine hay gắn recipe cho hai ID; cả `GE-BUG-001` và `GE-BUG-002` vẫn
+**NOT TESTED**, không suy PASS từ room entry, opcode hoặc static map presence.
+Quyết định và hash đầy đủ nằm ở
+`local/runs/qa1224-f2-open-p1-triage-r1/decision.json` (SHA-256
+`4f79e10e07293d457efa7e42bd18212e352a6180063ccde7bc59406ec4b58bda`), inventory
+audit ở cùng lô (SHA-256
+`7db354df01a2a517644638a69e6ba3e541e073fdb3ac1cdd5705186afefc7e44`). Mọi raw
+run F2 cũ được giữ nguyên.
+
+Để ngăn regression admission tĩnh khi fixture mới được ghim, đã thêm
+`Fm_Coloring03` (301, scripted, 4 spawns) vào regression
+`map_profile_loads_verified_f2_probes` trong
+`rust/crates/kr-service/tests/map_profile_f2f3_probe_tests.rs`. Đây chỉ là
+kiểm profile map; không đóng verdict runtime. Kiểm bị ảnh hưởng chạy PASS sau
+thay đổi; không tạo recipe Wine và không phát hành.
+
 ### GE-BUG-009 bounded AI/Monster dispatch · `qa1224` · 24/12/2026
 
 Đã thêm recipe `gebug009` cho ID hiện có, không tăng mẫu số 209. Oracle được

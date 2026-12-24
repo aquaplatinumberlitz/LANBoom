@@ -165,6 +165,7 @@ impl Profile {
         let (scripted, expected_spawns) = match (self.map_code, self.name.as_str()) {
             (910, "PopcadeB01") => (true, 2),
             (213, "Coloring01")
+            | (301, "Fm_Coloring03")
             | (392, "Hdn_Wriggle02")
             | (393, "Hidden13")
             | (394, "Hidden14")
