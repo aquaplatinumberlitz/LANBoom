@@ -16,6 +16,37 @@ Invariant kiểm tra từ `tools/qa/inventory.py`: `103+95+11=209`,
 với hash server `a1354ff4…`, client `1cec7ae3…`, DB `c2c55f00…` và fixture
 `cb702136…`; lượt mới dùng package khác nên không kế thừa verdict candidate.
 
+### MAP-EARLY timing triage · `qa1224` · 24/12/2026
+
+Đã đối chiếu lại fixture cũ và chạy bounded với server
+`local/runs/qa1222-tournament-bind-v2.tar.gz` (SHA-256
+`a1354ff4f75aabce1cb9fc371f9316e996b82bd053175d4d879685aed4bc1f16`), client
+`1cec7ae31b8e40b11196de24a505eea39c5ba334fe06794ba9aaa361e98970a8`, DB
+`ec329ee21157893c2708f9d32b72ac376689eabb02791903296fab9f1b064eed`, refs
+`5c4131990f5b987195071098bae826f67bda0f04c7782c48e7e7a3d5c49ca8ac`, fixture
+`qa1223-map-early-current.json`. Preflight catalog PASS: 373 map geometries,
+8.165 stock rows; `ai_list`/login/lobby/choose refs đủ.
+
+`r10` vẫn **BLOCKED harness** vì `room_setup_written` đến trước click picker
+(report SHA-256 `70c82bfecebf9cf8380b6c7dca20fe543268f5a1d7756d03563a50dab74ebc9f`,
+events `a478632793b26c431017224063e48a4b26983690cb0d2ae900d169d41401fbdb`).
+Hai thử nghiệm timing bounded `r11` và `r12` được giữ nguyên với report lần
+lượt `9bb3ebb44b78acaf574ee9c2f07332575a037263377974bf79688b2d49f58562` và
+`1c7acaed0f6e6d2f24a7fa2e641acf266f48b7920fb31ec09f7ae90c4f4f007c`:
+click sau marker 585 vẫn chỉ tạo packet 96 sau `room_setup`, còn click sớm
+hơn bị bỏ qua (`expected ai_list`). Đây là giới hạn route/client đã tái hiện,
+không phải lỗi gameplay. Không tiếp tục retry MAP-EARLY cho tới khi có client
+picker route hoặc oracle timing mới; giữ FAIL/BLOCKED lịch sử, không chuyển
+thành PASS từ ảnh/packet riêng lẻ. Runner đã được hoàn nguyên về hành vi ổn
+định trước thử nghiệm; regression `test_early_create_does_not_wait_for_room_reference`
+vẫn PASS.
+
+Đợt này: 0 ID PASS mới, 0 blocker gameplay giải quyết, 2 lượt retry có lý do
+để phân loại harness và 1 preflight/runtime kiểm tra fixture; mẫu số vẫn 209,
+coverage tích lũy giữ 189 PASS / 5 FAIL / 0 BLOCKED / 0 FLAKY / 15 NOT TESTED.
+ID mở không đổi. Bước kế tiếp là chuyển sang một ID độc lập có fixture/oracle
+đầy đủ; không lặp MAP-EARLY cùng route này.
+
 ### BOT-PREFERENCE bounded runtime · 24/12/2026
 
 Đã bổ sung recipe `bot-preference` và regression `test_bot_preference_has_bounded_runtime_recipe`; mẫu số không đổi. Lượt r1 bị BLOCKED vì gọi Wine ngoài `unshare -Urn`, r2 phát hiện golden phòng không phù hợp lobby, r3–r4 xác định chat command phải chạy trong waiting room, r5–r7 sửa timing/async writer lock, r8 giữ đúng giá trị nhưng audit nhầm EOF của client cố ý relaunch. Các lượt trước được giữ nguyên.
