@@ -5,15 +5,15 @@
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 103 | **103** | **0** | 0 | 0 | 0 |
-| P1 | 95 | 88 | 88 | **88** | **0** | 3 | 0 | 4 |
+| P1 | 93 | 88 | 88 | **88** | **0** | 3 | 0 | 2 |
 | P2 | 11 | 10 | 11 | **11** | **0** | 0 | 0 | 0 |
-| **Tổng** | **209** | **196** | **202** | **202** | **0** | **3** | **0** | **4** |
+| **Tổng** | **207** | **196** | **202** | **202** | **0** | **3** | **0** | **2** |
 
-Invariant kiểm tra từ `tools/qa/inventory.py`: `103+95+11=209`,
-`202+0+3+0+4=209` và `202=202+0` (`reports=2168`, `recipe=196`). Toàn bộ
+Invariant kiểm tra từ `tools/qa/inventory.py`: `103+93+11=207`,
+`202+0+3+0+2=207` và `202=202+0` (`reports=2168`, `recipe=196`). Toàn bộ
 **103/103 P0** và **11/11 P2** đều `PASS`; registry hiện còn **0 FAIL**.
-Audit giữ lại mẫu số 209 và mở lại hai ID đã bị xóa khỏi registry (`PVE-HERO`,
-`VISUAL`). Có **7 ID mở**:
+Theo chỉ đạo chủ dự án về ROI, `PVE-HERO` và `VISUAL` được loại khỏi registry
+QA hiện hành; raw evidence và lịch sử Git vẫn giữ nguyên. Có **5 ID mở**:
 - `ITEM-BOND-TRAP-RUNTIME` bị hạ về `BLOCKED` vì run chỉ phủ Bond `224`, chưa
   có Trap `225`.
 - `ITEM-NITRO-RUNTIME` (`P1`, `BLOCKED`, `153`, `Wave/Itm_KartNitro` — chỉ xe Kart).
@@ -23,7 +23,6 @@ Audit giữ lại mẫu số 209 và mở lại hai ID đã bị xóa khỏi reg
   lỗi `Tile70_Ground/Tile...`; chưa capture codec KR).
 - `GE-BUG-005` giữ `NOT TESTED`: ba lượt F2 chỉ ghi `map_selected_ok`, chưa
   thực hiện objective, score, winner, timeout hoặc reset.
-- `PVE-HERO` và `VISUAL` vẫn `NOT TESTED`; không chấm room-entry/static evidence.
 
 ### Audit các lượt agy · 24/12/2026
 
@@ -41,8 +40,10 @@ Hai PASS bị thu hồi ở verdict hiện hành bằng
 candidate-exact view. Regression inventory và toàn bộ `tools.test_run_qa` đạt
 69/69. Manifest audit giữ hash các raw report tại
 `local/runs/qa1224-agy-audit-r1/evidence-manifest.json` (SHA-256
-`ee1d0a52dd61f92eaec014ba9f49ad7bbe0d386927c1c59f4ceefb3b8e3d03ea`). Không
-phát hành/Open Beta.
+`ee1d0a52dd61f92eaec014ba9f49ad7bbe0d386927c1c59f4ceefb3b8e3d03ea`). Hai ID
+ROI thấp `PVE-HERO` và `VISUAL` tiếp tục được giữ ngoài registry theo
+`docs/evidence/owner-directives/qa-remove-pve-hero-visual.json`. Không phát hành/
+Open Beta.
 
 ### F2 Mode Wine sweep (`GE-BUG-001/002/005/006`) · 24/12/2026
 

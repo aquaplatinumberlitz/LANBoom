@@ -260,7 +260,6 @@ GOLEM-HOLD|P0|C|create map solo_start quit_match|MonGolem01 solo: hold Space whi
 GOLEM-MISS|P0|C|create map solo_start quit_match|MonGolem01: two missed bombs, no removal, stage clear or reward, exit to lobby|golem-miss
 PVE-BOSS|P0|C|create map ready play result return_room leave|MonWarsBBR: AI, two-way damage, HP, phases, next stage, respawn, co-op|pve-boss
 PVE-MOBS|P0|C|create map ready play result return_room leave|MonGolem01 and monster maps: spawn, AI, damage, objective win/loss|pve-mobs
-PVE-HERO|P1|C|create map ready play result return_room leave|CAhero01 has actual RPG objective and targets
 PAIRWISE-BROWSE|P1|B||Both orders of Shop and My Page, category and inventory tabs|pairs
 SMART-MONKEY|P1|B||Seeded legal bounded UI transitions and lobby reset|monkey
 EN-SMOKE|P1|A|login shop leave_shop logout|English packaged journey|language-smoke
@@ -269,7 +268,6 @@ LOBBY-RELOGIN|P0|A|login logout login|Green re-login permits manual Play and pas
 S1-STOP|P0|A|login|Stopping S1 while in lobby restores launcher with an error|stop-server
 WIN10-2K|P0|A|login logout|Real 2560x1440 and DPI, package hash, taskbar
 NET-M8|P0|A|login logout|Required release connectivity gates and reconnect
-VISUAL|P1|A||Owner visual review on this exact build
 """
     cases = [Case(*line.split("|")) for line in rows.strip().splitlines()]
     for name in ("Forest02", "Forest14"):
