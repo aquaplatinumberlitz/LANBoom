@@ -21,6 +21,13 @@ BOND_REQUIRED_ORACLE = (
     "peer_visible_effect",
     "round_reset_and_relogin",
 )
+SENSOR_REQUIRED_ORACLE = (
+    "activation_effect",
+    "duration_and_expiry",
+    "charge_consumption",
+    "peer_visible_effect",
+    "round_reset_and_relogin",
+)
 
 
 def _sha(path: Path) -> str:
@@ -77,6 +84,47 @@ def validate_bond_fixture(fixture, metadata, *, case="ITEM-BOND-TRAP-RUNTIME"):
     }
 
 
+def validate_sensor_fixture(fixture, metadata, *, case="ITEM-SENSOR-USE"):
+    """Validate the current Sensor fixture without claiming reveal semantics."""
+    if metadata.get("schema") != "lanboom-qa-item-fixture-v3":
+        raise ValueError("Sensor fixture metadata schema mismatch")
+    if metadata.get("case") != "sensor" or not metadata.get("qa_only"):
+        raise ValueError("Sensor fixture must be marked QA-only")
+    if metadata.get("source_server_or_client_modified") is not False:
+        raise ValueError("Sensor fixture source must remain unmodified")
+    placement = metadata.get("placement", {})
+    if placement != {"name": "Item/ItemSensor", "probability": 100, "x": 1, "y": 11}:
+        raise ValueError("Sensor fixture placement mismatch")
+    if metadata.get("fixed_floor") != [11, 1, 152]:
+        raise ValueError("Sensor fixture fixed floor mismatch")
+    if metadata.get("hidden_floor") != [[11, 3, 69], [11, 4, 69]]:
+        raise ValueError("Sensor fixture hidden floor mismatch")
+    for key in ("source_forest_sha256", "candidate_forest_sha256",
+                "candidate_rules_sha256", "pack_manifest_sha256",
+                "package_manifest_sha256", "archive_sha256"):
+        value = metadata.get(key)
+        if not isinstance(value, str) or len(value) != 64:
+            raise ValueError(f"Sensor fixture missing valid {key}")
+    if not fixture.get("server", "").endswith("-sensor-qa-only-r5.tar.gz"):
+        raise ValueError("Sensor fixture must reference the QA-only r5 archive")
+    return {
+        "schema": "qa.item-sensor-readiness.v1",
+        "case": case,
+        "fixture_status": "PASS",
+        "runtime_ready": False,
+        "map": "Forest07",
+        "fixed_floor": metadata["fixed_floor"],
+        "placement": placement,
+        "confirmed_wire": ["pickup packet 124", "six activation packets 127/sub0 kind 152"],
+        "missing_oracle": list(SENSOR_REQUIRED_ORACLE),
+        "limitation": (
+            "Fixture identity and six Sensor activations are pinned, but KR evidence "
+            "does not establish the revealed effect duration, expiry, charge rules, "
+            "peer-visible effect, or round reset/relogin behavior."
+        ),
+    }
+
+
 def build_from_paths(fixture_path, metadata_path, evidence_path=None):
     fixture_path = Path(fixture_path)
     metadata_path = Path(metadata_path)
@@ -110,9 +158,19 @@ def main():
     parser.add_argument("--fixture", type=Path, required=True)
     parser.add_argument("--metadata", type=Path, required=True)
     parser.add_argument("--evidence", type=Path)
+    parser.add_argument("--case", choices=("bond", "sensor"), default="bond")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    report = build_from_paths(args.fixture, args.metadata, args.evidence)
+    if args.case == "bond":
+        report = build_from_paths(args.fixture, args.metadata, args.evidence)
+    else:
+        fixture = json.loads(args.fixture.read_bytes())
+        metadata = json.loads(args.metadata.read_bytes())
+        report = validate_sensor_fixture(fixture, metadata)
+        report["sources"] = {
+            "fixture": {"path": str(args.fixture), "sha256": _sha(args.fixture)},
+            "metadata": {"path": str(args.metadata), "sha256": _sha(args.metadata)},
+        }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n",
                         encoding="utf-8")

@@ -89,6 +89,25 @@ recipe hoặc chạy Wine cho `GE-BUG-001`/`GE-BUG-002`, không suy semantic PAS
 map presence, packet layout hoặc evaluator tĩnh. Inventory vẫn 209 đăng ký,
 186 recipe, 196 đã test, 191 PASS, 5 FAIL, 13 NOT TESTED; không phát hành.
 
+### ITEM-SENSOR-USE fixture/oracle gate · `qa1231` · 24/12/2026
+
+Mở rộng `tools/qa/item_oracle.py` để kiểm fixture Sensor độc lập: metadata
+`qa_only`, placement `Item/ItemSensor` tại (1,11), fixed floor
+`[11,1,152]`, hidden floor và sáu hash manifest/archive; fixture phải trỏ đúng
+archive `BoomServer-Linux-sensor-qa-only-r5.tar.gz`. Readiness report
+`local/runs/qa1231-item-sensor-readiness-r1/readiness.json` (SHA-256
+`af49a37fb9ad4e40da1e4a22c21a26fa957e55ec205d9cba91b7a78c550707d3`) đặt
+`fixture_status=PASS`, xác nhận pickup `124` và sáu activation
+`127/sub0 kind=152`, nhưng `runtime_ready=false`.
+
+Oracle còn thiếu `activation_effect`, `duration_and_expiry`,
+`charge_consumption`, `peer_visible_effect` và `round_reset_and_relogin`; do
+đó không retry Wine chỉ để tạo thêm packet và không chuyển
+`ITEM-SENSOR-USE` khỏi FAIL lịch sử/ca mở. Regression mới cùng
+`tools.test_run_qa` đạt 66/66. Inventory vẫn 209 đăng ký, 186 recipe, 196 đã
+test, 191 PASS, 5 FAIL, 13 NOT TESTED; raw evidence và no-release policy giữ
+nguyên.
+
 ### F2 Baseball/Kart fail-closed guard · `qa1226` · 24/12/2026
 
 Kiểm tra tiếp `GE-BUG-004` cho thấy `room/f2_special.rs` còn gom

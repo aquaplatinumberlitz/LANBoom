@@ -320,6 +320,32 @@ class RunnerTests(unittest.TestCase):
         with self.assertRaisesRegex(FileNotFoundError, "Fm_Coloring03"):
             build_readiness({"maps": {"Coloring01": catalog["maps"]["Coloring01"]}}, golden)
 
+    def test_sensor_fixture_readiness_keeps_duration_and_peer_unknown(self):
+        from qa.item_oracle import validate_sensor_fixture
+
+        metadata = {
+            "schema": "lanboom-qa-item-fixture-v3", "case": "sensor",
+            "qa_only": True, "source_server_or_client_modified": False,
+            "placement": {"name": "Item/ItemSensor", "probability": 100, "x": 1, "y": 11},
+            "fixed_floor": [11, 1, 152],
+            "hidden_floor": [[11, 3, 69], [11, 4, 69]],
+            **{key: "b" * 64 for key in (
+                "source_forest_sha256", "candidate_forest_sha256",
+                "candidate_rules_sha256", "pack_manifest_sha256",
+                "package_manifest_sha256", "archive_sha256")},
+        }
+        fixture = {"server": "local/runs/qa1228-item-forest07-fixtures-r5/"
+                             "BoomServer-Linux-sensor-qa-only-r5.tar.gz"}
+        report = validate_sensor_fixture(fixture, metadata)
+        self.assertEqual(report["fixture_status"], "PASS")
+        self.assertFalse(report["runtime_ready"])
+        self.assertEqual(report["missing_oracle"], [
+            "activation_effect", "duration_and_expiry", "charge_consumption",
+            "peer_visible_effect", "round_reset_and_relogin",
+        ])
+        with self.assertRaisesRegex(ValueError, "fixed floor mismatch"):
+            validate_sensor_fixture(fixture, dict(metadata, fixed_floor=[11, 1, 146]))
+
     def test_f2_mode_readiness_pins_representatives_without_runtime_pass(self):
         from qa.f2_modes import build_readiness
 
