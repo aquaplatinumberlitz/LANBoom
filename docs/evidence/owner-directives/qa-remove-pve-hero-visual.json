@@ -1,0 +1,29 @@
+{
+  "schema": "kre-owner-directive-v1",
+  "recorded_utc": "2026-12-24T08:06:00+00:00",
+  "authority": "project_owner",
+  "source": "Trong hội thoại trực tiếp ngày 24/12/2026, chủ dự án chỉ đạo: “loại bỏ PVE-HERO (CAhero01) P1, VISUAL P1 ra khỏi quy trình qa”.",
+  "decision": "Loại bỏ hai mục PVE-HERO (CAhero01) và VISUAL khỏi registry và quy trình QA hiện hành. Giữ nguyên lịch sử Git, các báo cáo và bằng chứng raw đã ghi trước đó.",
+  "removed_qa_ids": [
+    "PVE-HERO",
+    "VISUAL"
+  ],
+  "previous_denominator": {
+    "total": 209,
+    "P0": 103,
+    "P1": 95,
+    "P2": 11,
+    "recipes": 187
+  },
+  "new_denominator": {
+    "total": 207,
+    "P0": 103,
+    "P1": 93,
+    "P2": 11,
+    "recipes": 187
+  },
+  "constraints": [
+    "Không xóa mã nguồn, bằng chứng raw hoặc báo cáo lịch sử liên quan tới PVE-HERO hoặc VISUAL.",
+    "Hai ID trên không còn nằm trong bảng tổng QA hiện hành (tools/qa/cases.py / tools/qa/inventory.py)."
+  ]
+}

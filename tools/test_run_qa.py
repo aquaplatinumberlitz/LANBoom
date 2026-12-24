@@ -33,9 +33,9 @@ class RunnerTests(unittest.TestCase):
     def test_registry_inventory_denominator_and_priority_partition(self):
         from qa.cases import registry
         rows = registry()
-        self.assertEqual(len(rows), 209)
+        self.assertEqual(len(rows), 207)
         self.assertEqual(sum(c.priority == "P0" for c in rows), 103)
-        self.assertEqual(sum(c.priority == "P1" for c in rows), 95)
+        self.assertEqual(sum(c.priority == "P1" for c in rows), 93)
         self.assertEqual(sum(c.priority == "P2" for c in rows), 11)
         self.assertEqual(len({c.id for c in rows}), len(rows))
         self.assertEqual(sum(bool(c.recipe) for c in rows), 187)

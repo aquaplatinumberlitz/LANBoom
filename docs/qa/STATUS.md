@@ -1,24 +1,29 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
-### Bảng tổng hiện hành · sau `GE-BUG-011` (Dragoni free) và `MAP-EARLY` · 24/12/2026
+### Bảng tổng hiện hành · sau chỉ đạo bỏ `PVE-HERO` và `VISUAL` · 24/12/2026
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 103 | 103 | 0 | 0 | 0 | 0 |
-| P1 | 95 | 80 | 84 | 84 | 0 | 0 | 0 | 11 |
+| P1 | 93 | 80 | 84 | 84 | 0 | 0 | 0 | 9 |
 | P2 | 11 | 9 | 10 | 9 | 1 | 0 | 0 | 1 |
-| **Tổng** | **209** | **187** | **197** | **196** | **1** | **0** | **0** | **12** |
+| **Tổng** | **207** | **187** | **197** | **196** | **1** | **0** | **0** | **10** |
 
-Invariant kiểm tra từ `tools/qa/inventory.py`: `103+95+11=209`,
-`196+1+0+0+12=209` và `197=196+1`. Toàn bộ **84/84 ca P1 đã test đều PASS
-(`0 FAIL`)**; chỉ còn 13 ID mở (`ITEM-OXYGEN-RUNTIME`, `ITEM-POTION-RUNTIME`,
-`ITEM-NITRO-RUNTIME`, `ITEM-FUEL-RUNTIME`, `ITEM-HOLLOW-BOMB-RUNTIME`,
-`ITEM-COOKIE-ROLLER-RUNTIME`, `GE-BUG-001`, `GE-BUG-002`, `GE-BUG-004`,
-`GE-BUG-005`, `GE-BUG-006`, `PVE-HERO`, `VISUAL`). `PVE-HERO` tạm hoãn theo chỉ
-đạo chủ dự án. Candidate exact vẫn giữ 53 PASS / 14 BLOCKED / 142 NOT TESTED
-với hash server `a1354ff4…`, client `1cec7ae3…`, DB `c2c55f00…` và fixture
-`cb702136…`; các lượt mới dùng package `5f77a6d8…` nên không kế thừa verdict
+Invariant kiểm tra từ `tools/qa/inventory.py`: `103+93+11=207`,
+`196+1+0+0+10=207` và `197=196+1`. Theo chỉ đạo chủ dự án
+`docs/evidence/owner-directives/qa-remove-pve-hero-visual.json`, hai ID
+`PVE-HERO` (`CAhero01`) và `VISUAL` đã được loại khỏi `tools/qa/cases.py` và
+quy trình QA hiện hành (giữ nguyên bằng chứng raw và lịch sử Git). Toàn bộ
+**84/84 ca P1 đã test đều PASS (`0 FAIL`)**; chỉ còn **11 ID mở**: 6 ca item
+(`ITEM-OXYGEN-RUNTIME`, `ITEM-POTION-RUNTIME`, `ITEM-NITRO-RUNTIME`,
+`ITEM-FUEL-RUNTIME`, `ITEM-HOLLOW-BOMB-RUNTIME`, `ITEM-COOKIE-ROLLER-RUNTIME`)
+và 5 ca F2 mode (`GE-BUG-001`, `GE-BUG-002`, `GE-BUG-004`, `GE-BUG-005`,
+`GE-BUG-006`). Candidate exact trước đó vẫn giữ 53 PASS / 14 BLOCKED /
+142 NOT TESTED trên bộ cũ (`a1354ff4…` / `1cec7ae3…` / `c2c55f00…` /
+`cb702136…`); các lượt mới dùng package `5f77a6d8…` nên không kế thừa verdict
 candidate.
+
+### Lượt trước · sau `GE-BUG-011` (Dragoni free) và `MAP-EARLY` · 24/12/2026
 
 ### GE-BUG-011 (mở Dragoni `3620176` miễn phí) & MAP-EARLY · 24/12/2026
 
