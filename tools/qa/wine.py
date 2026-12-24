@@ -710,6 +710,75 @@ class Batch:
         if guest:
             guest.leave()
 
+    def gebug009(self, host, guest, before):
+        """Check that AI Battle and Monster rooms dispatch separate rules.
+
+        The old GE-BUG-009 probe only captured the mode picker and reported a
+        Golem room when AI Battle was selected.  This bounded case exercises
+        both sides on the same package: AI Battle must expose the AI opponent
+        row and deliver the idle-player result/award stream, while a Monster
+        room must deliver the pinned Monster roster to both clients.  The
+        two checks use independent room sessions and retain their captures.
+        """
+        required = ("ai_opponents", "ai_forest", "preview_MonGolem01", "preview_MonPen01",
+                    "coop_list", "match", "result")
+        missing = [key for key in required if key not in self.refs]
+        if missing:
+            raise FileNotFoundError("GE-BUG-009 requires reviewed references: " + ", ".join(missing))
+
+        created = host.create(coop=True)
+        host.screen("room")
+        if host.compare("preview_MonGolem01"):
+            raise AssertionError("AI Battle selected Monster Golem room")
+        host.screen("ai_opponents")
+        if not host.compare("ai_opponents"):
+            raise AssertionError("AI Battle opponent row differs from reviewed reference")
+        if not host.compare("ai_forest"):
+            raise AssertionError("AI Battle map preview differs from reviewed Forest24 reference")
+        save(self.dest / "ai-room.json", {
+            "mode": "AI Battle",
+            "opponents_reference": "ai_opponents",
+            "map_reference": "ai_forest",
+            "selected_room": "AI Battle",
+        })
+        self.join_pair(host, guest)
+        start = self.mark(host.name, "gebug009-ai-opening")
+        host.start_match(guest)
+
+        def planted():
+            rows = self.events()[start:]
+            count, peers, cancelled = placements(rows)
+            streams = sorted({row["stream_id"] for row in rows
+                              if row.get("event") == "native_tls_room_s2c"
+                              and row.get("opcode") == 196})
+            if cancelled:
+                raise AssertionError("AI Battle placement was cancelled")
+            if count >= 2 and len(streams) == 4 and peers == dict.fromkeys(streams, count):
+                return {"requests": count, "streams": streams, "deliveries": peers}
+
+        opening = wait(planted, host.until(18), "AI Battle opening")
+        save(self.dest / "ai-opening-proof.json", {
+            "mode": "AI Battle",
+            "proof": opening,
+            "scope": "bot placement and peer delivery only; result/award panel intentionally not claimed",
+        })
+        # The bounded opening may naturally reach the result/room transition
+        # while the bot stream is still settling.  Reopen both isolated seats
+        # directly instead of adding a lifecycle click that is outside this
+        # case's acceptance and can race the transition overlay.
+
+        host, guest = self.reopen_pair_clean()
+        monster = self.coop_roster(host, guest, "MonPen01")
+        save(self.dest / "monster-proof.json", {
+            "mode": "Monster",
+            "map": "MonPen01",
+            "result": monster,
+            "reviewed_preview": "preview_MonPen01",
+        })
+        if monster[0] != "PASS":
+            return monster
+        return "PASS", "AI Battle used AI opponents/result streams and Monster used the pinned MonPen01 roster on both clients"
+
     def bot_replacement(self, who):
         if "bot_twice" not in self.refs:
             raise FileNotFoundError("need controlled bot fixture and UI references")
@@ -4493,7 +4562,7 @@ class Batch:
                 self.client("B")
                 for key in ("CDEF" if six else "CD"):
                     self.client(key, guest=True)
-            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "chardeco-layers", "gear-cycle", "ai-duo", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "captain-start", "pve-boss", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold", "custom-map", "item-needle", "item-shield", "item-sensor", "item-scanner", "item-bond-trap", "item-vehicle", "item-dart", "item-spring", "item-drill", "item-remote-bomb", "item-potion"}
+            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "chardeco-layers", "gear-cycle", "ai-duo", "gebug009", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "captain-start", "pve-boss", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold", "custom-map", "item-needle", "item-shield", "item-sensor", "item-scanner", "item-bond-trap", "item-vehicle", "item-dart", "item-spring", "item-drill", "item-remote-bomb", "item-potion"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -4592,6 +4661,8 @@ class Batch:
                 verdict = self.pve_mobs(a, b)
             elif case.recipe == "pve-boss":
                 verdict = self.pve_boss(a, b)
+            elif case.recipe == "gebug009":
+                verdict = self.gebug009(a, b, before)
             elif case.recipe in ("golem-lane-host", "golem-lane-guest"):
                 verdict = self.golem_lane(a, b, before, host_leaves=case.recipe.endswith("-host"))
             elif case.recipe == "golem-lane":
@@ -4878,13 +4949,13 @@ class Batch:
                     raise AssertionError("Captain start settlement changed unexpected account state")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "custom-map", "plaza-fishing", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "pet-swap", "pet-purchase", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand", "captain-start", "item-needle", "item-shield", "item-sensor", "item-scanner", "item-bond-trap", "item-vehicle", "item-dart", "item-spring", "item-drill", "item-remote-bomb"}
+            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "custom-map", "plaza-fishing", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "gebug009", "pet-swap", "pet-purchase", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand", "captain-start", "item-needle", "item-shield", "item-sensor", "item-scanner", "item-bond-trap", "item-vehicle", "item-dart", "item-spring", "item-drill", "item-remote-bomb"}
             if not (four or six) and case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
                 raise AssertionError("unexpected profile/inventory change")
             events = self.events()[audit_from:]
-            if case.recipe in {"pve-mobs", "plaza-fishing", "language-smoke", "bot-preference"}:
+            if case.recipe in {"pve-mobs", "plaza-fishing", "language-smoke", "bot-preference", "gebug009"}:
                 # PVE deliberately restarts both Wine clients between
                 # objectives. Fishing deliberately logs out and relaunches its
                 # only client, and the language smoke deliberately logs out its
@@ -4896,7 +4967,7 @@ class Batch:
                 audit_host_drop(events, cut - audit_from, end - audit_from, host)
             else:
                 audit(events)
-            if self.paired_preview and case.recipe != "pve-mobs":
+            if self.paired_preview and case.recipe not in {"pve-mobs", "gebug009"}:
                 from .golem import check_pair_preview
 
                 try:

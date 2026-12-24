@@ -38,7 +38,7 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(sum(c.priority == "P1" for c in rows), 95)
         self.assertEqual(sum(c.priority == "P2" for c in rows), 11)
         self.assertEqual(len({c.id for c in rows}), len(rows))
-        self.assertEqual(sum(bool(c.recipe) for c in rows), 185)
+        self.assertEqual(sum(bool(c.recipe) for c in rows), 186)
 
     def test_inventory_rejects_duplicate_registry_ids(self):
         from types import SimpleNamespace
@@ -944,3 +944,8 @@ class RunnerTests(unittest.TestCase):
         cases = {case.id: case for case in registry()}
         self.assertEqual(cases["BOT-PREFERENCE"].recipe, "bot-preference")
         self.assertEqual(cases["BOT-PREFERENCE"].lane, "C")
+
+    def test_gebug009_has_bounded_runtime_recipe(self):
+        cases = {case.id: case for case in registry()}
+        self.assertEqual(cases["GE-BUG-009"].recipe, "gebug009")
+        self.assertEqual(cases["GE-BUG-009"].lane, "C")

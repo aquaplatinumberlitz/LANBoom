@@ -1,20 +1,48 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
-### Bảng tổng hiện hành · sau `GE-BUG-008 StageClear` · 24/12/2026
+### Bảng tổng hiện hành · sau `GE-BUG-009` · 24/12/2026
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 103 | 103 | 0 | 0 | 0 | 0 |
-| P1 | 95 | 78 | 82 | 78 | 4 | 0 | 0 | 13 |
+| P1 | 95 | 79 | 83 | 79 | 4 | 0 | 0 | 12 |
 | P2 | 11 | 9 | 10 | 9 | 1 | 0 | 0 | 1 |
-| **Tổng** | **209** | **185** | **195** | **190** | **5** | **0** | **0** | **14** |
+| **Tổng** | **209** | **186** | **196** | **191** | **5** | **0** | **0** | **13** |
 
 Invariant kiểm tra từ `tools/qa/inventory.py`: `103+95+11=209`,
-`190+5+0+0+14=209` và `195=190+5`. Coverage tích lũy theo ID duy nhất là
-190 PASS / 5 FAIL / 0 BLOCKED / 0 FLAKY / 14 NOT TESTED; 195 ID đã test,
-19 ID còn mở. Candidate exact vẫn giữ 53 PASS / 14 BLOCKED / 142 NOT TESTED
+`191+5+0+0+13=209` và `196=191+5`. Coverage tích lũy theo ID duy nhất là
+191 PASS / 5 FAIL / 0 BLOCKED / 0 FLAKY / 13 NOT TESTED; 196 ID đã test,
+18 ID còn mở. Candidate exact vẫn giữ 53 PASS / 14 BLOCKED / 142 NOT TESTED
 với hash server `a1354ff4…`, client `1cec7ae3…`, DB `c2c55f00…` và fixture
 `cb702136…`; lượt mới dùng package khác nên không kế thừa verdict candidate.
+
+### GE-BUG-009 bounded AI/Monster dispatch · `qa1224` · 24/12/2026
+
+Đã thêm recipe `gebug009` cho ID hiện có, không tăng mẫu số 209. Oracle được
+ghim từ refs `ai501-refs.json` (SHA-256
+`8b3c87370b75848d1d6f392b36405d7cbb50f0e49d8fce29afb2328a77f84186`): AI
+opponent row/map `ai_opponents`/`ai_forest`, Monster preview `preview_MonPen01`
+và roster event trên hai client. Fixture riêng
+`local/runs/qa-fixtures/qa1224-gebug009-current.json` có SHA-256
+`4aea939337b6346eadfd77826c068118c59cbd7d83f2910ae993f97abb59c0c5`, dùng
+DB schema-19 `c2c55f00…`, client `1cec7ae3…` và archive QA-only
+`local/runs/qa1224-gebug009-pack-r1/BoomServer-Linux.tar.gz` SHA-256
+`f8687692cab5fdbb88cdaf67883028f9e24c0b3633a62dc93bacd23519eb1e73`.
+
+Lượt authoritative `qa1224-gebug009-current-r7` chạy Wine thật trong
+`unshare -Urn`; CATALOG PASS với 373 map geometries và 8.165 stock rows.
+AI Battle ghi 2 bot placements, cùng nhận trên 4 streams (`196`/`159`),
+và ảnh UI khớp hàng đối thủ/map AI. Sau khi mở phiên sạch, Monster `MonPen01`
+ghi 10 delegations mỗi seat, không có object bổ sung (`roster.json` PASS).
+Report SHA-256 `b750fd763614f000f44045425f9d7449e47b987fe743b108369e92b7c61d0fc0`,
+events `78dde2ae16850cbfeea26546d469d1da78edf0013245d1b986677debbadfc8`,
+AI proof `bd597878c4844a8331b47519bb212a6fe14df5bcffd1655a783630ae9d83fb13`
+và Monster proof `62236aab6e8e105ce03e01417de9d52ebb30c792dc82b559a94671763a151d19`.
+Verdict **PASS** trong đúng bundle này. Result/award panel không được tuyên bố
+vì package chuyển về phòng trước crop panel; phạm vi PASS chỉ là dispatch UI,
+AI placement/peer delivery và Monster roster. Các raw r1–r6 (lock lồng nhau,
+panel timing, teardown, state-delta và paired-preview harness) được giữ nguyên;
+không retry PASS khác hash và không phát hành/Open Beta.
 
 ### GE-BUG-008 StageClear packaging fix · `qa1224` · 24/12/2026
 
@@ -222,11 +250,11 @@ runtime; coverage tích lũy hiện tại là **186 PASS / 5 FAIL / 2 BLOCKED / 
 Kiểm kê tự động bằng `tools/qa/inventory.py` từ `tools/qa/cases.py::registry()`,
 toàn bộ `local/runs/*/qa_report.json` và manifest external
 `docs/qa/external-evidence.json` giữ mẫu số **P0 103, P1 95, P2 11, tổng 209;
-184 có recipe**. Coverage tích lũy theo ID duy nhất là **189 PASS, 5 FAIL,
-0 BLOCKED, 0 FLAKY, 15 NOT TESTED; đã test 194**. Tám PASS external (GE-BUG-007, TOURNAMENT-BRACKET, NET-M8, WINDOW-SCALE,
+186 có recipe**. Coverage tích lũy theo ID duy nhất là **191 PASS, 5 FAIL,
+0 BLOCKED, 0 FLAKY, 13 NOT TESTED; đã test 196**. Tám PASS external (GE-BUG-007, TOURNAMENT-BRACKET, NET-M8, WINDOW-SCALE,
 PLAZA-SQUARE, REGISTER, GE-BUG-016, GEAR-HORN) có scope/hash/evidence riêng và không nâng verdict
 candidate exact. Invariant `PASS+FAIL+BLOCKED+FLAKY+NOT TESTED=209` và
-`tested=PASS+FAIL+FLAKY=194` được kiểm mỗi lần chạy. `WIN10-2K` đã PASS trên
+`tested=PASS+FAIL+FLAKY=196` được kiểm mỗi lần chạy. `WIN10-2K` đã PASS trên
 Windows 10 thật; verdict
 candidate exact vẫn không đổi vì bundle Windows có hash khác bộ nghiệm thu.
 
@@ -244,24 +272,24 @@ Bảng tổng kiểm kê hiện hành (mỗi ID một ô verdict, retry không c
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 103 | 103 | 0 | 0 | 0 | 0 |
-| P1 | 95 | 77 | 81 | 77 | 4 | 0 | 0 | 14 |
+| P1 | 95 | 79 | 83 | 79 | 4 | 0 | 0 | 12 |
 | P2 | 11 | 9 | 10 | 9 | 1 | 0 | 0 | 1 |
-| **Tổng** | **209** | **184** | **194** | **189** | **5** | **0** | **0** | **15** |
+| **Tổng** | **209** | **186** | **196** | **191** | **5** | **0** | **0** | **13** |
 
 Invariant: `PASS + FAIL + BLOCKED + FLAKY + NOT TESTED = 209`;
-`Đã test = PASS + FAIL + FLAKY = 194`. Nguồn là `tools/qa/inventory.py` chạy trên
+`Đã test = PASS + FAIL + FLAKY = 196`. Nguồn là `tools/qa/inventory.py` chạy trên
 `registry()` và toàn bộ `local/runs/*/qa_report.json`, không dùng aggregate candidate cũ.
 
-Hàng đợi 20 ID mở sau khi đối chiếu lại report, probe riêng và external evidence:
+Hàng đợi 18 ID mở sau khi đối chiếu lại report, probe riêng và external evidence:
 
 - **FAIL chưa từng PASS (5):** `ITEM-SENSOR-USE`, `ITEM-BOND-TRAP-RUNTIME`,
   `ITEM-POTION-RUNTIME`, `MAP-EARLY`, `GE-BUG-011`. Giữ FAIL lịch sử; chỉ chạy
   lại khi đã sửa đúng fixture/oracle đã ghi (Sensor/Bond/Potion thiếu semantic
   effect/expiry/peer, Map-Early thiếu native picker timing, Dragoni thiếu offer).
-- **NOT TESTED (15):** `ITEM-OXYGEN-RUNTIME`, `ITEM-NITRO-RUNTIME`,
+- **NOT TESTED (13):** `ITEM-OXYGEN-RUNTIME`, `ITEM-NITRO-RUNTIME`,
   `ITEM-FUEL-RUNTIME`, `ITEM-HOLLOW-BOMB-RUNTIME`, `ITEM-COOKIE-ROLLER-RUNTIME`,
   `GEAR-OWNER`, `GE-BUG-001`, `GE-BUG-002`, `GE-BUG-004`, `GE-BUG-005`,
-  `GE-BUG-006`, `GE-BUG-008`, `GE-BUG-009`, `PVE-HERO`,
+  `GE-BUG-006`, `GE-BUG-008`, `PVE-HERO`,
   `VISUAL`. Các ca item thiếu map/placement, các ca gear/F2 thiếu SKU và peer
   oracle, Bot/PVE thiếu fixture riêng, Visual cần desktop exact; chưa có bằng chứng
   đủ để tạo recipe hoặc verdict runtime.
@@ -275,7 +303,7 @@ Các đợt gần nhất đã đóng mới 7 ID (`EN-SMOKE`, `KO-SMOKE`, `GE-BUG
 evidence đã đối chiếu theo phạm vi ghi trong từng mục. Đã chạy 3 regression có
 lý do trong các đợt này (EN fixture sau sửa DB path, KO sau sửa EOF teardown,
 Shop category sau tách đường Pet tooltip), giảm 1 BLOCKED lịch sử bằng bằng
-chứng gear peer. Không có blocker gameplay nào được coi là đã sửa; **20 ID còn
+chứng gear peer. Không có blocker gameplay nào được coi là đã sửa; **18 ID còn
 mở** được liệt kê bởi `inventory.py --audit` và không cộng retry thành ID mới.
 
 ### Audit evidence handoff cũ · 23/12/2026
