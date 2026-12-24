@@ -10,7 +10,7 @@
 | **Tổng** | **207** | **196** | **203** | **202** | **1** | **2** | **0** | **2** |
 
 Invariant kiểm tra từ `tools/qa/inventory.py`: `103+93+11=207`,
-`202+1+2+0+2=207` và `203=202+1` (`reports=2189`, `recipe=196`). Toàn bộ
+`202+1+2+0+2=207` và `203=202+1` (`reports=2200`, `recipe=196`). Toàn bộ
 **103/103 P0** và **11/11 P2** đều `PASS`; registry hiện còn **1 FAIL**.
 Theo chỉ đạo chủ dự án về ROI, `PVE-HERO` và `VISUAL` được loại khỏi registry
 QA hiện hành; raw evidence và lịch sử Git vẫn giữ nguyên. Có **5 ID mở**:
@@ -40,6 +40,20 @@ trước relay `153`. Kết luận hiện hành: đây là lỗi/giới hạn ro
 chưa phân biệt được shape `99`, phase hay relay; không có bằng chứng pickup/mount/use,
 không nâng Nitro hoặc Fuel thành PASS. Không chạy Fuel lặp cùng route cho tới khi
 đóng được nguyên nhân 99 hoặc có oracle shape Kart độc lập.
+
+### Kart loading-99 wire probe · `qa1224-kart-nitro-r21` · 24/12/2026
+
+Archive QA-only telemetry `nitro-kart02-qa-telemetry-r5.tar.gz` có hash
+`41f4a5e36be43535fea7a558ecb7474d17df2f087372b8ab9c6d5f18cd9937f2`. Wine vẫn
+`FAIL round start`, nhưng telemetry mới pin được dữ liệu client trước khi lỗi:
+hai request `C→S99` đều có **23 bytes** và port field khác 0 (`9653`, `9221`),
+hash body lần lượt `a6c9d37e…` và `6c8a3577…`; không có `S→C153`. Đây là shape
+one-local hợp lệ theo `kr_wire::loading99_port` (`local_count=1`), trong khi
+capture shared two-local cũ dùng 24 bytes (`native_account_profiles.rs`). Bằng chứng
+này chưa chứng minh server phải nới parser cho shared transport: run không phân biệt
+được lỗi phase/barrier với local-count routing sau request đầu. Giữ `ITEM-NITRO-RUNTIME`
+ở `FAIL`, `ITEM-FUEL-RUNTIME` ở `BLOCKED`; bước tiếp theo là regression/trace
+local-count hoặc authoritative shared Kart capture, không sửa `loading99_port` đoán mò.
 
 ### GE-BUG-005 strict objective-oracle rerun · `qa1224-f2-wriggle-objective-sweep-r4` · 24/12/2026
 

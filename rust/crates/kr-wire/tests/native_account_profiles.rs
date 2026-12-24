@@ -164,6 +164,19 @@ fn captured_shared_loading99_has_one_port_and_requires_the_two_local_shape() {
 }
 
 #[test]
+fn independent_kart_clients_keep_the_one_local_loading99_shape() {
+    use kr_wire::{Width, kr00967::loading99_port, write_uint};
+
+    // The bounded Kart02 Wine run observed one 23-byte C→S99 body per
+    // connection. This is distinct from the captured shared-transport 24-byte
+    // body above; keep the parser's one-local contract explicit.
+    let mut body = [0u8; 23];
+    body[8..10].copy_from_slice(&write_uint(9653, Width::U16).unwrap());
+    assert_eq!(loading99_port(&body, 1).unwrap(), 9653);
+    assert!(loading99_port(&body, 2).is_err());
+}
+
+#[test]
 fn two_local_peer153_matches_the_windows_running_clock_capture() {
     use kr_wire::kr00967::peer153_for_local_slots;
 

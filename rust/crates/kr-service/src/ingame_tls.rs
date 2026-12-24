@@ -572,6 +572,10 @@ fn native_failure(
         "incomplete life recipient roster" => "life_recipient_roster",
         "room recipient queue unavailable" => "room_recipient_queue",
         "unsupported Start104 envelope" => "start_shape",
+        "unsupported loading99 size" => "loading99_shape",
+        "loading UDP port zero" => "loading99_port_zero",
+        "no loading barrier" => "loading99_phase",
+        "missing current loading endpoint" => "loading99_endpoint",
         "unsupported result selector" | "unsupported room selector" => "result_selector",
         "journal missing current outcome" => "journal_missing_outcome",
         "match journal duplicate transition" => "journal_duplicate_finish",
@@ -1123,6 +1127,18 @@ async fn stream(
                 .as_mut()
                 .ok_or_else(|| io::Error::other("native owner absent"))?;
             let opcode = input.opcode;
+            if opcode == 99 {
+                let body = input.body();
+                let port_field = body
+                    .get(8..10)
+                    .and_then(|field| kr_wire::read_uint(field, kr_wire::Width::U16).ok());
+                let _ = resources.events.try_send(serde_json::json!({
+                    "event": "native_tls_loading99_wire_outer",
+                    "bytes": body.len(),
+                    "port_field": port_field,
+                    "sha256": crate::sha256_hex(body),
+                }));
+            }
             // In-room character selection (92) can bracket a transient 512
             // removal. Keep dispatching it, but do not erase MyPage gear.
             if opcode == 771 {
