@@ -11,12 +11,13 @@
 
 Invariant kiểm tra từ `tools/qa/inventory.py`: `103+93+11=207`,
 `202+1+2+0+2=207` và `203=202+1` (`reports=2189`, `recipe=196`). Toàn bộ
-**103/103 P0** và **11/11 P2** đều `PASS`; registry hiện còn **0 FAIL**.
+**103/103 P0** và **11/11 P2** đều `PASS`; registry hiện còn **1 FAIL**.
 Theo chỉ đạo chủ dự án về ROI, `PVE-HERO` và `VISUAL` được loại khỏi registry
 QA hiện hành; raw evidence và lịch sử Git vẫn giữ nguyên. Có **5 ID mở**:
 - `ITEM-BOND-TRAP-RUNTIME` bị hạ về `BLOCKED` vì run chỉ phủ Bond `224`, chưa
   có Trap `225`.
-- `ITEM-NITRO-RUNTIME` (`P1`, `BLOCKED`, `153`, `Wave/Itm_KartNitro` — chỉ xe Kart).
+- `ITEM-NITRO-RUNTIME` (`P1`, **FAIL**, `153`, round start dừng ở `C→S99` trước
+  `S→C153`; `Wave/Itm_KartNitro` chỉ áp dụng xe Kart).
 - `ITEM-FUEL-RUNTIME` (`P1`, `BLOCKED`, `154`, nhiên liệu xe Kart).
 - `GE-BUG-004` (`P1`, `NOT TESTED`, `Baseball`/`Kart` fail-closed tại `f2_special.rs:78`,
   chưa có map `Kart` trong gói do lỗi parser `Tile12_Ground/Race13` và `Baseball01`
