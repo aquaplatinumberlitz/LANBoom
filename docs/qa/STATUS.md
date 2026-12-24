@@ -5,12 +5,12 @@
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 103 | **103** | **0** | 0 | 0 | 0 |
-| P1 | 93 | 88 | 88 | **88** | **0** | 3 | 0 | 2 |
+| P1 | 93 | 88 | 89 | **88** | **1** | 2 | 0 | 2 |
 | P2 | 11 | 10 | 11 | **11** | **0** | 0 | 0 | 0 |
-| **Tổng** | **207** | **196** | **202** | **202** | **0** | **3** | **0** | **2** |
+| **Tổng** | **207** | **196** | **203** | **202** | **1** | **2** | **0** | **2** |
 
 Invariant kiểm tra từ `tools/qa/inventory.py`: `103+93+11=207`,
-`202+0+3+0+2=207` và `202=202+0` (`reports=2174`, `recipe=196`). Toàn bộ
+`202+1+2+0+2=207` và `203=202+1` (`reports=2189`, `recipe=196`). Toàn bộ
 **103/103 P0** và **11/11 P2** đều `PASS`; registry hiện còn **0 FAIL**.
 Theo chỉ đạo chủ dự án về ROI, `PVE-HERO` và `VISUAL` được loại khỏi registry
 QA hiện hành; raw evidence và lịch sử Git vẫn giữ nguyên. Có **5 ID mở**:
@@ -25,6 +25,20 @@ QA hiện hành; raw evidence và lịch sử Git vẫn giữ nguyên. Có **5 I
   chạy được bounded movement/bomb nhưng chỉ phát bomb tick `S2C 159`; fixture
   pin objective authoritative `C2S 262`/`S2C 93`, cả hai đều vắng. Chưa có
   objective completion, score, winner, timeout hoặc reset.
+
+### Kart Nitro follow-up · `qa1224-kart-nitro-r10..r13` · 24/12/2026
+
+Đã thử gỡ blocker Start-row bằng archive `qa1224-kart-build-r2/nitro-kart02-qa-r3`
+và chạy `qa1224-kart-nitro-r9`; client vào được Kart02 nhưng rơi ở `C→S99` trước
+`S→C153`, nên verdict mới là `FAIL round start` và raw vẫn giữ nguyên.
+Phân tích mã cho thấy full-game archive bật `enable_f2_special_mode_authority`;
+nhánh `SpecialMode::Kart` hiện fail-closed vì authority Kart chưa được capture.
+Đã tạo archive QA-only r5/r7 với authority F2 tắt, giữ nguyên map/item policy, và
+chạy lại `qa1224-kart-nitro-r11`/`r12`/`r13`; cả ba vẫn dừng cùng chuỗi `C→S99`
+trước relay `153`. Kết luận hiện hành: đây là lỗi/giới hạn round-start của Kart
+chưa phân biệt được shape `99`, phase hay relay; không có bằng chứng pickup/mount/use,
+không nâng Nitro hoặc Fuel thành PASS. Không chạy Fuel lặp cùng route cho tới khi
+đóng được nguyên nhân 99 hoặc có oracle shape Kart độc lập.
 
 ### GE-BUG-005 strict objective-oracle rerun · `qa1224-f2-wriggle-objective-sweep-r4` · 24/12/2026
 

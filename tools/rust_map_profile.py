@@ -81,6 +81,50 @@ def table_row(inner):
     return strings, code_at
 
 
+# The measured KR 00967 Start121 roster row is 26 bytes.  The source pack
+# prototype is sometimes shorter than the exported map profile (for example,
+# the full-game template has four rows while Forest07 exports eight spawns).
+# Keep the opaque tail byte-identical and only extend the fields whose layout
+# is already pinned by kr-wire: slot, spawn ordinal, character and team.
+_START_ROW_TAIL = bytes((
+    0, 0, 255, 0, 0, 0, 0, 255, 255, 255, 255,
+    0, 0, 0, 0, 0, 0, 0, 0, 0,
+))
+
+
+def expand_start_roster(inner, rows_at, count, spawn_count):
+    """Return a Start metadata stream with exactly ``spawn_count`` rows.
+
+    The input must be the measured contiguous Start121 prototype.  Truncation
+    preserves the existing behavior; expansion cycles the measured team rows
+    and assigns the new slot/spawn/character ordinals.  No coordinates or
+    gameplay fields are inferred here.
+    """
+    if not 2 <= count <= 8 or not 2 <= spawn_count <= 8:
+        raise ValueError('Start roster count outside measured bound')
+    if len(inner) != rows_at + count * 26:
+        raise ValueError('Start roster length does not match count')
+    source = []
+    for index in range(count):
+        row = bytes(inner[rows_at + index * 26:rows_at + (index + 1) * 26])
+        if (row[0] != index or row[1] != 0 or row[2] != index
+                or row[3:5] != struct.pack('<H', index)
+                or row[6:] != _START_ROW_TAIL):
+            raise ValueError('Start roster prototype is not the measured contiguous branch')
+        source.append(row)
+    if spawn_count == count:
+        return bytes(inner)
+    rows = bytearray(inner[:rows_at])
+    for index in range(spawn_count):
+        row = bytearray(source[index % count])
+        row[0] = index
+        row[2] = index
+        row[3:5] = struct.pack('<H', index)
+        rows.extend(row)
+    rows[rows_at - 5] = spawn_count
+    return bytes(rows)
+
+
 def adapt(config, profile, out):
     value = copy.deepcopy(config)
     if (profile['scripted'] or (profile['width'], profile['height']) != (15, 13)
@@ -154,16 +198,14 @@ def adapt(config, profile, out):
                 or room.get('slot_allocation') != 'first_vacant'
                 or room.get('battle') is not None):
             raise ValueError('Spawn Start vượt điểm spawn trong pack')
-        # Only truncate a validated contiguous source prototype. Runtime player
-        # slots remain account-owned; selected map admission and Start choose
-        # bounded unique ordinals independently. No pack coordinates are changed.
-        for index in range(count):
-            row = inner[rows_at + index * 26:rows_at + (index + 1) * 26]
-            if row[0] != index or row[2] != index:
-                raise ValueError('Prototype nguồn không có slot/spawn liên tục')
-        inner = bytearray(inner[:rows_at + spawn_count * 26])
-        inner[rows_at - 5] = spawn_count
-        inner = bytes(inner)
+        # Runtime player slots remain account-owned; selected map admission and
+        # Start choose bounded unique ordinals independently. No coordinates are
+        # copied from the profile here.
+    # The standalone adapter historically only truncated a longer measured
+    # prototype.  Do not synthesize rows for legacy adapter callers; full-game
+    # packaging uses the shared expansion path in kr_pack_config.configure.
+    if count >= spawn_count:
+        inner = expand_start_roster(inner, rows_at, count, spawn_count)
         count = spawn_count
     for index in range(count):
         if inner[rows_at + index * 26 + 2] >= len(profile['spawns']):

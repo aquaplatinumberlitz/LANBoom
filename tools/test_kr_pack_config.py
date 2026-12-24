@@ -124,8 +124,10 @@ class ConfigureTests(unittest.TestCase):
         (self.cache / name).write_text(json.dumps(value), encoding='utf-8')
 
     def write_map(self, name, *, width=15, height=13, code=20, scripted=False,
-                  fixed=(), hidden=(), terrain=False):
-        self.write_json(name + '.json', dict(name=name, map_code=code, spawns=[[1, 1], [2, 2]],
+                  fixed=(), hidden=(), terrain=False, spawns=None):
+        if spawns is None:
+            spawns = [[1, 1], [2, 2]]
+        self.write_json(name + '.json', dict(name=name, map_code=code, spawns=spawns,
                                              width=width, height=height, scripted=scripted))
         rules = dict(floor=dict(fixed=fixed, hidden=hidden))
         if terrain:
@@ -696,6 +698,28 @@ class ConfigureTests(unittest.TestCase):
         )
         self.assertEqual(struct.unpack_from('<I', encoded, 0)[0], 7)
         self.assertEqual(struct.unpack_from('<H', encoded, len(encoded) - 7)[0], 501)
+
+    def test_full_game_start_expands_to_eight_spawns_and_preserves_four(self):
+        eight = [[x, 1] for x in range(8)]
+        self.write_map('Forest07', code=426, spawns=eight)
+        room, _ = self.configure(('Forest07',), 'full-game')
+        start, _, _ = blob(self.read_packet(room['packets']['start']), 1)
+        size = struct.unpack_from('<I', start, 22)[0]
+        rows_at = 37 + size
+        self.assertEqual(start[rows_at - 5], 8)
+        self.assertEqual(len(start), rows_at + 8 * 26)
+        for index in range(8):
+            row = start[rows_at + index * 26:rows_at + (index + 1) * 26]
+            self.assertEqual((row[0], row[2], row[3] | (row[4] << 8), row[5]),
+                             (index, index, index, index % 2))
+
+        self.write_map('Kart02', code=427, spawns=[[x, 1] for x in range(4)])
+        room, _ = self.configure(('Kart02',), 'full-game')
+        start, _, _ = blob(self.read_packet(room['packets']['start']), 1)
+        size = struct.unpack_from('<I', start, 22)[0]
+        rows_at = 37 + size
+        self.assertEqual(start[rows_at - 5], 4)
+        self.assertEqual(len(start), rows_at + 4 * 26)
 
     def test_coop_fallback_table_separates_load_keys_from_room_labels(self):
         from l10n_949x import decode

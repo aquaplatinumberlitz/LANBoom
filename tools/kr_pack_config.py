@@ -8,7 +8,7 @@ import zlib
 from kr_pack_export import (F1_CHARACTERS, F1_FIXED_ITEMS, F1_HIDDEN_ITEMS, F1E_ADAPTER, F2_ADAPTER,
                             F3_ADAPTER, G1, PACK_SHA256, cache_identity, checked_cache, encode, f1_floor,
                             load_f2_maps, load_f3_maps, sha)
-from rust_map_profile import blob, raw_blob, table_row
+from rust_map_profile import blob, expand_start_roster, raw_blob, table_row
 from server import probe_codec as codec
 
 
@@ -237,7 +237,12 @@ def floor582(floor, *, width=15, height=13, scope='f1-a'):
     fixed = set(F1_FIXED_ITEMS.values())
     hidden = set(F1_HIDDEN_ITEMS.values())
     if scope in _FULL_SCOPES:
-        fixed |= _FULL_ITEM_KINDS
+        # The active F2 handlers (Nitro/Fuel/HollowBomb/CookieRoller and
+        # peers) are pinned only for the full-game QA scope.  Keep the older
+        # f1-full floor contract byte-for-byte and fail closed there.
+        admitted = (_FULL_ITEM_KINDS if scope == 'full-game'
+                    else _FULL_ITEM_KINDS - _EXTRA_ACTIVE)
+        fixed |= admitted
         # Catalog::from_floor admits vehicles and ships in list0 only.
         hidden |= _REMOTE_DRILL
     inner = bytearray()
@@ -257,7 +262,9 @@ def floor582(floor, *, width=15, height=13, scope='f1-a'):
 def enable_floor_policies(room, kinds, *, scope='f1-a'):
     if scope in _FULL_SCOPES:
         item_kinds = kinds - {145}
-        unknown = item_kinds - _FULL_ITEM_KINDS
+        admitted = (_FULL_ITEM_KINDS if scope == 'full-game'
+                    else _FULL_ITEM_KINDS - _EXTRA_ACTIVE)
+        unknown = item_kinds - admitted
         if unknown:
             raise ValueError(f'Floor F1-full có item ngoài phạm vi: {sorted(unknown)}')
         if item_kinds:
@@ -632,14 +639,22 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
             row[a:b] = struct.pack('<I', len(short)) + short
             rows.append(row[2:])
 
-        adjusted = bytearray(inner)
         row_at = 37 + old_size
-        n = min(count, len(profile['spawns']))
-        if any(adjusted[row_at + 26 * i] != i or adjusted[row_at + 26 * i + 2] != i
-               for i in range(count)):
-            raise ValueError('Mẫu Start cần slot và spawn ordinal liền nhau')
-        adjusted[row_at - 5] = n
-        del adjusted[row_at + 26 * n:]
+        if scope == 'full-game':
+            # Full-game profiles can carry more spawn points than the measured
+            # four-row template.  This is the only scope where extending the
+            # Start roster is pinned by a real fixture/regression.
+            adjusted = bytearray(expand_start_roster(inner, row_at, count, len(profile['spawns'])))
+        else:
+            # Preserve the legacy F1/F2/F3 wire bytes: those adapters only
+            # truncate a longer measured roster and never synthesize rows.
+            adjusted = bytearray(inner)
+            n = min(count, len(profile['spawns']))
+            if any(adjusted[row_at + 26 * i] != i or adjusted[row_at + 26 * i + 2] != i
+                   for i in range(count)):
+                raise ValueError('Mẫu Start cần slot và spawn ordinal liền nhau')
+            adjusted[row_at - 5] = n
+            del adjusted[row_at + 26 * n:]
         adjusted[26 + old_size:30 + old_size] = struct.pack('<I', index)
         adjusted[20:26 + old_size] = struct.pack('<HI', code, len(short)) + short
         start, _ = raw_blob(adjusted)
