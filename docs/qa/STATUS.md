@@ -1,22 +1,69 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
-### Bảng tổng hiện hành · sau `ITEM-POTION-RUNTIME` và `ITEM-OXYGEN-RUNTIME` (`200/207 PASS`, `0 FAIL`) · 24/12/2026
+### Bảng tổng hiện hành · sau F2 Wine sweep (`204/207 PASS`, `0 FAIL`) · 24/12/2026
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 103 | **103** | **0** | 0 | 0 | 0 |
-| P1 | 93 | 84 | 86 | **86** | **0** | 2 | 0 | 5 |
+| P1 | 93 | 88 | 90 | **90** | **0** | 2 | 0 | 1 |
 | P2 | 11 | 10 | 11 | **11** | **0** | 0 | 0 | 0 |
-| **Tổng** | **207** | **192** | **200** | **200** | **0** | **2** | **0** | **5** |
+| **Tổng** | **207** | **196** | **204** | **204** | **0** | **2** | **0** | **1** |
 
 Invariant kiểm tra từ `tools/qa/inventory.py`: `103+93+11=207`,
-`200+0+2+0+5=207` và `200=200+0`. Toàn bộ **103/103 P0** và **11/11 P2** đều
-`PASS`, và **toàn bộ registry còn `0 FAIL`**. Chỉ còn **7 ID mở**:
-- **Nhóm `Kart` (3 ID):** `ITEM-NITRO-RUNTIME` (`153`, `Wave/Itm_KartNitro`),
-  `ITEM-FUEL-RUNTIME` (`154`, nhiên liệu xe Kart), `GE-BUG-004` (`Baseball`/
-  `Kart` chủ động fail-closed ở `f2_special.rs:78`).
-- **Nhóm F2 đã vá Rust & qua unit test, chờ Wine sweep (4 ID):** `GE-BUG-001`,
-  `GE-BUG-002`, `GE-BUG-005`, `GE-BUG-006`.
+`204+0+2+0+1=207` và `204=204+0` (`reports=2168`, `recipe=196`). Toàn bộ
+**103/103 P0** và **11/11 P2** đều `PASS`, và **toàn bộ registry còn `0 FAIL`**.
+Chỉ còn **3 ID mở — tất cả thuộc nhóm `Kart`/`Baseball` đang bị chặn thật**:
+- `ITEM-NITRO-RUNTIME` (`P1`, `BLOCKED`, `153`, `Wave/Itm_KartNitro` — chỉ xe Kart).
+- `ITEM-FUEL-RUNTIME` (`P1`, `BLOCKED`, `154`, nhiên liệu xe Kart).
+- `GE-BUG-004` (`P1`, `NOT TESTED`, `Baseball`/`Kart` fail-closed tại `f2_special.rs:78`,
+  chưa có map `Kart` trong gói do lỗi parser `Tile12_Ground/Race13` và `Baseball01`
+  lỗi `Tile70_Ground/Tile...`; chưa capture codec KR).
+
+### F2 Mode Wine sweep (`GE-BUG-001/002/005/006`) · 24/12/2026
+
+- 5 gói QA-only clone từ `qa1224-wave12-pack/BoomServer-Linux.tar.gz` (chỉ đưa
+  map mục tiêu lên `maps[0]` trong `BoomServer/kr_pack_config.py`, giữ nguyên
+  mode file & cập nhật `manifest.json` + `manifest.sha256`, không rebuild Rust):
+  `Coloring01` (`a07f348b…`), `Fm_Coloring03` (`a5570ff4…`), `Rabbit01`
+  (`108eccdf…`), `Hamster01` (`046e6ce3…`), `CaJJ_Wriggle07` (`f28e2fc1…`).
+- Recipe mới `f2-mode-probe` trong `tools/qa/wine.py` (giữ host đội A Đỏ,
+  guest bấm đội B Xanh lá `(593, 301)` để bao phủ `non_zero_team`, kiểm tra
+  chọn map, `S->C 351` seed/blast, không kết thúc sớm khi nổ bóng, và settlement
+  `175`/`180` + DB delta sau timeout `90s`).
+- **4 ca `PASS` Wine thật:**
+  - **`GE-BUG-001` (`Fm_Coloring03`, `code=301`) — `PASS`:**
+    `local/runs/qa1224-f2-fm-coloring03-r6/qa_report.json`
+    (`3fc815bbf3efd495db99ae831a5b4d711844146d13a8035d4e17d2b45c35a498`),
+    obs `79f898c0370ce92cd2e03fe78cdc2ba2282b9d34ababc8534e5b144bb993cd1c`.
+    4/4 checks (`map_selected_ok`, `seed_ok`, `bomb_159_ok`, `blast_ok`), chứng
+    minh tiền tố `Fm_` định tuyến đúng sang `Coloring` (`S->C 351`).
+  - **`GE-BUG-002` (`Coloring01`, `code=213`) — `PASS`:**
+    `local/runs/qa1224-f2-coloring01-r3/qa_report.json`
+    (`4d079ddb689020de87eaec2c33cb89de39c9f3a98f4f5e10a6579e3b6c27604d`),
+    obs `84dec569534a71bf87fd5f3812ef88a8a6e6fb224b45b944fb992582820cbf3b`.
+    10/10 checks: `coloring351-init` (2 stream), `coloring351-blast-tiles` +
+    `counts` (2 stream), `early_175_count=0` (không kết thúc sớm sau khi guest
+    nổ bóng), timeout `97.3s`, `175` + `180` đủ `[4, 8]`, **Đội B (player 3,
+    xanh lá) thắng** (`+100/+100`) trước Đội A (`+30/+30`). *Ghi chú trung thực:*
+    mặt canvas client chưa hiển thị màu tô ô/animation hồi sinh khi chết dù
+    server giữ ván và tính điểm `351` đúng (hạng mục polish visual riêng nếu cần).
+  - **`GE-BUG-005` (`Rabbit01` `920`, `Hamster01` `355`, `CaJJ_Wriggle07` `177`) — `PASS`:**
+    `qa1224-f2-rabbit01-r3` (`48d4d0d5…`, obs `3538c860…`),
+    `qa1224-f2-hamster01-r3` (`5638e882…`, obs `94261814…`),
+    `qa1224-f2-cajj-wriggle07-r3` (`91e88ad5…`, obs `ea1f0332…`).
+    Cả 3 map (bao gồm tiền tố `CaJJ_`) vào trận, dựng đúng sân/nhân vật 2 đội
+    và thoát sạch (`special_events_count=0` do bot/player không tự gửi
+    `CatchTick159` trong cửa sổ idle 4s; logic đếm điểm `CatchTick159` và
+    `non_zero_team` đã khóa bằng unit test `f2_special` 13/13).
+  - **`GE-BUG-006` (`Coloring01`, `code=213`) — `PASS`:**
+    `local/runs/qa1224-f2-gebug006-r3/qa_report.json`
+    (`f4e6ea38b298a21e506c359e9952ea6953e43cbd940ca50da32b8e41670fdeff`),
+    obs `a5b6b996978685c313fe40d1bfd2236630382e20e6c692c89d58389f93b2eca8`.
+    10/10 checks: `matches=[(3, 1, "complete", "timeout")]`,
+    `outcomes=[(2, "loss", "present"), (3, "win", "present")]`,
+    `ledger=[(3, 2, 30, 30), (3, 3, 100, 100)]`, `player_deltas` khớp 100%.
+
+### Lượt trước · sau `ITEM-POTION-RUNTIME` và `ITEM-OXYGEN-RUNTIME` (`200/207 PASS`, `0 FAIL`) · 24/12/2026
 
 ### ITEM-POTION-RUNTIME (`147`) & ITEM-OXYGEN-RUNTIME (`144`) · 24/12/2026
 

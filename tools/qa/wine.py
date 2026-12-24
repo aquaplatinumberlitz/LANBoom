@@ -1963,6 +1963,333 @@ class Batch:
             return "FAIL", f"{name} kind={kind}: extra press emitted {extra_127}"
         return "PASS", f"{name} kind={kind}: pickup 124, {matched_uses}/{charges} 127/sub0 uses and exhaustion verified"
 
+    def f2_mode_probe(self, host, guest, before):
+        """Bounded 2P runtime probe for F2 special mode maps."""
+        spec = self.cfg.get("f2_probe")
+        if not spec:
+            raise FileNotFoundError("requires f2_probe fixture config")
+        name = spec["map_name"]
+        code = int(spec["map_code"])
+        seed_op = spec.get("expect_seed_opcode")
+        blast_op = spec.get("expect_blast_opcode")
+        plant_bomb = bool(spec.get("plant_bomb", False))
+        check_respawn = bool(spec.get("check_respawn_no_early_175", False))
+        wait_settlement = bool(spec.get("wait_timeout_settlement", False))
+        observe_s = float(spec.get("observe_seconds", 4.0))
+
+        opened = host.create()
+        selected = self.event(opened, "native_tls_room_map_selected")
+        if selected.get("map_name") != name or (
+            code and selected.get("map_code") not in (None, code)
+        ):
+            raise FileNotFoundError(
+                f"F2 fixture requires {name} (code={code}), got {selected}"
+            )
+        # Wait briefly for room #01 to appear in lobby room list and double-click
+        # slot 0 directly; F2 map thumbnails differ from the Forest07 `find` golden.
+        time.sleep(1.2)
+        join_mark = self.mark(guest.name, f"join-{name}")
+        joined_setup = False
+        for _ in range(4):
+            guest.click(343, 182)
+            guest.click(343, 182)
+            try:
+                self.event(join_mark, "native_tls_room_setup_written", seconds=4)
+                joined_setup = True
+                break
+            except TimeoutError:
+                time.sleep(0.8)
+        if not joined_setup:
+            raise TimeoutError(f"guest did not enter F2 room {name} via slot 0")
+        guest.screen("room")
+        from .model import advance
+
+        guest.state = advance(guest.state, "join")
+        # F2 2-team maps (Coloring01, Fm_Coloring03, CaJJ_Wriggle07) disable
+        # button C (blue at x=682); keep host on Team A (red) and put guest on
+        # Team B (green at x=593, y=301), which also exercises non_zero_team!
+        team_mark = self.mark(guest.name, f"f2-{name}-team-b")
+        guest.click(593, 301)
+        try:
+            self.event(team_mark, "native_tls_room_request", 97, 5)
+        except TimeoutError:
+            pass
+        time.sleep(0.35)
+        host.snap(f"f2-{name}-room-teams")
+        guest.ready(host, coop=True)
+        self.paired_preview = False
+        high = self.sql("SELECT COALESCE(MAX(id),0) FROM matches")[0][0]
+        start = self.mark(host.name, f"f2-{name}-start")
+        start_wall = time.monotonic()
+        host.start_match(guest, direct_clock=True)
+
+        # Wait for the 2000ms delayed round-start batch (contains F2 live seeds).
+        if seed_op is not None:
+            try:
+                self.event(start, "native_tls_room_s2c", int(seed_op), 10)
+            except TimeoutError:
+                pass
+        else:
+            time.sleep(3.0)
+        host.snap(f"f2-{name}-host-start")
+        guest.snap(f"f2-{name}-guest-start")
+
+        seed_events = [
+            e for e in self.events()[start:]
+            if e.get("event") == "native_tls_room_s2c"
+            and seed_op is not None
+            and e.get("opcode") == int(seed_op)
+        ]
+
+        bomb_mark = None
+        bomb_159 = []
+        bomb_158 = []
+        blast_events = []
+        early_175 = []
+        if plant_bomb:
+            bomb_mark = self.mark(guest.name, f"f2-{name}-bomb")
+            guest.xdo("keydown", "space")
+            time.sleep(0.12)
+            guest.xdo("keyup", "space")
+            if not check_respawn:
+                # Step clear of our own bomb so the guest stays alive for clean exit.
+                guest.hold("Down", 0.60)
+                guest.hold("Right", 0.35)
+            try:
+                self.event(bomb_mark, "native_tls_room_s2c", 159, 6)
+            except TimeoutError:
+                pass
+            time.sleep(0.5)
+            guest.snap(f"f2-{name}-guest-after-bomb")
+            host.snap(f"f2-{name}-host-after-bomb")
+            try:
+                self.event(bomb_mark, "native_tls_room_s2c", 158, 6)
+            except TimeoutError:
+                pass
+            bomb_rows = self.events()[bomb_mark:]
+            bomb_159 = [
+                e for e in bomb_rows
+                if e.get("event") == "native_tls_room_s2c" and e.get("opcode") == 159
+            ]
+            bomb_158 = [
+                e for e in bomb_rows
+                if e.get("event") == "native_tls_room_s2c" and e.get("opcode") == 158
+            ]
+            if blast_op is not None:
+                blast_events = [
+                    e for e in bomb_rows
+                    if e.get("event") == "native_tls_room_s2c"
+                    and e.get("opcode") == int(blast_op)
+                ]
+            if check_respawn:
+                # Stay idle after self-bomb explosion long enough for water-bubble
+                # trap/death to prove Coloring does NOT end early on death.
+                time.sleep(8.0)
+                early_175 = [
+                    e for e in self.events()[bomb_mark:]
+                    if e.get("event") == "native_tls_room_s2c" and e.get("opcode") == 175
+                ]
+                guest.snap(f"f2-{name}-guest-after-explode")
+                host.snap(f"f2-{name}-host-after-explode")
+        else:
+            guest.hold("Right", 0.35)
+            guest.hold("Left", 0.35)
+            time.sleep(observe_s)
+            host.snap(f"f2-{name}-host-active")
+            guest.snap(f"f2-{name}-guest-active")
+
+        settlement = None
+        if wait_settlement:
+            deadline = start_wall + 108.0
+            try:
+                wait(
+                    lambda: (
+                        len({
+                            e.get("stream_id")
+                            for e in self.events()[start:]
+                            if e.get("event") == "native_tls_room_s2c" and e.get("opcode") == 175
+                        }) >= 2
+                        and len({
+                            e.get("stream_id")
+                            for e in self.events()[start:]
+                            if e.get("event") == "native_tls_room_s2c" and e.get("opcode") == 180
+                        }) >= 2
+                    ),
+                    deadline,
+                    f"F2 {name} 90s timeout settlement (175/180 on both seats)",
+                )
+            except TimeoutError:
+                pass
+            time.sleep(1.0)
+            try:
+                host.snap(f"f2-{name}-host-result")
+                guest.snap(f"f2-{name}-guest-result")
+            except (FileNotFoundError, RuntimeError, OSError):
+                pass
+            settle_rows = self.events()[start:]
+            r175 = [
+                e for e in settle_rows
+                if e.get("event") == "native_tls_room_s2c" and e.get("opcode") == 175
+            ]
+            r180 = [
+                e for e in settle_rows
+                if e.get("event") == "native_tls_room_s2c" and e.get("opcode") == 180
+            ]
+            matches = self.sql(
+                "SELECT id,room_session,state,reason FROM matches WHERE id>?", high
+            )
+            outcomes = []
+            ledger = []
+            if matches:
+                mid = matches[0][0]
+                outcomes = self.sql(
+                    "SELECT player_id,outcome,exit_kind FROM match_players WHERE match_id=?",
+                    mid,
+                )
+                ledger = self.sql(
+                    "SELECT match_id,player_id,exp_delta,lucci_delta FROM ledger_entries WHERE match_id=? AND kind='match_reward'",
+                    mid,
+                )
+            after = self.snapshot()
+            bmap = {p: (x, g, lv) for p, x, g, lv in before["players"]}
+            amap = {p: (x, g, lv) for p, x, g, lv in after["players"]}
+            deltas = {
+                str(p): {
+                    "exp": amap[p][0] - bmap[p][0],
+                    "lucci": amap[p][1] - bmap[p][1],
+                    "level_before": bmap[p][2],
+                    "level_after": amap[p][2],
+                }
+                for p in sorted(set(bmap) & set(amap))
+                if bmap[p] != amap[p]
+            }
+            settlement = {
+                "elapsed_s": round(time.monotonic() - start_wall, 2),
+                "result_175_count": len(r175),
+                "result_175_streams": sorted({e.get("stream_id") for e in r175}),
+                "return_180_count": len(r180),
+                "return_180_streams": sorted({e.get("stream_id") for e in r180}),
+                "matches": matches,
+                "outcomes": outcomes,
+                "ledger": ledger,
+                "player_deltas": deltas,
+            }
+
+        all_rows = self.events()[start:]
+        s2c_ops = sorted({
+            e.get("opcode") for e in all_rows
+            if e.get("event") == "native_tls_room_s2c" and e.get("opcode") is not None
+        })
+        c2s_ops = sorted({
+            e.get("opcode") for e in all_rows
+            if e.get("event") == "native_tls_room_request" and e.get("opcode") is not None
+        })
+        special_events = [
+            e for e in all_rows
+            if e.get("event") in ("native_tls_room_s2c", "native_tls_room_request")
+            and e.get("opcode") in (182, 186, 207, 208, 212, 229, 231, 236, 256, 351, 353, 357, 369, 659)
+        ]
+
+        checks = {
+            "map_selected_ok": selected.get("map_name") == name,
+        }
+        if seed_op is not None:
+            checks["seed_ok"] = bool(seed_events)
+        if plant_bomb:
+            checks["bomb_159_ok"] = bool(bomb_159)
+        if blast_op is not None:
+            checks["blast_ok"] = bool(blast_events)
+        if check_respawn:
+            checks["respawn_no_early_175_ok"] = not bool(early_175)
+        if wait_settlement:
+            checks["result_175_both_ok"] = len(settlement["result_175_streams"]) >= 2
+            checks["return_180_both_ok"] = len(settlement["return_180_streams"]) >= 2
+            checks["match_recorded_ok"] = len(settlement["matches"]) == 1
+            checks["ledger_recorded_ok"] = len(settlement["ledger"]) == 2
+            checks["player_delta_ok"] = bool(settlement["player_deltas"])
+
+        save(self.dest / f"f2-{name}-observation.json", {
+            "map_name": name,
+            "map_code": code,
+            "selected": selected,
+            "seed_opcode": seed_op,
+            "seed_event_count": len(seed_events),
+            "bomb_159_count": len(bomb_159),
+            "bomb_158_count": len(bomb_158),
+            "blast_opcode": blast_op,
+            "blast_event_count": len(blast_events),
+            "early_175_count": len(early_175),
+            "s2c_opcodes": s2c_ops,
+            "c2s_opcodes": c2s_ops,
+            "special_events_count": len(special_events),
+            "special_events_sample": special_events[:25],
+            "settlement": settlement,
+            "checks": checks,
+        })
+
+        for who in (guest, host):
+            try:
+                frame = who.frame()
+            except (FileNotFoundError, RuntimeError, OSError):
+                continue
+            if who.visible("lobby", frame):
+                who.state = "lobby"
+                continue
+            if who.visible("room", frame):
+                who.state = "room"
+                try:
+                    who.leave()
+                except (TimeoutError, AssertionError, FileNotFoundError):
+                    pass
+                continue
+            if who.visible("match", frame):
+                try:
+                    who.hover(715, 580)
+                    time.sleep(0.15)
+                    who.quit_match()
+                except (TimeoutError, AssertionError, FileNotFoundError):
+                    try:
+                        who.click(715, 580)
+                        who.screen("lobby", 15)
+                        who.state = "lobby"
+                    except (TimeoutError, AssertionError, FileNotFoundError):
+                        pass
+                continue
+            if who.state == "match":
+                try:
+                    who.hover(715, 580)
+                    time.sleep(0.15)
+                    who.click(715, 580)
+                    who.screen("lobby", 15)
+                    who.state = "lobby"
+                    continue
+                except (TimeoutError, AssertionError, FileNotFoundError):
+                    pass
+            # Result overlay or transition frame: wait briefly once, then exit if back in room/match.
+            time.sleep(1.5)
+            try:
+                frame2 = who.frame()
+            except (FileNotFoundError, RuntimeError, OSError):
+                continue
+            if who.visible("lobby", frame2):
+                who.state = "lobby"
+            elif who.visible("match", frame2):
+                try:
+                    who.hover(715, 580)
+                    time.sleep(0.15)
+                    who.quit_match()
+                except (TimeoutError, AssertionError, FileNotFoundError):
+                    pass
+            elif who.visible("room", frame2):
+                who.state = "room"
+                try:
+                    who.leave()
+                except (TimeoutError, AssertionError, FileNotFoundError):
+                    pass
+        if not all(checks.values()):
+            return "FAIL", f"F2 {name}: checks failed {checks}"
+        return "PASS", f"F2 {name} (code={code}): checks {checks} passed"
+
     def item_potion(self, host, guest, before):
         """Probe Potion's active input without claiming an unverified effect.
 
@@ -5057,7 +5384,7 @@ class Batch:
                 self.client("B")
                 for key in ("CDEF" if six else "CD"):
                     self.client(key, guest=True)
-            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "chardeco-layers", "gear-cycle", "ai-duo", "gebug009", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "captain-start", "pve-boss", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold", "custom-map", "item-needle", "item-shield", "item-sensor", "item-scanner", "item-bond-trap", "item-vehicle", "item-dart", "item-spring", "item-drill", "item-remote-bomb", "item-potion", "item-active-probe"}
+            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "chardeco-layers", "gear-cycle", "ai-duo", "gebug009", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "captain-start", "pve-boss", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold", "custom-map", "item-needle", "item-shield", "item-sensor", "item-scanner", "item-bond-trap", "item-vehicle", "item-dart", "item-spring", "item-drill", "item-remote-bomb", "item-potion", "item-active-probe", "f2-mode-probe"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -5387,6 +5714,8 @@ class Batch:
                 })
             elif case.recipe == "item-active-probe":
                 verdict = self.item_active_probe(host=a, guest=b, before=before)
+            elif case.recipe == "f2-mode-probe":
+                verdict = self.f2_mode_probe(host=a, guest=b, before=before)
             elif case.recipe == "item-scanner":
                 verdict = self.item_scanner(a, b, before)
             elif case.recipe == "item-bond-trap":
@@ -5452,7 +5781,7 @@ class Batch:
                     raise AssertionError("Captain start settlement changed unexpected account state")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "custom-map", "plaza-fishing", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "gebug009", "pet-swap", "pet-purchase", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand", "captain-start", "item-needle", "item-shield", "item-sensor", "item-scanner", "item-bond-trap", "item-vehicle", "item-dart", "item-spring", "item-drill", "item-remote-bomb", "item-potion", "item-active-probe"}
+            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "custom-map", "plaza-fishing", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "gebug009", "pet-swap", "pet-purchase", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand", "captain-start", "item-needle", "item-shield", "item-sensor", "item-scanner", "item-bond-trap", "item-vehicle", "item-dart", "item-spring", "item-drill", "item-remote-bomb", "item-potion", "item-active-probe", "f2-mode-probe"}
             if not (four or six) and case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"

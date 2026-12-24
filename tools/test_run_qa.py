@@ -38,7 +38,7 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(sum(c.priority == "P1" for c in rows), 93)
         self.assertEqual(sum(c.priority == "P2" for c in rows), 11)
         self.assertEqual(len({c.id for c in rows}), len(rows))
-        self.assertEqual(sum(bool(c.recipe) for c in rows), 192)
+        self.assertEqual(sum(bool(c.recipe) for c in rows), 196)
 
     def test_inventory_rejects_duplicate_registry_ids(self):
         from types import SimpleNamespace
