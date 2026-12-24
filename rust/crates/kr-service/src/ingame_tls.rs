@@ -575,6 +575,11 @@ fn native_failure(
         "unsupported loading99 size" => "loading99_shape",
         "loading UDP port zero" => "loading99_port_zero",
         "no loading barrier" => "loading99_phase",
+        "stale loading membership" => "loading_stale_membership",
+        "no active loading barrier" => "loading_barrier_missing",
+        "wrong round/roster or duplicate ACK" => "loading_duplicate_or_roster",
+        "local room roster retired" => "local_roster_retired",
+        "missing current endpoint channel" => "loading_endpoint_channel",
         "missing current loading endpoint" => "loading99_endpoint",
         "unsupported result selector" | "unsupported room selector" => "result_selector",
         "journal missing current outcome" => "journal_missing_outcome",
@@ -1447,12 +1452,14 @@ async fn stream(
             {
                 Ok(value) => value,
                 Err(error) => {
+                    let error_tag = crate::sha256_hex(error.to_string().as_bytes());
                     let error = native_failure(error, "room_request", last.0, last.1);
                     let _ = resources.events.try_send(serde_json::json!({
                         "event": "native_tls_room_packet_error",
                         "opcode": input.opcode,
                         "stream_id": id,
                         "guard": native_error_guard(&error),
+                        "error_tag": error_tag,
                     }));
                     return Err(error);
                 }

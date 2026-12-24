@@ -1,6 +1,6 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
-### Bảng tổng hiện hành · audit bàn giao agy · 24/12/2026
+### Bảng tổng hiện hành · audit bàn giao agy · 25/12/2026
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -10,14 +10,14 @@
 | **Tổng** | **207** | **196** | **203** | **202** | **1** | **2** | **0** | **2** |
 
 Invariant kiểm tra từ `tools/qa/inventory.py`: `103+93+11=207`,
-`202+1+2+0+2=207` và `203=202+1` (`reports=2200`, `recipe=196`). Toàn bộ
+`202+1+2+0+2=207` và `203=202+1` (`reports=2219`, `recipe=196`). Toàn bộ
 **103/103 P0** và **11/11 P2** đều `PASS`; registry hiện còn **1 FAIL**.
 Theo chỉ đạo chủ dự án về ROI, `PVE-HERO` và `VISUAL` được loại khỏi registry
 QA hiện hành; raw evidence và lịch sử Git vẫn giữ nguyên. Có **5 ID mở**:
 - `ITEM-BOND-TRAP-RUNTIME` bị hạ về `BLOCKED` vì run chỉ phủ Bond `224`, chưa
   có Trap `225`.
-- `ITEM-NITRO-RUNTIME` (`P1`, **FAIL**, `153`, round start dừng ở `C→S99` trước
-  `S→C153`; `Wave/Itm_KartNitro` chỉ áp dụng xe Kart).
+- `ITEM-NITRO-RUNTIME` (`P1`, **FAIL** lịch sử; lượt r40 mới nhất **BLOCKED**, `153`;
+  Kart vào active nhưng chưa có `C→S124`, nên chưa chứng minh mount/use; `Wave/Itm_KartNitro` chỉ áp dụng xe Kart).
 - `ITEM-FUEL-RUNTIME` (`P1`, `BLOCKED`, `154`, nhiên liệu xe Kart).
 - `GE-BUG-004` (`P1`, `NOT TESTED`, `Baseball`/`Kart` fail-closed tại `f2_special.rs:78`,
   chưa có map `Kart` trong gói do lỗi parser `Tile12_Ground/Race13` và `Baseball01`
@@ -26,6 +26,26 @@ QA hiện hành; raw evidence và lịch sử Git vẫn giữ nguyên. Có **5 I
   chạy được bounded movement/bomb nhưng chỉ phát bomb tick `S2C 159`; fixture
   pin objective authoritative `C2S 262`/`S2C 93`, cả hai đều vắng. Chưa có
   objective completion, score, winner, timeout hoặc reset.
+
+### Kart02 pickup fixture rerun · `qa1225-kart-nitro-r33..r40` · 25/12/2026
+
+Giữ nguyên mọi raw run r33–r40. r33–r37 lần lượt bị loại do archive root, manifest
+hai lớp, layout `BoomServer/` hoặc metadata/pycache không khớp; không tính là verdict
+gameplay. r38 là lượt runtime hợp lệ sau khi giữ metadata adapter gốc: CATALOG PASS,
+S1 vào Kart02 active nhưng không có `C→S124`. r39 chỉ lỗi `AddrInUse`; r40 chạy lại
+đúng gói và cũng không có `C→S124`, nên `ITEM-NITRO-RUNTIME` hiện giữ FAIL lịch sử
+trong inventory, còn lượt mới nhất là BLOCKED vì pickup fixture chưa chứng minh được.
+
+Archive QA-only r25 đã verify bằng `kr-package.py`: archive SHA-256
+`25c932eac89832f88f30562a6a784f8a545e0c5f4a8881d4d33fa2729c2b40de`, package
+manifest SHA-256 `ce44230d57b038731c34452f77c334a1443c2f7137e4e8873738a23e86e6b8e7`,
+fixture SHA-256 `ac2873fac0f8c0a38d6caf77b69a8c0484b74ea690343295a3910d40a3cd1747`.
+Fixture pin thêm `Kart02.rules.json.floor.fixed=[[1,9,40],[1,8,154]]` và map
+placement cùng cột spawn; run r40 report SHA-256
+`983c47c91c25c5c34625efd53cd9da356f98ea0c0dfee3145dac4f82c0d86bd5`. Ảnh và
+`pickup-nitro-vehicle-missing.json` giữ tại
+`local/runs/qa1225-kart-nitro-r40/ITEM-NITRO-RUNTIME/1/`. Không có bằng chứng
+mount/use/peer boost, vì vậy chưa chạy Fuel hoặc GE-BUG-004 trên cùng route.
 
 ### Kart Nitro telemetry follow-up · `qa1224-kart-nitro-r22..r27` · 25/12/2026
 
