@@ -315,3 +315,90 @@ fn rewrite_fxstock_stream_updates_price_currency_discount_and_disable_with_valid
         (1002, 25_000, 50_000, 1)
     );
 }
+
+#[test]
+fn normalize_kr00967_icon_fixes_verified_pet_key_speaker_and_case_paths() {
+    assert_eq!(
+        normalize_kr00967_icon(59, 600_001, b"Item/Pet001").as_deref(),
+        Some(b"Item/ItemPet001".as_slice())
+    );
+    assert_eq!(
+        normalize_kr00967_icon(59, 600_002, b"Item/Pet002").as_deref(),
+        Some(b"Item/ItemPet002".as_slice())
+    );
+    assert_eq!(
+        normalize_kr00967_icon(59, 150_549, b"Item/Pet010").as_deref(),
+        Some(b"Item/ItemPet010".as_slice())
+    );
+    assert_eq!(
+        normalize_kr00967_icon(59, 150_151, b"Item/AvatarDeco").as_deref(),
+        Some(b"Item/ItemPet004".as_slice())
+    );
+    assert_eq!(
+        normalize_kr00967_icon(60, 610_002, b"ItemItemPetKey").as_deref(),
+        Some(b"Item/ItemPetKey".as_slice())
+    );
+    assert_eq!(
+        normalize_kr00967_icon(34, 150_443, b"ItemHammer11").as_deref(),
+        Some(b"Icon/ItemHammer11".as_slice())
+    );
+    assert_eq!(
+        normalize_kr00967_icon(15, 1_700_028, b"LineFriends/ItemSpeaker_Line_Brown").as_deref(),
+        Some(b"Item/ItemSpeaker_Line_Brown".as_slice())
+    );
+    assert_eq!(
+        normalize_kr00967_icon(32, 1_601_646, b"ItemStarSeed").as_deref(),
+        Some(b"Icon/ItemStarSeed".as_slice())
+    );
+    assert_eq!(
+        normalize_kr00967_icon(13, 1_700_103, b"Item/LucciBagX50").as_deref(),
+        Some(b"Item/LucciBagx50".as_slice())
+    );
+    assert_eq!(
+        normalize_kr00967_icon(26, 1_600_159, b"Icon/SetCharDeco_0073Icon").as_deref(),
+        Some(b"Icon/SetCharDeco_0073icon".as_slice())
+    );
+    // Categories resolved via field_56/68/80 stay untouched.
+    assert_eq!(normalize_kr00967_icon(14, 7_024, b"Item/Bomb015"), None);
+    assert_eq!(
+        normalize_kr00967_icon(19, 1_500_001, b"Item/AvatarDeco"),
+        None
+    );
+
+    // Confirm rewrite_fxstock_stream actually rewrites `Item/Pet001` inside S->C 20/64 stream.
+    let mut raw = Vec::new();
+    raw.extend_from_slice(&1u32.to_le_bytes());
+    raw.extend_from_slice(&1_600_281u32.to_le_bytes());
+    raw.push(59);
+    raw.extend_from_slice(&10u32.to_le_bytes());
+    raw.extend_from_slice(b"Bunny mini");
+    raw.extend_from_slice(&0u32.to_le_bytes());
+    raw.extend_from_slice(&600_001u32.to_le_bytes());
+    raw.extend_from_slice(&1u32.to_le_bytes());
+    raw.extend_from_slice(&11u32.to_le_bytes());
+    raw.extend_from_slice(b"Item/Pet001");
+    raw.extend_from_slice(&8_000u32.to_le_bytes());
+    raw.extend_from_slice(&0u32.to_le_bytes());
+    raw.extend_from_slice(&[0u8; 12]);
+    raw.push(0);
+    raw.extend_from_slice(&[0u8; 15 + 68]);
+    let mut stream = vec![0x18];
+    stream.extend_from_slice(&(1 + raw.len() as u32).to_le_bytes());
+    stream.push(0x00);
+    stream.extend_from_slice(&raw);
+    let mut file_bytes = b"ssi1".to_vec();
+    file_bytes.extend_from_slice(&adler32_seed0(&stream).to_le_bytes());
+    file_bytes.extend_from_slice(&stream);
+    let base = parse_ssi1_stream(&file_bytes).expect("valid base");
+    let patched = rewrite_fxstock_stream(&base, |_, p, rp, c| FxStockRecordPatch {
+        price: p,
+        ref_price: rp,
+        currency: c,
+        enabled: true,
+        direct_buy_tab: None,
+    })
+    .expect("icon rewrite");
+    assert_ne!(patched.stream_checksum, base.stream_checksum);
+    let items = parse_fxstock_sysitems(&patched.stream_bytes).expect("reparsed items");
+    assert_eq!(items[0].icon, b"Item/ItemPet001");
+}

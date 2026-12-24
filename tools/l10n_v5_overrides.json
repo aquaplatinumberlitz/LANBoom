@@ -10350,6 +10350,86 @@
       "vi": "Chưa có mô tả kỹ năng.",
       "en": "Skill info unavailable."
     },
+    "Pet_AbilityDesc_Pet004": {
+      "vi": "Chưa có mô tả kỹ năng.",
+      "en": "Skill info unavailable."
+    },
+    "Pet_AbilityDesc_Pet006": {
+      "vi": "Chưa có mô tả kỹ năng.",
+      "en": "Skill info unavailable."
+    },
+    "Pet_AbilityDesc_Pet007": {
+      "vi": "Chưa có mô tả kỹ năng.",
+      "en": "Skill info unavailable."
+    },
+    "Pet_AbilityDesc_Pet008": {
+      "vi": "Chưa có mô tả kỹ năng.",
+      "en": "Skill info unavailable."
+    },
+    "Pet_AbilityDesc_Pet009": {
+      "vi": "Chưa có mô tả kỹ năng.",
+      "en": "Skill info unavailable."
+    },
+    "Pet_AbilityDesc_Pet014": {
+      "vi": "Chưa có mô tả kỹ năng.",
+      "en": "Skill info unavailable."
+    },
+    "Pet_AbilityDesc_Pet017": {
+      "vi": "Chưa có mô tả kỹ năng.",
+      "en": "Skill info unavailable."
+    },
+    "Pet_AbilityDesc_Pet028": {
+      "vi": "Chưa có mô tả kỹ năng.",
+      "en": "Skill info unavailable."
+    },
+    "Pet_AbilityDesc_Pet030": {
+      "vi": "Chưa có mô tả kỹ năng.",
+      "en": "Skill info unavailable."
+    },
+    "Pet_AbilityDesc_Pet025": {
+      "vi": "Bé alpaca cưng xỉu này từ xa tới đó~\nBật Khiên che cho bạn lúc nguy hiểm\nThưởng thêm cả VÀNG lẫn kinh nghiệm!!",
+      "en": "This adorable alpaca came all the way from a faraway land!\nShields you when you're in trouble\nEarn bonus Lucci and EXP!"
+    },
+    "Pet_AbilityDesc_Pet031": {
+      "vi": "Có cơ hội cứu bạn khi bị nhốt trong bom nước.",
+      "en": "May rescue you if you get trapped in a water balloon."
+    },
+    "Pet_AbilityDesc_Pet032": {
+      "vi": "Bật Khiên che cho bạn lúc nguy hiểm.",
+      "en": "Uses a Shield to protect you when you're in trouble."
+    },
+    "Pet_AbilityDesc_Pet033": {
+      "vi": "Cún Bichon Frise dễ thương nè.\n\nLúc nguy hiểm, có cơ hội xài Kim hoặc Khiên cứu bạn\nThoát hiểm thì có cơ hội bật hiệu ứng Siêu Nhân và nhận thêm kinh nghiệm",
+      "en": "An adorable Bichon Frise.\n\nMay use a Needle or Shield when you're in trouble\nAfter an escape, you may trigger Superman and earn bonus EXP"
+    },
+    "Pet_AbilityDesc_Pet037": {
+      "vi": "Đại Vương Bạch Tuộc\n\nLúc nguy hiểm, có cơ hội bật Khiên che cho bạn,\nthoát hiểm thì có cơ hội bật hiệu ứng Siêu Nhân và nhận thêm kinh nghiệm",
+      "en": "Giant Octopus\n\nMay shield you when you're in trouble\nAfter an escape, you may trigger Superman and earn bonus EXP"
+    },
+    "Pet_AbilityDesc_Pet038": {
+      "vi": "Thú cưng sư tử con oai vệ.\n\nCó xác suất dùng kim bảo vệ chủ khi gặp nguy hiểm. Có xác suất kích hoạt hiệu ứng siêu nhân khi thoát nguy hiểm\n Thưởng VÀNG, nam châm VÀNG",
+      "en": "A proud little lion cub.\n\nMay use a Needle to rescue you when you're trapped. May trigger the Superman effect when you break free.\nLucci Bonus, Lucci Magnet"
+    },
+    "Pet_AbilityDesc_Pet039": {
+      "vi": "Thú cưng bạch tuộc hồng.\nCó xác suất dùng Kim khi gặp nguy hiểm, có xác suất kích hoạt hiệu ứng siêu nhân khi thoát hiểm, nhận được VÀNG thưởng\n*Khi cả đôi (Couple) cùng trang bị, tim sẽ bay ra khi đứng gần nhau!",
+      "en": "A pink octopus pet.\nMay use a Needle to rescue you when you're trapped. May trigger the Superman effect when you break free. Grants a Lucci bonus.\n* Equip it alongside your partner's pet and watch hearts pop up when you get close!"
+    },
+    "Pet_AbilityDesc_Pet046": {
+      "vi": "Người Ngoài Hành Tinh\nLúc nguy hiểm, có cơ hội xài Kim,\nthoát hiểm thì có cơ hội bật hiệu ứng Siêu Nhân và nhận thêm kinh nghiệm",
+      "en": "Alien\nMay use a Needle when you're in trouble\nAfter an escape, you may trigger Superman and earn bonus EXP"
+    },
+    "Pet_AbilityDesc_Pet049": {
+      "vi": "Thú cưng mừng năm mới 2018.\n\nCó cơ hội xài Kim, bật Khiên che cho bạn lúc nguy hiểm\nCó cơ hội hóa Siêu nhân lúc thoát hiểm; thưởng thêm kinh nghiệm",
+      "en": "Ring in 2018 with this New Year's pet!\n\nMay use a Needle or Shield when you're in trouble\nAfter an escape, you may trigger Superman and earn bonus EXP"
+    },
+    "Pet_AbilityDesc_Pet055": {
+      "vi": "Thú cưng Leonard của Line Friends.\nCó xác suất cứu chủ nhân khi bị nhốt trong bom nước, có xác suất kích hoạt hiệu ứng siêu nhân khi thoát hiểm, nhận được VÀNG thưởng \n*Khi trang bị cùng đôi (Couple), hiệu ứng sẽ xuất hiện lúc tới gần nhau!",
+      "en": "It's Leonard from LINE FRIENDS!\nMay rescue you from a Water Balloon. May trigger the Superman effect when you break free. Grants a Lucci bonus.\n* Equip it alongside your partner's pet for a special effect when you get close!"
+    },
+    "Pet_AbilityDesc_Pet057": {
+      "vi": "Mèo Ánh Trăng\n\nLúc nguy hiểm, có cơ hội xài Kim hoặc Khiên*Thoát hiểm thì có cơ hội bật hiệu ứng Siêu Nhân, nhận thêm VÀNG và có Nam Châm VÀNG",
+      "en": "Moonlight Cat\n\nMay use a Needle or Shield when you're in trouble*After an escape, you may trigger Superman. Includes bonus Lucci and a Lucci magnet."
+    },
     "Pet_InventoryToolTip_AbltNeedle": {
       "vi": "Kỹ năng Kim Châm giải cứu",
       "en": "Needle Rescue Ability"
