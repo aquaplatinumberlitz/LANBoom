@@ -439,6 +439,34 @@ impl LoadedShopSsi1Catalog {
         if fxstock_parts.is_empty() {
             return Err(io::Error::other("f4_shop_ssi1_dir missing fxstock0.ini"));
         }
+        // KR 00967 has zero direct-buy Dragoni (item_id=150151) rows. Promote
+        // 3620176 (real Item/ItemPet004 icon, PetType 4) to free direct-buy
+        // under Trò chơi -> Thú cưng ([1, 7]) so players can obtain Dragoni.
+        const DRAGONI_FREE_STOCK_KEY: u32 = 3_620_176;
+        for part in &mut fxstock_parts {
+            *part = kr_wire::kr00967::f4_shop_mypage::rewrite_fxstock_stream(
+                part,
+                |key, price, ref_price, currency| {
+                    if key == DRAGONI_FREE_STOCK_KEY {
+                        kr_wire::kr00967::f4_shop_mypage::FxStockRecordPatch {
+                            price: 0,
+                            ref_price: 0,
+                            currency: 0,
+                            enabled: true,
+                            direct_buy_tab: Some([1, 7]),
+                        }
+                    } else {
+                        kr_wire::kr00967::f4_shop_mypage::FxStockRecordPatch {
+                            price,
+                            ref_price,
+                            currency,
+                            enabled: true,
+                            direct_buy_tab: None,
+                        }
+                    }
+                },
+            )?;
+        }
         let total_parts = u32::try_from(fxstock_parts.len())
             .map_err(|_| io::Error::other("fxstock part count out of range"))?;
         let mut lucci_prices = std::collections::HashMap::new();
@@ -972,6 +1000,7 @@ impl LoadedShopSsi1Catalog {
                         ref_price: st.ref_price,
                         currency: st.currency,
                         enabled: st.enabled,
+                        direct_buy_tab: None,
                     }
                 },
             )

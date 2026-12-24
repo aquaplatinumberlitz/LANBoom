@@ -252,6 +252,7 @@ fn rewrite_fxstock_stream_updates_price_currency_discount_and_disable_with_valid
         ref_price: rp,
         currency: c,
         enabled: true,
+        direct_buy_tab: None,
     })
     .expect("noop rewrite");
     assert_eq!(unchanged, base);
@@ -263,18 +264,21 @@ fn rewrite_fxstock_stream_updates_price_currency_discount_and_disable_with_valid
             ref_price: 1_000,
             currency: 0,
             enabled: true,
+            direct_buy_tab: Some([1, 7]),
         },
         1002 => FxStockRecordPatch {
             price: 25_000,
             ref_price: 50_000,
             currency: 1,
             enabled: true,
+            direct_buy_tab: None,
         },
         1003 => FxStockRecordPatch {
             price: p,
             ref_price: rp,
             currency: c,
             enabled: false,
+            direct_buy_tab: None,
         },
         _ => unreachable!(),
     })
@@ -290,6 +294,8 @@ fn rewrite_fxstock_stream_updates_price_currency_discount_and_disable_with_valid
     let metas = parse_fxstock_metas(&reparsed.stream_bytes).expect("metas");
     assert_eq!(metas.len(), 2);
     assert_eq!((metas[0].rental_days, metas[1].rental_days), (0, 365));
+    let items_with_tabs = parse_fxstock_sysitems_with_tabs(&reparsed.stream_bytes).expect("tabs");
+    assert_eq!(items_with_tabs[0].1, [1, 7]);
     assert_eq!(
         (
             metas[0].key,

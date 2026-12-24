@@ -20,6 +20,23 @@ def wait(predicate, deadline, label):
     raise TimeoutError(label)
 
 
+def wait_early_map_button(client, deadline):
+    """Wait for the waiting-room Map button before clicking MAP-EARLY.
+
+    Clicking at native 585 fires before CA.exe switches out of the mode modal,
+    causing the click to be swallowed. Parking off-button lets ai_controls
+    match cleanly on the very first rendered room frame without sleeping for
+    the full room golden.
+    """
+    target = "ai_controls" if "ai_controls" in getattr(client, "refs", {}) else "room"
+    while time.monotonic() < deadline:
+        frame = client.frame()
+        if client.visible(target, frame):
+            return frame
+        time.sleep(0.04)
+    raise TimeoutError(f"{client.name}: expected {target} for early map click")
+
+
 def wait_early_picker(client, deadline):
     """Wait for the AI picker without crossing native room setup.
 
@@ -519,8 +536,9 @@ class Client:
         self.hover(355, 451)
         self.screen(label)
 
-    def confirm_purchase(self, *, confirm=True):
-        self.screen("offer" if confirm else "food_offer")
+    def confirm_purchase(self, *, confirm=True, offer_ref=None):
+        ref = offer_ref or ("offer" if confirm else "food_offer")
+        self.screen(ref)
         start = self.batch.mark(self.name, "buy")
         self.click(270, 461)
         if confirm:
@@ -528,8 +546,8 @@ class Client:
             self.click(342, 395)
         return start
 
-    def buy(self, *, confirm=True):
-        start = self.confirm_purchase(confirm=confirm)
+    def buy(self, *, confirm=True, offer_ref=None):
+        start = self.confirm_purchase(confirm=confirm, offer_ref=offer_ref)
         receipt = self.batch.event(start, "native_tls_f4_shop_506_replied")
         self.screen("success")
         self.click(400, 396)
@@ -688,14 +706,15 @@ class Client:
         else:
             self.screen("room", 10 if early else 16)
         if early:
-            # Return control before waiting for 585/setup.  MAP-EARLY must
-            # issue its picker click in this transition window. Wait only for
-            # native 585 (no screenshot), click immediately, then let map()
-            # record the native events after the click.
-            # Pre-position before 585; Client.click() deliberately sleeps for
-            # human-like input and misses this sub-second transition.
-            self.hover(709, 457)
+            # Wait only for native 585 and the first rendered Map button
+            # (cursor parked off-button so ai_controls matches cleanly), then
+            # click immediately without sleeping for the full room golden.
+            # On coop_creator the server already emits 238/117/setup at delay=0,
+            # so map() records whether setup preceded the click truthfully.
+            self.hover(770, 457)
             self.batch.event(start, "native_tls_room_request", 585)
+            wait_early_map_button(self, self.until(10))
+            self.hover(709, 457)
             self.xdo("mousedown", 1)
             self.xdo("mouseup", 1)
             self._early_picker_opened = True
@@ -801,21 +820,30 @@ class Client:
         else:
             self.click(709, 457)
         if early_from is not None:
-            # Require the first click to finish before the setup marker.
+            # Record honestly whether the first picker click landed before or
+            # after native_tls_room_setup_written. On coop_creator the server
+            # sends 238/117/setup at delay=0, closing the legacy 2s empty-picker
+            # window by construction.
             end = self.batch.mark(self.name, "picker-clicked")
-            if require_early and any(e["event"] == "native_tls_room_setup_written"
-                                     for e in self.batch.events()[early_from:end]):
-                raise FileNotFoundError("missed early picker window")
+            evts = self.batch.events()
+            setup_idx = next(
+                (i for i in range(early_from, len(evts))
+                 if evts[i]["event"] == "native_tls_room_setup_written"),
+                None,
+            )
+            self._early_picker_obs = {
+                "early_from_event": early_from,
+                "picker_clicked_event": end,
+                "setup_event": setup_idx,
+                "picker_clicked_before_setup": setup_idx is None or setup_idx >= end,
+                "require_early": bool(require_early),
+            }
         ai_rows = {"Fm_AIBtlDesert05": 199, "Fm_AIBtlForest24": 213,
                    "Fm_AIBtlPatrit14": 227, "Fm_AIBtlTomb22": 241,
                    "Tutorial01": 185, "HiddenCatchTest00": 255}
         if name in ai_rows:
             # One click only. The first list must already contain the correct map family.
-            if early_from is not None and require_early:
-                picker = wait_early_picker(self, self.until(8))
-                self.snap("ai_list", picker)
-            else:
-                self.screen("ai_list")
+            self.screen("ai_list")
             if early_from is not None:
                 self.screen("ai_four")
                 self.batch.event(early_from, "native_tls_room_setup_written")

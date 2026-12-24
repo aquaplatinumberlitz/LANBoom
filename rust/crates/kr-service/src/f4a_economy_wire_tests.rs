@@ -27,6 +27,9 @@ fn localized_stock_preserves_kr_cosmetic_layers_across_aliases() {
     let items = &shop.sys_items_by_id;
     // Actual localized stock, including earlier generic aliases and later listed rows.
     assert_eq!(shop.sys_item_id(4100192), Some(150151));
+    assert_eq!(shop.sys_item_id(3_620_176), Some(150151));
+    assert_eq!(shop.cash_price(3_620_176), Some(0));
+    assert!(shop.has_stock_key(3_620_176));
     assert_eq!(shop.sys_item_id(4100342), Some(153457));
     assert_eq!(shop.sys_item_id(5310033), Some(153552));
     assert_eq!(items[&150151].field_56, 4);

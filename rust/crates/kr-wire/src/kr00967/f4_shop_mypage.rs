@@ -1546,6 +1546,9 @@ pub struct FxStockRecordPatch {
     pub ref_price: u32,
     pub currency: u8,
     pub enabled: bool,
+    /// When set, clears draw/limited restrictions (`mid[7..11]`, `tail[6..10]`),
+    /// marks the row listed (`tail[14] = 1`), and moves it to `[tab, subtab]`.
+    pub direct_buy_tab: Option<[u8; 2]>,
 }
 
 fn visit_fxstock_records(
@@ -1819,10 +1822,17 @@ pub fn rewrite_fxstock_stream(
         if patch.currency > 1 {
             patch.currency = 1;
         }
+        let tab_changed = patch.direct_buy_tab.is_some_and(|tab| {
+            raw[mid.0 + 7..mid.0 + 11] != [0; 4]
+                || raw[tail.0 + 6..tail.0 + 10] != [0; 4]
+                || raw[tail.0 + 14] != 1
+                || raw[tail.0 + 15..tail.0 + 17] != tab
+        });
         if !patch.enabled
             || patch.price != orig_price
             || patch.ref_price != orig_ref_price
             || patch.currency != orig_currency
+            || tab_changed
         {
             any_changed = true;
         }
@@ -1851,9 +1861,21 @@ pub fn rewrite_fxstock_stream(
         new_raw.extend_from_slice(&raw[rec.prefix.0..rec.prefix.1]);
         new_raw.extend_from_slice(&rec.patch.price.to_le_bytes());
         new_raw.extend_from_slice(&rec.patch.ref_price.to_le_bytes());
-        new_raw.extend_from_slice(&raw[rec.mid.0..rec.mid.1]);
-        new_raw.push(rec.patch.currency);
-        new_raw.extend_from_slice(&raw[rec.tail.0..rec.tail.1]);
+        if let Some(tab) = rec.patch.direct_buy_tab {
+            let mut mid_buf = raw[rec.mid.0..rec.mid.1].to_vec();
+            mid_buf[7..11].fill(0);
+            new_raw.extend_from_slice(&mid_buf);
+            new_raw.push(rec.patch.currency);
+            let mut tail_buf = raw[rec.tail.0..rec.tail.1].to_vec();
+            tail_buf[6..10].fill(0);
+            tail_buf[14] = 1;
+            tail_buf[15..17].copy_from_slice(&tab);
+            new_raw.extend_from_slice(&tail_buf);
+        } else {
+            new_raw.extend_from_slice(&raw[rec.mid.0..rec.mid.1]);
+            new_raw.push(rec.patch.currency);
+            new_raw.extend_from_slice(&raw[rec.tail.0..rec.tail.1]);
+        }
     }
     new_raw[..4].copy_from_slice(&kept_count.to_le_bytes());
 

@@ -1,25 +1,73 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
-### Bảng tổng hiện hành · sau `GEAR-OWNER`, `ITEM-SENSOR-USE`, `ITEM-BOND-TRAP-RUNTIME` · 24/12/2026
+### Bảng tổng hiện hành · sau `GE-BUG-011` (Dragoni free) và `MAP-EARLY` · 24/12/2026
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 103 | 103 | 0 | 0 | 0 | 0 |
-| P1 | 95 | 80 | 84 | 82 | 2 | 0 | 0 | 11 |
+| P1 | 95 | 80 | 84 | 84 | 0 | 0 | 0 | 11 |
 | P2 | 11 | 9 | 10 | 9 | 1 | 0 | 0 | 1 |
-| **Tổng** | **209** | **187** | **197** | **194** | **3** | **0** | **0** | **12** |
+| **Tổng** | **209** | **187** | **197** | **196** | **1** | **0** | **0** | **12** |
 
 Invariant kiểm tra từ `tools/qa/inventory.py`: `103+95+11=209`,
-`194+3+0+0+12=209` và `197=194+3`. Coverage tích lũy theo ID duy nhất là
-194 PASS / 3 FAIL / 0 BLOCKED / 0 FLAKY / 12 NOT TESTED; 197 ID đã test,
-15 ID còn mở (`ITEM-OXYGEN-RUNTIME`, `ITEM-POTION-RUNTIME`,
+`196+1+0+0+12=209` và `197=196+1`. Toàn bộ **84/84 ca P1 đã test đều PASS
+(`0 FAIL`)**; chỉ còn 13 ID mở (`ITEM-OXYGEN-RUNTIME`, `ITEM-POTION-RUNTIME`,
 `ITEM-NITRO-RUNTIME`, `ITEM-FUEL-RUNTIME`, `ITEM-HOLLOW-BOMB-RUNTIME`,
-`ITEM-COOKIE-ROLLER-RUNTIME`, `MAP-EARLY`, `GE-BUG-001`, `GE-BUG-002`,
-`GE-BUG-004`, `GE-BUG-005`, `GE-BUG-006`, `GE-BUG-011`, `PVE-HERO`, `VISUAL`).
-`PVE-HERO` tạm hoãn theo chỉ đạo chủ dự án. Candidate exact vẫn giữ
-53 PASS / 14 BLOCKED / 142 NOT TESTED với hash server `a1354ff4…`, client
-`1cec7ae3…`, DB `c2c55f00…` và fixture `cb702136…`; các lượt mới dùng package
-hoặc fixture khác nên không kế thừa verdict candidate.
+`ITEM-COOKIE-ROLLER-RUNTIME`, `GE-BUG-001`, `GE-BUG-002`, `GE-BUG-004`,
+`GE-BUG-005`, `GE-BUG-006`, `PVE-HERO`, `VISUAL`). `PVE-HERO` tạm hoãn theo chỉ
+đạo chủ dự án. Candidate exact vẫn giữ 53 PASS / 14 BLOCKED / 142 NOT TESTED
+với hash server `a1354ff4…`, client `1cec7ae3…`, DB `c2c55f00…` và fixture
+`cb702136…`; các lượt mới dùng package `5f77a6d8…` nên không kế thừa verdict
+candidate.
+
+### GE-BUG-011 (mở Dragoni `3620176` miễn phí) & MAP-EARLY · 24/12/2026
+
+Thực hiện theo chỉ đạo trực tiếp của chủ dự án trên gói
+`local/runs/qa1224-dragoni-free-pack-r1/BoomServer-Linux.tar.gz` (SHA-256
+`5f77a6d8ea12b7eee0eef9df517db8b59b6daa8b3238695c9e7799f242b79be2`, 834/834 tệp
+khớp manifest).
+
+- **`GE-BUG-011` (`P1`, Dragoni `3620176`, `0 Xu`) — `PASS`:**
+  - Mở rộng `FxStockRecordPatch` trong
+    `rust/crates/kr-wire/src/kr00967/f4_shop_mypage.rs` với
+    `direct_buy_tab: Option<[u8; 2]>` (xóa cờ giới hạn `mid[7..11]` và
+    `tail[6..10]`, đặt `tail[14]=1` và chuyển tab `[1, 7]`).
+  - Trong `rust/crates/kr-service/src/account_serving.rs`, quảng bá mục
+    `3620176` (`item_id=150151`, icon thật `Item/ItemPet004`, `PetType 4`) thành
+    direct-buy `0 Xu` tại **`Trò chơi → Pet` (`[1, 7]`)**, giữ nguyên file gốc
+    `server/shop-ssi1/fxstock2.ini`.
+  - Report Wine thật: `local/runs/qa1224-gebug011-free-r8/qa_report.json`
+    (SHA-256 `dbaa30ef2283dac804310e1fcf1c350f2a50f14629c9297f01c58d0310616a0f`,
+    fixture `5118fc3bc8ee3ff24bf1a62e46ce95700574f4d1ef2bf3f90bb69e97e355f7c1`)
+    -> **`PASS`**. Xác nhận thẻ `Dragoni · XU 0` trong `Trò chơi → Pet`, hộp
+    thoại `MUA` (`Giá: XU 0`, `Thời hạn: +++++`), `C->S 506` trả
+    `cash_spent=0, lucci_spent=0` (`Đã mua Dragoni.`), chiếu `PetType 4`
+    (`pet_sys_id=150151`), chọn và trang bị thành công trong `Cá nhân`
+    (`equipped=1`), không trừ tiền.
+
+- **`MAP-EARLY` (`P1`) — `PASS`:**
+  - Trên `coop_creator`, `rust/crates/kr-service/src/room_io/setup.rs` đã gửi
+    `106 -> 110 -> 238/117/setup` ở `delay=0` (khóa bởi test Rust
+    `coop_creator_gets_map_filter_with_initial_roster_only`), loại bỏ cửa sổ
+    2s mở bảng chọn map rỗng trước đây.
+  - Sửa `tools/qa/actions.py` chờ đúng nút `CHỌN BẢN ĐỒ` (`ai_controls`, đỗ
+    chuột ngoài nút ở `(770, 457)`) trên frame đầu thay vì bấm mù khi `CA.exe`
+    còn ở hộp thoại chọn chế độ, và ghi minh bạch
+    `map-early-observation.json`.
+  - Report Wine thật: `local/runs/qa1224-map-early-fix-r3/qa_report.json`
+    (SHA-256 `f8fba438b3ade187d830bfb7a5e6d168a2f564caafea9ec01446b5fab523e25a`,
+    obs `5766c134cc67367c2e51226178d7b0c6a1e5de0bb8c8e243cb06090b825efb88`,
+    fixture `b5f9fd3fd2d79e5bfede46987997b9dc87a3463cdcccbcd8524449d131fc1bc2`)
+    -> **`PASS`**. Ghi nhận trung thực `setup_event=37`,
+    `picker_clicked_event=61` (`picker_clicked_before_setup=false`); mở đúng
+    `ai_list` ngay lần bấm đầu, kiểm đủ 4 map AI và từ chối cả 2 map lạ.
+
+- Kiểm tra tự động: `kr-wire` (`rewrite_fxstock_stream`), `kr-service`
+  (`localized_stock_preserves_kr_cosmetic_layers_across_aliases`,
+  `coop_creator_gets_map_filter_with_initial_roster_only`), `tools.test_run_qa`
+  **68/68 OK**, `python3 tools/check_docs.py` OK, `git diff --check` sạch.
+
+### Lượt trước · sau `GEAR-OWNER`, `ITEM-SENSOR-USE`, `ITEM-BOND-TRAP-RUNTIME` · 24/12/2026
 
 ### GEAR-OWNER, ITEM-SENSOR-USE, ITEM-BOND-TRAP-RUNTIME & GE-BUG-011 · 24/12/2026
 

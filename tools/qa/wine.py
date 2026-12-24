@@ -3982,18 +3982,34 @@ class Batch:
         columns = ((100, 250, 224), (330, 480, 453))
         seen = []
         purchased = None
-        # 4100192 is the legacy [0,7] Featured/Draw row (flags=0x100000) while
-        # 3620176 (Item/ItemPet004, 9900 Xu, flags=0x20) sits in [0,5] Featured/VÀNG.
-        tabs = tuple(
+        # 3620176 (Item/ItemPet004, PetType 4) is promoted to free direct-buy
+        # (0 Xu) in [1, 7] (Trò chơi -> Pet). Scan games/Pet first, then Featured.
+        tabs = (("games", 107, 300),) + tuple(
             (f"featured_{sx}", 55, sx) for sx in subtabs
-        ) + (("games", 107, 300), ("characters", 175, None),
+        ) + (("characters", 175, None),
              ("decor", 240, None), ("outfit", 305, None))
         for tab, x, subtab_x in tabs:
             if purchased is not None:
                 break
-            who.shop() if who.state == "lobby" else None
+            if who.state == "lobby":
+                who.shop()
+                time.sleep(.6)
             if tab == "characters" and who.state == "shop":
                 who.browse()
+            elif tab == "games":
+                # Shop finishes loading 521/523/pak files asynchronously; retry
+                # clicking Trò chơi and park the cursor off games_tab.
+                for _ in range(8):
+                    who.click(x, 81)
+                    who.hover(600, 45)
+                    time.sleep(.6)
+                    if who.visible("games_tab", who.frame()):
+                        break
+                else:
+                    who.screen("games_tab")
+                who.click(296, 114)
+                who.hover(600, 45)
+                time.sleep(.75)
             elif tab.startswith("featured_"):
                 who.click(x, 81)
                 time.sleep(.55)
@@ -4001,9 +4017,6 @@ class Batch:
                 time.sleep(.65)
             else:
                 who.click(x, 81)
-                if tab == "games":
-                    time.sleep(.55)
-                    who.click(subtab_x, 112)
                 time.sleep(.65)
             who.state = "shop"
             who.hover(480, 350)
@@ -4043,13 +4056,14 @@ class Batch:
                             ) from exc
                         offer = who.frame()
                         who.snap("dragoni-offer", offer)
-                        offer_text = _targeted_ocr(offer, (300, 170, 590, 300))
+                        offer_text = _targeted_ocr(offer, (395, 180, 560, 206))
                         if "dragoni" not in offer_text:
                             who.click(522, 461)
                             time.sleep(.25)
                             who.state = "shop"
                             continue
-                        purchased = who.buy()
+                        who.state = "offer"
+                        purchased = who.buy(confirm=spec["price"] > 0, offer_ref="offer")
                         break
                     if purchased is not None:
                         break
@@ -5049,6 +5063,8 @@ class Batch:
             elif case.recipe in {"map-early", "map-first"}:
                 start = a.create(early=True, coop=True)
                 a.map("Fm_AIBtlDesert05", early_from=start, require_early=case.recipe == "map-early")
+                if case.recipe == "map-early":
+                    save(self.dest / "map-early-observation.json", getattr(a, "_early_picker_obs", {}))
                 for target in ("Fm_AIBtlPatrit14", "Fm_AIBtlTomb22", "Fm_AIBtlForest24",
                                "Tutorial01", "HiddenCatchTest00"):
                     a.map(target)

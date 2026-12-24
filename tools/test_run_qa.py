@@ -450,9 +450,11 @@ class RunnerTests(unittest.TestCase):
         self.assertIn('elif early:', branch)
         self.assertLess(branch.index('elif early:'), branch.index('self.screen("room", 10 if early else 16)'))
         self.assertIn('if early:', source)
+        self.assertIn('wait_early_map_button', source)
         self.assertIn('return start', source)
         self.assertIn('self.click(709, 457)', source)
         self.assertIn('_early_picker_opened', source)
+        self.assertIn('_early_picker_obs', source)
         map_branch = source.split("def map(", 1)[1].split("start = self.batch.mark(self.name, \"map\")", 1)[0]
         self.assertIn("early_from is not None and require_early", map_branch)
         self.assertIn("elif early_from is not None and require_early:", map_branch)
