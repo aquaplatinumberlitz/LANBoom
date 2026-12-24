@@ -234,6 +234,37 @@ class RunnerTests(unittest.TestCase):
             "authority_status_not_confirmed", "wire_status_not_captured"
         ])
 
+    def test_f2_mode_readiness_pins_representatives_without_runtime_pass(self):
+        from qa.f2_modes import build_readiness
+
+        census = {"build": "KR00967", "maps": [
+            {"name": "Baseball03", "family": "Baseball", "parse": "exact",
+             "width": 15, "height": 13, "spawns": 8, "scripted": True},
+            {"name": "Kart02", "family": "Kart", "parse": "exact",
+             "width": 15, "height": 13, "spawns": 4, "scripted": False},
+            {"name": "Rabbit01", "family": "Rabbit", "parse": "exact",
+             "width": 15, "height": 13, "spawns": 8, "scripted": True},
+            {"name": "Hamster01", "family": "Hamster", "parse": "exact",
+             "width": 15, "height": 13, "spawns": 8, "scripted": True},
+            {"name": "Wriggle01", "family": "Wriggle", "parse": "exact",
+             "width": 15, "height": 13, "spawns": 4, "scripted": True},
+        ]}
+        catalog = {"families": [
+            {"family": family, "maps": [{"name": name} for name in names]}
+            for family, names in {
+                "Baseball": ["Baseball03"], "Kart": ["Kart02"],
+                "Rabbit": ["Rabbit01"], "Hamster": ["Hamster01"],
+                "Wriggle": ["Wriggle01"],
+            }.items()
+        ]}
+        report = build_readiness(census, catalog, {"status": "static_complete_runtime_pending"},
+                                 {"status": "static_complete_runtime_pending"})
+        self.assertEqual(report["cases"]["GE-BUG-004"]["static_catalog_status"], "PASS")
+        self.assertEqual(report["cases"]["GE-BUG-004"]["representatives"][0]["map_code"], 21)
+        self.assertFalse(report["cases"]["GE-BUG-004"]["runtime_ready"])
+        self.assertIn("current_qa_fixture_not_pinned",
+                      report["cases"]["GE-BUG-006"]["runtime_blockers"])
+
     def test_room_list_detection_distinguishes_lobby_shell(self):
         from qa.actions import room_list_visible
 

@@ -39,6 +39,28 @@ cùng lô vẫn là 209 đăng ký / 186 recipe / 196 đã test / 191 PASS / 5 F
 13 NOT TESTED. Chỉ mở recipe khi có target list, điều kiện hoàn tất, wire
 receipt và kết quả thắng hoặc thua sau relogin trên đúng package.
 
+### F2 objective/settlement readiness gate · `qa1225` · 24/12/2026
+
+Đã chọn nhóm F2 P1 kế tiếp sau PVE-HERO và chạy regression tĩnh cho
+`GE-BUG-004`, `GE-BUG-005` và `GE-BUG-006`. Tool mới
+`tools/qa/f2_modes.py` đối chiếu census KR với F2 mode catalog và hai nguồn
+authority đang ở trạng thái `static_complete_runtime_pending`; report
+`local/runs/qa1225-f2-mode-readiness-r1/readiness.json` (SHA-256
+`cc632532b94caf817e9230cd2d1c13b81c4cfb26ada3a0a6a4ef71fbd72466d5`).
+Regression `test_f2_mode_readiness_pins_representatives_without_runtime_pass`
+PASS.
+
+Các map đại diện đã được ghim để tạo fixture tiếp theo: `Baseball03` code 21
+(8 spawn), `Kart02` code 426 (4 spawn), `Rabbit01` code 920, `Hamster01` code
+355 và `Wriggle01` code 1115 (8/8/4 spawn); cả năm đều exact 15x13 và có
+trong catalog. Report đồng thời ghi rõ hai blocker chung:
+`current_qa_fixture_not_pinned` và
+`authoritative_objective_or_settlement_oracle_missing`. Vì vậy không thêm
+recipe, không mở Wine và không đổi verdict; các capture r29/r32 và probe F2
+cũ chỉ là nguồn tham chiếu khác build. Cần fixture QA-only của package hiện
+tại cùng oracle hoàn tất mục tiêu, kết quả từng người, thưởng và reset/relogin
+trước khi chạy bounded runtime. Mẫu số vẫn 209 và không phát hành.
+
 ### Open-P1 triage after `91b26d1b` · 24/12/2026
 
 Đã đọc lại inventory và toàn bộ open-ID audit sau commit `91b26d1b`. Lô này
