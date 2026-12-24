@@ -229,7 +229,7 @@ Hàng đợi 20 ID mở sau khi đối chiếu lại report, probe riêng và ex
 `TOURNAMENT-BRACKET` có evidence ngoài report nhưng không nâng candidate exact.
 
 Các đợt gần nhất đã đóng mới 7 ID (`EN-SMOKE`, `KO-SMOKE`, `GE-BUG-016`,
-`GEAR-HORN`, `SHOP-CATEGORIES`, `SHOP-TEXT`); ba ID đầu có runtime Wine hoặc external
+`GEAR-HORN`, `SHOP-CATEGORIES`, `SHOP-TEXT`, `BOT-PREFERENCE`); các ID này có runtime Wine hoặc external
 evidence đã đối chiếu theo phạm vi ghi trong từng mục. Đã chạy 3 regression có
 lý do trong các đợt này (EN fixture sau sửa DB path, KO sau sửa EOF teardown,
 Shop category sau tách đường Pet tooltip), giảm 1 BLOCKED lịch sử bằng bằng
