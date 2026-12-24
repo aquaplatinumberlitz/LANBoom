@@ -203,21 +203,36 @@ class RunnerTests(unittest.TestCase):
         matrix = {"maps": [{"name": "CAhero01", "parse": "exact", "has_script": "yes"}]}
         probe = {"runs": [{"map": "CAhero01", "map_code": 94, "status": "ok",
                             "run": "r5d-f2modes/CAhero01"}]}
-        report = build_readiness(census, catalog, matrix, probe)
+        plan = {"experiments": [{
+            "map": "CAhero01", "authority_status": "unknown",
+            "wire_status": "pending_wine_capture",
+            "question_refs": ["stage_clear"],
+            "acceptance": {"blocked": "missing oracle", "observable": "result marker",
+                           "pass": "receipt", "fail": "mismatch"},
+        }]}
+        report = build_readiness(census, catalog, matrix, probe, plan)
         self.assertEqual(report["static_fixture_status"], "PASS")
         self.assertFalse(report["runtime_ready"])
         self.assertEqual(report["missing_oracle"], [
             "objective", "target_set", "completion_trigger", "settlement_and_relogin"
         ])
+        self.assertEqual(report["runtime_blockers"], [
+            "authority_status_not_confirmed", "wire_status_not_captured"
+        ])
+        self.assertEqual(report["acceptance"]["question_refs"], ["stage_clear"])
         root = Path(__file__).resolve().parents[1]
         pinned = build_from_paths(
             root / "docs/content/census.json",
             root / "docs/evidence/content/f3-pve-catalog.json",
             root / "docs/evidence/content/f3-script-authority-matrix.json",
             root / "docs/evidence/item-families/f2-wine-probe-r5.json",
+            root / "docs/evidence/content/f3-wine-probe-plan.json",
         )
         self.assertEqual(pinned["static_fixture"]["map_code"], 94)
         self.assertEqual(pinned["missing_oracle"], report["missing_oracle"])
+        self.assertEqual(pinned["runtime_blockers"], [
+            "authority_status_not_confirmed", "wire_status_not_captured"
+        ])
 
     def test_room_list_detection_distinguishes_lobby_shell(self):
         from qa.actions import room_list_visible
