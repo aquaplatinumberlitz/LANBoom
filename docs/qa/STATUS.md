@@ -38,6 +38,22 @@ objective, target set, completion trigger hay settlement/relogin của CAhero01.
 profile hoặc static script. Mẫu số giữ 209, raw run cũ giữ nguyên và không
 phát hành.
 
+### F2 Baseball/Kart fail-closed guard · `qa1226` · 24/12/2026
+
+Kiểm tra tiếp `GE-BUG-004` cho thấy `room/f2_special.rs` còn gom
+`Baseball` và `Kart` vào nhánh `Capong`, có thể phát `CapongSync353` và chấm
+điểm theo biên 3 điểm của Pong nếu đường opt-in bị gọi. Điều này trái golden
+`docs/qa/golden/game-modes.json`, trong đó Baseball phải có objective riêng và
+FAIL khi dùng Capong wire. Đã sửa đường opt-in để hai mode này từ chối rõ ràng
+(`F2 Baseball/Kart runtime authority is not captured`) trước khi tạo round;
+mọi nhánh seed, input, timeout và settlement Capong cũng không còn nhận chúng.
+Regression Rust
+`baseball_and_kart_fail_closed_before_capong_packets` PASS (1 test, 741 test
+khác bị lọc). Đây là guard an toàn tĩnh, không phải runtime nghiệm thu;
+`GE-BUG-004` vẫn `NOT TESTED` vì chưa có capture KR hiện hành cho lap/baseball
+objective, result và reset. Không mở Wine, không đổi mẫu số 209 và không phát
+hành.
+
 ### PVE-HERO static fixture gate · `qa1224` · 24/12/2026
 
 Đã chọn `PVE-HERO` làm ca Monster/map P1 kế tiếp và chạy kiểm tĩnh có giới

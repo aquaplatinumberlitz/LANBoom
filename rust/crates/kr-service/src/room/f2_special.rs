@@ -75,6 +75,11 @@ pub(crate) struct F2Decision {
 impl Room {
     pub fn arm_f2_special_mode(&mut self, round: u64, mode: SpecialMode) -> io::Result<()> {
         self.validate_enable_f2_special_mode_authority()?;
+        if matches!(mode, SpecialMode::Baseball | SpecialMode::Kart) {
+            return Err(io::Error::other(
+                "F2 Baseball/Kart runtime authority is not captured",
+            ));
+        }
         if !self.enable_f2_special_mode_authority()
             || self.phase != (Phase::Armed { round })
             || !self.valid_round_roster()
@@ -221,7 +226,7 @@ impl Room {
                     encode_coloring_scores351_sub5(0, 0)?,
                 ));
             }
-            SpecialMode::Capong | SpecialMode::Baseball | SpecialMode::Kart => {
+            SpecialMode::Capong => {
                 out.push((
                     "capong353-init",
                     CapongSync353::OPCODE,
@@ -272,10 +277,7 @@ impl Room {
                     (mode, opcode),
                     (SpecialMode::Zombie, ZombieCommand182::OPCODE)
                         | (SpecialMode::Coloring, ColoringCommand229::OPCODE)
-                        | (
-                            SpecialMode::Capong | SpecialMode::Baseball | SpecialMode::Kart,
-                            CapongCommand231::OPCODE
-                        )
+                        | (SpecialMode::Capong, CapongCommand231::OPCODE)
                         | (SpecialMode::Gumiho, GumihoCommand236::OPCODE)
                         | (
                             SpecialMode::Hamster
@@ -727,7 +729,7 @@ impl Room {
                     .find(|m| m.life.death.is_none() && !session.infected_slots.contains(&m.slot))
                     .map_or(session.zombie_team, |m| m.team)
             }
-            SpecialMode::Capong | SpecialMode::Baseball | SpecialMode::Kart => {
+            SpecialMode::Capong => {
                 if session.capong_scores.1 > session.capong_scores.0 {
                     1
                 } else {
@@ -800,7 +802,7 @@ impl Room {
                                 color_blue
                             }
                         }
-                        SpecialMode::Capong | SpecialMode::Baseball | SpecialMode::Kart => {
+                        SpecialMode::Capong => {
                             if member.team == 0 {
                                 session.capong_scores.0
                             } else {
@@ -1140,6 +1142,19 @@ mod tests {
         assert!(room.ack(b, round).unwrap());
         room.previous_role_carrier = Some(a);
         (room, round, a, b)
+    }
+
+    #[test]
+    fn baseball_and_kart_fail_closed_before_capong_packets() {
+        for mode in [SpecialMode::Baseball, SpecialMode::Kart] {
+            let (mut room, round, _, _) = seeded_two_team_room();
+            let error = room.arm_f2_special_mode(round, mode).unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                "F2 Baseball/Kart runtime authority is not captured"
+            );
+            assert_eq!(room.f2_special_mode(), None);
+        }
     }
 
     #[test]
