@@ -585,6 +585,21 @@ class RunnerTests(unittest.TestCase):
         partial["maps"]["MonGolem01"] = {}
         require_maps("boss-win", partial)
 
+    def test_catalog_missing_manifest_is_a_package_blocker(self):
+        from qa.catalog import inspect
+
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "missing-manifest.tar.gz"
+            import tarfile
+
+            with tarfile.open(archive, "w:gz") as bundle:
+                info = tarfile.TarInfo("BoomServer/config.template.json")
+                payload = b"{}"
+                info.size = len(payload)
+                bundle.addfile(info, __import__("io").BytesIO(payload))
+            with self.assertRaisesRegex(FileNotFoundError, "manifest.json"):
+                inspect(archive, Path(tmp))
+
     def test_separate_traps_distinguish_misses_survival_and_missing_peer(self):
         def request(op, subtype=None):
             return {"event": "native_tls_room_request", "opcode": op, "subtype": subtype}

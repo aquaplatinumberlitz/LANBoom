@@ -290,7 +290,12 @@ def main():
                                 + "; ".join(f"{row['key']}: {row['reason']}" for row in environment_missing)
                             )
                         runtime_environment_checked = True
-                    if report.data["cases"]["CATALOG"]["status"] == "FAIL":
+                    # A catalog BLOCKED result is just as decisive as FAIL for
+                    # dependent runtime cases: without a pinned package
+                    # manifest we cannot safely open Wine or interpret a
+                    # gameplay result.  Stop before allocating clients and
+                    # preserve the precise catalog blocker in the report.
+                    if report.data["cases"]["CATALOG"]["status"] in {"FAIL", "BLOCKED"}:
                         raise FileNotFoundError("package failed preflight")
                     require_maps(case.recipe, catalog)
                     if (dest.parent / "pending").exists():

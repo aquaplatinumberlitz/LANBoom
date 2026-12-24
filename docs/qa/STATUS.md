@@ -16,6 +16,20 @@ Invariant kiểm tra từ `tools/qa/inventory.py`: `103+95+11=209`,
 với hash server `a1354ff4…`, client `1cec7ae3…`, DB `c2c55f00…` và fixture
 `cb702136…`; lượt mới dùng package khác nên không kế thừa verdict candidate.
 
+### GE-BUG-011 package preflight follow-up · `qa1224` · 24/12/2026
+
+Đã chạy preflight bounded với fixture Dragoni schema-19 hiện có. Archive thử
+`local/runs/qa1217-v13-package/LANBoom-Linux.tar.gz` thiếu
+`pack-data/manifest.json`, nên không đủ pin để mở Wine hoặc chấm giao dịch.
+Sau khi sửa harness, `qa1224-gebug011-current-r3` ghi rõ `CATALOG BLOCKED`
+(`server archive missing pack-data/manifest.json`) và `GE-BUG-011 BLOCKED`
+(`package failed preflight`), không còn khởi động client khi catalog bị chặn.
+Report giữ tại `local/runs/qa1224-gebug011-current-r1/` (lỗi harness cũ) và
+`local/runs/qa1224-gebug011-current-r3/` (phân loại đúng); không đổi verdict
+tích lũy và không suy ra gameplay. Regression `test_catalog_missing_manifest_is_a_package_blocker`
+đạt cùng bộ kiểm 56/56. Bước tiếp theo chỉ chạy lại khi có archive chứa
+manifest đã pin; không retry package này mù.
+
 ### MAP-EARLY timing triage · `qa1224` · 24/12/2026
 
 Đã đối chiếu lại fixture cũ và chạy bounded với server

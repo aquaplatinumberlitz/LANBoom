@@ -84,7 +84,17 @@ def inspect(server, kr):
                 maps[Path(name).name] = archive.extractfile(entry).read()
             if name.startswith("shop-ssi1/fxstock") and name.endswith(".ini"):
                 shop[Path(name).name] = archive.extractfile(entry).read()
-    pins = json.loads(maps.pop("manifest.json"))["files"]
+    manifest = maps.pop("manifest.json", None)
+    if manifest is None:
+        # A package without the pin manifest cannot be compared to the KR
+        # catalog.  Surface this as an environment/package blocker so the
+        # runner never turns an archive-shape error into a gameplay FAIL or a
+        # misleading NOT TESTED result.
+        raise FileNotFoundError("server archive missing pack-data/manifest.json")
+    try:
+        pins = json.loads(manifest)["files"]
+    except (ValueError, KeyError, TypeError) as exc:
+        raise FileNotFoundError("server archive has invalid pack-data/manifest.json") from exc
     census = {m["name"]: m for m in json.loads(Path("docs/content/census.json").read_bytes())["maps"]}
     errors, rows = [], {}
     for file, sha in pins.items():
