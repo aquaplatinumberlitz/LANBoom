@@ -54,6 +54,27 @@ khác bị lọc). Đây là guard an toàn tĩnh, không phải runtime nghiệ
 objective, result và reset. Không mở Wine, không đổi mẫu số 209 và không phát
 hành.
 
+### MAP-EARLY transition guard · `qa-next-map-early` · 24/12/2026
+
+`MAP-EARLY` được chọn vì có fixture package hiện hành và bộ ảnh picker `ai501`
+đã ghim. Đã sửa runner để chờ `ai_list` trong cửa sổ trước
+`native_tls_room_setup_written`; nếu setup đến trước thì trả lời rõ
+`missed early picker window` và giữ ca `BLOCKED`, thay vì để timeout UI bị ghi
+thành FAIL. Hai regression Python mới kiểm cả nhánh setup thắng và nhánh picker
+đến trước; toàn bộ `tools.test_run_qa` đạt 62/62.
+
+Wine r1 bị dừng trước client do tự khóa lồng nhau (`[Errno 11]`), report
+`cf2a92b521121abad6571ae11908c6ff1b27c272a928c0035dbc0d82078fce21`. Lượt r2
+dùng khóa nội bộ của runner, CATALOG PASS (373 map, 8.165 stock), nhưng runtime
+ghi đúng `native_tls_room_setup_written` trước AI picker và `MAP-EARLY BLOCKED`;
+report `f6ecf519b8ddea93ec90cd271e009c0010169b7e298cc474750e15ded449b731`,
+events `1a64636cb8c3d50af325d7e882740aa5324ab12fd3912cd939528ecc82d25352`,
+raw Rust events `b9251cbf197c9eb7956212f7150932adb0c19c26d7a16508b69358f8c80db0c1`.
+Archive hiện hành có hash `f8687692…`, fixture `4aea9393…`, refs `8b3c8737…`.
+Không có preview hoặc selection semantic nào được chấm; `MAP-EARLY` vẫn giữ
+FAIL lịch sử và verdict mở hiện tại do thiếu native timing path. Mẫu số giữ 209,
+raw r1/r2 được giữ nguyên và không phát hành.
+
 ### PVE-HERO static fixture gate · `qa1224` · 24/12/2026
 
 Đã chọn `PVE-HERO` làm ca Monster/map P1 kế tiếp và chạy kiểm tĩnh có giới

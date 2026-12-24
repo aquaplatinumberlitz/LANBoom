@@ -20,6 +20,24 @@ def wait(predicate, deadline, label):
     raise TimeoutError(label)
 
 
+def wait_early_picker(client, deadline):
+    """Wait for the AI picker without crossing native room setup.
+
+    MAP-EARLY has a deliberately short transition window. A missing picker is
+    a fixture/timing blocker, not a gameplay assertion; classify it before the
+    generic screen timeout can turn it into a FAIL.
+    """
+    while time.monotonic() < deadline:
+        frame = client.frame()
+        if client.visible("ai_list", frame):
+            return frame
+        if any(event["event"] == "native_tls_room_setup_written"
+               for event in client.batch.events()):
+            raise FileNotFoundError("missed early picker window")
+        time.sleep(0.12)
+    raise FileNotFoundError("missed early picker window")
+
+
 def room_list_visible(frame):
     """Detect the rendered room-list rail without relying on a new golden.
 
@@ -793,7 +811,11 @@ class Client:
                    "Tutorial01": 185, "HiddenCatchTest00": 255}
         if name in ai_rows:
             # One click only. The first list must already contain the correct map family.
-            self.screen("ai_list")
+            if early_from is not None and require_early:
+                picker = wait_early_picker(self, self.until(8))
+                self.snap("ai_list", picker)
+            else:
+                self.screen("ai_list")
             if early_from is not None:
                 self.screen("ai_four")
                 self.batch.event(early_from, "native_tls_room_setup_written")

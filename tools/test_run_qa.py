@@ -317,6 +317,45 @@ class RunnerTests(unittest.TestCase):
         self.assertIn("early_from is not None and require_early", map_branch)
         self.assertIn("elif early_from is not None and require_early:", map_branch)
 
+    def test_early_picker_blocks_when_setup_wins_the_transition(self):
+        import time
+        from qa.actions import wait_early_picker
+
+        class Batch:
+            def events(self):
+                return [{"event": "native_tls_room_setup_written"}]
+
+        class Client:
+            batch = Batch()
+
+            def frame(self):
+                return object()
+
+            def visible(self, name, frame):
+                return False
+
+        with self.assertRaisesRegex(FileNotFoundError, "missed early picker window"):
+            wait_early_picker(Client(), time.monotonic() + 1)
+
+    def test_early_picker_accepts_picker_before_setup(self):
+        import time
+        from qa.actions import wait_early_picker
+
+        class Batch:
+            def events(self):
+                return []
+
+        class Client:
+            batch = Batch()
+
+            def frame(self):
+                return "picker"
+
+            def visible(self, name, frame):
+                return name == "ai_list" and frame == "picker"
+
+        self.assertEqual(wait_early_picker(Client(), time.monotonic() + 1), "picker")
+
     def test_window_search_retries_transient_timeout_before_focus(self):
         import subprocess
         import time
