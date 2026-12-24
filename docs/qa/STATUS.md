@@ -11,8 +11,8 @@
 
 Invariant kiểm tra từ `tools/qa/inventory.py`: `103+95+11=209`,
 `189+5+0+0+15=209` và `194=189+5`. Coverage tích lũy theo ID duy nhất là
-188 PASS / 5 FAIL / 0 BLOCKED / 0 FLAKY / 16 NOT TESTED; 193 ID đã test,
-21 ID còn mở. Candidate exact vẫn giữ 53 PASS / 14 BLOCKED / 142 NOT TESTED
+189 PASS / 5 FAIL / 0 BLOCKED / 0 FLAKY / 15 NOT TESTED; 194 ID đã test,
+20 ID còn mở. Candidate exact vẫn giữ 53 PASS / 14 BLOCKED / 142 NOT TESTED
 với hash server `a1354ff4…`, client `1cec7ae3…`, DB `c2c55f00…` và fixture
 `cb702136…`; lượt mới dùng package khác nên không kế thừa verdict candidate.
 
