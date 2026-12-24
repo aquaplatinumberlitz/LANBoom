@@ -1,6 +1,6 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
-### Bảng tổng hiện hành · sau `GE-BUG-009` · 24/12/2026
+### Bảng tổng hiện hành · sau `F2 objective/settlement readiness` · 24/12/2026
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
