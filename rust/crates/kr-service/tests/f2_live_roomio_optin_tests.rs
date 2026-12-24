@@ -89,13 +89,13 @@ fn bridge_and_settlement_are_scoped_to_the_armed_round() {
 
     for (epoch, sequence, winner) in [(round + 1, 1, 1), (round, 2, 1), (round, 1, 2)] {
         assert!(
-            room.settle_f2_special_mode(epoch, sequence, winner, RoomTeamSelector::Manner)
+            room.settle_f2_special_mode(epoch, sequence, Some(winner), RoomTeamSelector::Manner)
                 .is_err()
         );
         assert_eq!(room.phase, Phase::Armed { round });
     }
     let result = room
-        .settle_f2_special_mode(round, 1, 1, RoomTeamSelector::Manner)
+        .settle_f2_special_mode(round, 1, Some(1), RoomTeamSelector::Manner)
         .unwrap();
     assert!(Result175::decode(&result.rank175).is_ok());
     assert_eq!(
@@ -112,7 +112,7 @@ fn bridge_and_settlement_are_scoped_to_the_armed_round() {
     );
     assert!(matches!(room.phase, Phase::Ending { round: current, .. } if current == round));
     assert!(
-        room.settle_f2_special_mode(round, 1, 1, RoomTeamSelector::Manner)
+        room.settle_f2_special_mode(round, 1, Some(1), RoomTeamSelector::Manner)
             .is_err()
     );
     room.refreshed(host, round).unwrap();
@@ -127,7 +127,7 @@ fn bridge_and_settlement_are_scoped_to_the_armed_round() {
     room.arm_f2_special_mode(next, SpecialMode::Capong).unwrap();
     assert_eq!(room.f2_special_mode(), Some(SpecialMode::Capong));
     assert!(
-        room.settle_f2_special_mode(next, 1, 0, RoomTeamSelector::Free)
+        room.settle_f2_special_mode(next, 1, Some(0), RoomTeamSelector::Free)
             .is_ok()
     );
 }

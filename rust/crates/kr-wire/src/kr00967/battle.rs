@@ -431,8 +431,10 @@ pub fn pickup165(
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ItemUseKind {
     Dart = 143,
+    Oxygen = 144,
     Needle = 145,
     Scanner = 146,
+    Potion = 147,
     Spring = 148,
     /// Group 27 Ctrl case `119108B -> B4BB40` (`127/sub3` + `127/sub0`).
     Drill = 149,
@@ -442,6 +444,10 @@ pub enum ItemUseKind {
     Shield = 151,
     /// Group 30 Ctrl case `119114A`; sub0 is its only report (o8 `sensor_g30`).
     Sensor = 152,
+    Nitro = 153,
+    Fuel = 154,
+    HollowBomb = 155,
+    CookieRoller = 157,
     Bond = 224,
     Trap = 225,
     Pin = 226,
@@ -452,8 +458,14 @@ pub enum ItemUseKind {
 }
 
 pub const DART_KIND: u16 = ItemUseKind::Dart as u16;
+pub const OXYGEN_KIND: u16 = ItemUseKind::Oxygen as u16;
 pub const SCANNER_KIND: u16 = ItemUseKind::Scanner as u16;
+pub const POTION_KIND: u16 = ItemUseKind::Potion as u16;
 pub const SPRING_KIND: u16 = ItemUseKind::Spring as u16;
+pub const NITRO_KIND: u16 = ItemUseKind::Nitro as u16;
+pub const FUEL_KIND: u16 = ItemUseKind::Fuel as u16;
+pub const HOLLOW_BOMB_KIND: u16 = ItemUseKind::HollowBomb as u16;
+pub const COOKIE_ROLLER_KIND: u16 = ItemUseKind::CookieRoller as u16;
 pub const BOND_KIND: u16 = ItemUseKind::Bond as u16;
 pub const TRAP_KIND: u16 = ItemUseKind::Trap as u16;
 pub const PIN_KIND: u16 = ItemUseKind::Pin as u16;
@@ -493,13 +505,19 @@ pub fn item_use127(body: &[u8]) -> io::Result<ItemUse127> {
     }
     let kind = match uint(&body[15..17], Width::U16)? as u16 {
         DART_KIND => ItemUseKind::Dart,
+        OXYGEN_KIND => ItemUseKind::Oxygen,
         145 => ItemUseKind::Needle,
         SCANNER_KIND => ItemUseKind::Scanner,
+        POTION_KIND => ItemUseKind::Potion,
         SPRING_KIND => ItemUseKind::Spring,
         DRILL_KIND => ItemUseKind::Drill,
         REMOTE_BOMB_KIND => ItemUseKind::RemoteBomb,
         SHIELD_KIND => ItemUseKind::Shield,
         SENSOR_KIND => ItemUseKind::Sensor,
+        NITRO_KIND => ItemUseKind::Nitro,
+        FUEL_KIND => ItemUseKind::Fuel,
+        HOLLOW_BOMB_KIND => ItemUseKind::HollowBomb,
+        COOKIE_ROLLER_KIND => ItemUseKind::CookieRoller,
         BOND_KIND => ItemUseKind::Bond,
         TRAP_KIND => ItemUseKind::Trap,
         PIN_KIND => ItemUseKind::Pin,

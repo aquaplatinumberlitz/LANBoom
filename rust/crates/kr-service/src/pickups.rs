@@ -3,7 +3,8 @@
 use crate::room::Membership;
 use crate::terrain::{BIG_BATTLE_SIZE, STANDARD_SIZE};
 use kr_wire::kr00967::{
-    BANANA1_KIND, BANANA8_KIND, BOND_KIND, DART_KIND, DRILL_KIND, ItemUseKind, PIN_KIND,
+    BANANA1_KIND, BANANA8_KIND, BOND_KIND, COOKIE_ROLLER_KIND, DART_KIND, DRILL_KIND, FUEL_KIND,
+    HOLLOW_BOMB_KIND, ItemUseKind, NITRO_KIND, OXYGEN_KIND, PIN_KIND, POTION_KIND,
     REMOTE_BOMB_KIND, SCANNER_KIND, SENSOR_KIND, SHIELD_KIND, SPRING_KIND, TRAP_KIND,
 };
 #[cfg(test)]
@@ -54,6 +55,7 @@ impl Policy {
                 || (self.f1b_aux() && f1b_aux_pickup_amount(kind).is_some())
                 || (self.f1b_remote_sensor() && f1b_remote_sensor_pickup_amount(kind).is_some())
                 || (self.f1b_remote_drill() && f1b_remote_drill_pickup_amount(kind).is_some())
+                || (self.f1b_extra_active() && f1b_extra_active_pickup_amount(kind).is_some())
                 || (self.f1d_vehicles() && is_vehicle_kind(kind))
                 || (self.f1d_all_ships() && is_extra_ship_kind(kind)))
     }
@@ -78,6 +80,9 @@ impl Policy {
             Self::ReportDerivedF1bRemoteDrill | Self::ReportDerivedFullGame
         )
     }
+    pub(crate) fn f1b_extra_active(self) -> bool {
+        self == Self::ReportDerivedFullGame
+    }
     /// Which decoded 127/sub0 kinds this policy charges against round inventory.
     /// Needle stays with the life-action path; every other kind needs its own opt-in.
     pub(crate) fn charges_item_use(self, kind: ItemUseKind) -> bool {
@@ -89,6 +94,7 @@ impl Policy {
             }
             Shield | Sensor => self.f1b_remote_sensor(),
             Drill | RemoteBomb => self.f1b_remote_drill(),
+            Oxygen | Potion | Nitro | Fuel | HollowBomb | CookieRoller => self.f1b_extra_active(),
             Needle => false,
         }
     }
@@ -152,6 +158,16 @@ pub(crate) fn f1b_remote_sensor_pickup_amount(kind: u16) -> Option<u16> {
 pub(crate) fn f1b_remote_drill_pickup_amount(kind: u16) -> Option<u16> {
     Some(match kind {
         DRILL_KIND | REMOTE_BOMB_KIND => 3,
+        _ => return None,
+    })
+}
+
+/// Remaining active item charges from KR `item_kinds.json` `f160`:
+/// Oxygen(144)=1, Potion(147)=3, Nitro(153)=3, Fuel(154)=1, HollowBomb(155)=3, CookieRoller(157)=1.
+pub(crate) fn f1b_extra_active_pickup_amount(kind: u16) -> Option<u16> {
+    Some(match kind {
+        OXYGEN_KIND | FUEL_KIND | COOKIE_ROLLER_KIND => 1,
+        POTION_KIND | NITRO_KIND | HOLLOW_BOMB_KIND => 3,
         _ => return None,
     })
 }
@@ -255,6 +271,17 @@ impl Catalog {
         {
             return Err(io::Error::other(
                 "RemoteBomb/Drill floor requires F1-b remote-drill opt-in",
+            ));
+        }
+        if !policy.f1b_extra_active()
+            && self
+                .floor
+                .values()
+                .chain(self.hidden.values())
+                .any(|item| f1b_extra_active_pickup_amount(item.kind).is_some())
+        {
+            return Err(io::Error::other(
+                "extra active item floor requires full-game item policy",
             ));
         }
         if !policy.f1d_vehicles() && self.floor.values().any(|item| is_vehicle_kind(item.kind)) {
@@ -399,6 +426,7 @@ impl Catalog {
                         || f1b_aux_pickup_amount(kind).is_some()
                         || f1b_remote_sensor_pickup_amount(kind).is_some()
                         || f1b_remote_drill_pickup_amount(kind).is_some()
+                        || f1b_extra_active_pickup_amount(kind).is_some()
                         || (group == 0 && is_any_vehicle_kind(kind)))
                     || !indices.insert(index)
                     || indices.len() > 64
@@ -1066,6 +1094,12 @@ pub(crate) mod tests {
         assert!(full.charges_item_use(ItemUseKind::Sensor));
         assert!(full.charges_item_use(ItemUseKind::Shield));
         assert!(full.charges_item_use(ItemUseKind::Scanner));
+        assert!(full.charges_item_use(ItemUseKind::Oxygen));
+        assert!(full.charges_item_use(ItemUseKind::Potion));
+        assert!(full.charges_item_use(ItemUseKind::Nitro));
+        assert!(full.charges_item_use(ItemUseKind::Fuel));
+        assert!(full.charges_item_use(ItemUseKind::HollowBomb));
+        assert!(full.charges_item_use(ItemUseKind::CookieRoller));
         assert!(!full.charges_item_use(ItemUseKind::Needle));
     }
 }

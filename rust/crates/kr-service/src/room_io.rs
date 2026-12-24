@@ -1373,7 +1373,7 @@ pub(crate) fn operator_f2(
         };
         room.validate_f2_command_roster(round)?;
         let mut next = room.model.clone();
-        let result = next.settle_f2_special_mode(round, sequence, winner, room.selector)?;
+        let result = next.settle_f2_special_mode(round, sequence, Some(winner), room.selector)?;
         let effects = room.outcome_batches(
             &next,
             round,
@@ -2809,7 +2809,10 @@ impl Session {
                         .values()
                         .map(|p| (p.member.slot, p.member.team))
                         .collect::<Vec<_>>();
-                    wire::rank175_players(&roster, winner)?
+                    match winner {
+                        Some(w) => wire::rank175_players(&roster, w)?,
+                        None => wire::rank175_draw_players(&roster)?,
+                    }
                 } else {
                     result.rank175
                 };
@@ -2822,10 +2825,10 @@ impl Session {
                 r.publish_outcome(
                     next,
                     effects,
-                    Some(if decision.timed_out {
-                        crate::four_results::Outcome::TimedWin(winner)
-                    } else {
-                        crate::four_results::Outcome::Team(winner)
+                    Some(match winner {
+                        Some(w) if decision.timed_out => crate::four_results::Outcome::TimedWin(w),
+                        Some(w) => crate::four_results::Outcome::Team(w),
+                        None => crate::four_results::Outcome::TimedDraw,
                     }),
                 )?;
             }
@@ -4277,7 +4280,8 @@ impl Session {
                 if next.f2_special_mode().is_some()
                     && let Some(seq) = next.f2_special_next_sequence()
                 {
-                    let result = next.settle_f2_special_mode(round, seq, winner, r.selector)?;
+                    let result =
+                        next.settle_f2_special_mode(round, seq, Some(winner), r.selector)?;
                     let rank175_body = if r.maps.is_some() {
                         let roster = next
                             .participants
@@ -6373,7 +6377,8 @@ impl Session {
                 let extended = pickups::f1b_pickup_amount(request.kind())
                     .or_else(|| pickups::f1b_aux_pickup_amount(request.kind()))
                     .or_else(|| pickups::f1b_remote_sensor_pickup_amount(request.kind()))
-                    .or_else(|| pickups::f1b_remote_drill_pickup_amount(request.kind()));
+                    .or_else(|| pickups::f1b_remote_drill_pickup_amount(request.kind()))
+                    .or_else(|| pickups::f1b_extra_active_pickup_amount(request.kind()));
                 let allowed = r.rules.item_policy.allows(request.kind());
                 if !needle
                     && !allowed

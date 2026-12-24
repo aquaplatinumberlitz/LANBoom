@@ -22,7 +22,8 @@ _REMOTE_SENSOR = _AUX | {151, 152}
 _REMOTE_DRILL = _REMOTE_SENSOR | {149, 150}
 _VEHICLES = _EXTENDED | set(range(40, 45))
 _ALL_SHIPS = _VEHICLES | {*range(45, 67), 331}
-_FULL_ITEM_KINDS = _REMOTE_DRILL | _ALL_SHIPS
+_EXTRA_ACTIVE = frozenset({144, 147, 153, 154, 155, 157})
+_FULL_ITEM_KINDS = _REMOTE_DRILL | _ALL_SHIPS | _EXTRA_ACTIVE
 _FULL_ITEM_POLICIES = (
     ('report_derived_basic', _BASIC),
     ('report_derived_shoe_punch', _SHOE_PUNCH),

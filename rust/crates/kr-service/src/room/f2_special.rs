@@ -35,6 +35,7 @@ const REPORT_BYTES: usize = 4096;
 const LIVE_ROUND_DURATION: Duration = Duration::from_secs(90);
 const CAPONG_TARGET_SCORE: u32 = 3;
 const BULA_TARGET_SCORE: u32 = 5;
+const COMPONENT_TARGET_SCORE: u32 = 20;
 const CAPTAIN_INITIAL_HP: u32 = 3;
 
 pub type OutgoingPacket = (&'static str, u32, Vec<u8>);
@@ -51,6 +52,7 @@ pub(super) struct F2SpecialRound {
     tile_owners: BTreeMap<(u16, u16), u8>,
     capong_scores: (u32, u32),
     bula_scores: (u32, u32),
+    component_scores: (u32, u32),
 }
 
 #[derive(Clone, Debug)]
@@ -68,7 +70,7 @@ pub struct F2SpecialResult {
 pub(crate) struct F2Decision {
     pub round: u64,
     pub sequence: u64,
-    pub winner: u8,
+    pub winner: Option<u8>,
     pub timed_out: bool,
 }
 
@@ -115,6 +117,7 @@ impl Room {
             tile_owners: BTreeMap::new(),
             capong_scores: (0, 0),
             bula_scores: (0, 0),
+            component_scores: (0, 0),
         });
         Ok(())
     }
@@ -559,6 +562,27 @@ impl Room {
                             369,
                             encode_catch_tail369(actor_member.slot, tick.slot)?,
                         ));
+                    } else if matches!(
+                        session.bridge.mode(),
+                        SpecialMode::Rabbit | SpecialMode::Hamster | SpecialMode::Wriggle
+                    ) {
+                        if actor_member.team == 0 {
+                            session.component_scores.0 =
+                                session.component_scores.0.saturating_add(1);
+                        } else {
+                            session.component_scores.1 =
+                                session.component_scores.1.saturating_add(1);
+                        }
+                        if matches!(
+                            session.bridge.mode(),
+                            SpecialMode::Rabbit | SpecialMode::Hamster
+                        ) {
+                            if session.component_scores.0 >= COMPONENT_TARGET_SCORE {
+                                winner = pick_team_or_fallback(&all_slots_teams, 0);
+                            } else if session.component_scores.1 >= COMPONENT_TARGET_SCORE {
+                                winner = pick_team_or_fallback(&all_slots_teams, 1);
+                            }
+                        }
                     }
                 }
                 Some(tick.slot)
@@ -707,7 +731,13 @@ impl Room {
             .filter(|m| m.life.death.is_none())
             .map(|m| m.team)
             .collect();
-        let eliminated = any_died && self.members.len() >= 2 && alive_teams.len() <= 1;
+        // Coloring is a respawn mode: a player hit by a bomb must NOT end the
+        // round early before the timer expires (GE-MODE-036).
+        let eliminated = if session.bridge.mode() == SpecialMode::Coloring {
+            false
+        } else {
+            any_died && self.members.len() >= 2 && alive_teams.len() <= 1
+        };
         if !eliminated && now.duration_since(started_at) < LIVE_ROUND_DURATION {
             return None;
         }
@@ -716,36 +746,38 @@ impl Room {
         if all_slots_teams.is_empty() {
             return None;
         }
-        let preferred_team = match session.bridge.mode() {
+        let non_zero_team = all_slots_teams.iter().map(|&(_, t)| t).find(|&t| t != 0);
+        let compare_pair = |a: u32, b: u32| -> Option<u8> {
+            if a > b {
+                pick_team_or_fallback(&all_slots_teams, 0)
+            } else if b > a {
+                non_zero_team.or_else(|| pick_team_or_fallback(&all_slots_teams, 1))
+            } else {
+                None
+            }
+        };
+        let winner = match session.bridge.mode() {
             SpecialMode::Coloring => {
                 let (red, blue) = count_coloring_tiles(&session.tile_owners);
-                if blue > red { 1 } else { 0 }
+                compare_pair(red, blue)
             }
             SpecialMode::Zombie | SpecialMode::Gumiho => {
                 // Only living humans count. A dead slot cannot take the
                 // surviving team's win just because it sorts first.
-                self.members
+                let preferred = self
+                    .members
                     .values()
                     .find(|m| m.life.death.is_none() && !session.infected_slots.contains(&m.slot))
-                    .map_or(session.zombie_team, |m| m.team)
+                    .map_or(session.zombie_team, |m| m.team);
+                pick_team_or_fallback(&all_slots_teams, preferred)
             }
-            SpecialMode::Capong => {
-                if session.capong_scores.1 > session.capong_scores.0 {
-                    1
-                } else {
-                    0
-                }
+            SpecialMode::Capong => compare_pair(session.capong_scores.0, session.capong_scores.1),
+            SpecialMode::Bula => compare_pair(session.bula_scores.0, session.bula_scores.1),
+            SpecialMode::Rabbit | SpecialMode::Hamster | SpecialMode::Wriggle => {
+                compare_pair(session.component_scores.0, session.component_scores.1)
             }
-            SpecialMode::Bula => {
-                if session.bula_scores.1 > session.bula_scores.0 {
-                    1
-                } else {
-                    0
-                }
-            }
-            _ => all_slots_teams[0].1,
+            _ => Some(all_slots_teams[0].1),
         };
-        let winner = pick_team_or_fallback(&all_slots_teams, preferred_team)?;
         Some(F2Decision {
             round,
             sequence: session.bridge.next_sequence(),
@@ -754,12 +786,12 @@ impl Room {
         })
     }
 
-    /// Apply an explicitly authorized or live-earned winner.
+    /// Apply an explicitly authorized or live-earned winner (`None` for draw).
     pub fn settle_f2_special_mode(
         &mut self,
         round: u64,
         sequence: u64,
-        winner: u8,
+        winner: Option<u8>,
         selector: RoomTeamSelector,
     ) -> io::Result<F2SpecialResult> {
         self.validate_enable_f2_special_mode_authority()?;
@@ -775,7 +807,9 @@ impl Room {
             .f2_special
             .as_mut()
             .ok_or_else(|| io::Error::other("F2 special mode is not armed"))?;
-        if !self.members.values().any(|member| member.team == winner) {
+        if let Some(winner_team) = winner
+            && !self.members.values().any(|member| member.team == winner_team)
+        {
             return Err(io::Error::other(
                 "F2 special winner team is not in the roster",
             ));
@@ -816,6 +850,13 @@ impl Room {
                                 session.bula_scores.1
                             }
                         }
+                        SpecialMode::Rabbit | SpecialMode::Hamster | SpecialMode::Wriggle => {
+                            if member.team == 0 {
+                                session.component_scores.0
+                            } else {
+                                session.component_scores.1
+                            }
+                        }
                         _ => session.bridge.score(member.team),
                     };
                     ParticipantScore {
@@ -832,10 +873,11 @@ impl Room {
             .settlement
             .settle_175(&input)
             .map_err(|error| io::Error::other(format!("F2 special settlement: {error:?}")))?;
-        let outcome = if u8::from(winner != 0) == input.participants[0].team {
-            2
-        } else {
-            0
+        let winner_norm = winner.map(|w| u8::from(w != 0));
+        let outcome = match winner_norm {
+            None => 1,
+            Some(wn) if wn == input.participants[0].team => 2,
+            Some(_) => 0,
         };
         let mut result = f2_result175::Result175::new(
             input.category,
@@ -845,11 +887,16 @@ impl Room {
                 .participants
                 .iter()
                 .map(|participant| {
+                    let rank = match winner_norm {
+                        None => 1u16,
+                        Some(wn) if participant.team == wn => 1u16,
+                        Some(_) => 2u16,
+                    };
                     f2_result175::ResultParticipant175::new(
                         participant.slot,
                         0,
                         participant.score,
-                        0,
+                        rank,
                         settlement
                             .mvp
                             .is_some_and(|mvp| mvp.slot == participant.slot),
@@ -879,13 +926,7 @@ impl Room {
         let return180 = kr_wire::kr00967::return180(selector as u8)?;
         session
             .bridge
-            .dispatch(
-                round,
-                sequence,
-                Event::End {
-                    winner: Some(winner),
-                },
-            )
+            .dispatch(round, sequence, Event::End { winner })
             .map_err(|error| io::Error::other(format!("F2 special bridge: {error:?}")))?;
         self.end(round)?;
         Ok(F2SpecialResult { rank175, return180 })
@@ -1201,7 +1242,8 @@ mod tests {
                 let decision = variant.poll_f2_special_timeout(now).unwrap();
                 assert!(!decision.timed_out);
                 assert_eq!(
-                    decision.winner, winning_team,
+                    decision.winner,
+                    Some(winning_team),
                     "{mode:?}: eliminated slot {dead}"
                 );
             }
@@ -1213,7 +1255,7 @@ mod tests {
                 .poll_f2_special_timeout(now + Duration::from_secs(90))
                 .unwrap();
             assert!(decision.timed_out);
-            assert_eq!(decision.winner, 0);
+            assert_eq!(decision.winner, Some(0));
         }
     }
 
@@ -1534,7 +1576,7 @@ mod tests {
             .unwrap();
         assert!(decision.timed_out);
         let (r_id, seq, win) = (decision.round, decision.sequence, decision.winner);
-        assert_eq!(win, 0);
+        assert_eq!(win, Some(0));
         // Verify multi-swatch team IDs (e.g. Green swatch team == 3) never panic team_scores
         if let Some(m) = room.members.values_mut().find(|m| m.slot == 1) {
             m.team = 3;
@@ -1543,5 +1585,57 @@ mod tests {
             .settle_f2_special_mode(r_id, seq, win, RoomTeamSelector::Free)
             .unwrap();
         assert!(!settled.rank175.is_empty());
+        let decoded = f2_result175::Result175::decode(&settled.rank175).unwrap();
+        assert_eq!(decoded.participants[0].rank, 1);
+        assert_eq!(decoded.participants[1].rank, 2);
+        assert!(decoded.participants[0].score > 0);
+    }
+
+    #[test]
+    fn coloring_death_does_not_end_round_and_tie_returns_draw() {
+        let (mut room, round, a, _b) = seeded_two_team_room();
+        room.arm_f2_special_mode(round, SpecialMode::Coloring)
+            .unwrap();
+        let now = Instant::now();
+        room.arm_f2_special_live_packets(round, now).unwrap();
+        // Respawn mode: one player dying must NOT end Coloring early.
+        room.members.get_mut(&a.identity).unwrap().life.death = Some(now);
+        assert!(room.poll_f2_special_timeout(now + Duration::from_secs(10)).is_none());
+        // Zero-vs-zero tie at timeout must produce Draw (winner = None).
+        let decision = room
+            .poll_f2_special_timeout(now + Duration::from_secs(90))
+            .unwrap();
+        assert!(decision.timed_out);
+        assert_eq!(decision.winner, None);
+        let settled = room
+            .settle_f2_special_mode(decision.round, decision.sequence, None, RoomTeamSelector::Free)
+            .unwrap();
+        let decoded = f2_result175::Result175::decode(&settled.rank175).unwrap();
+        assert_eq!(decoded.outcome.code(), 1);
+        assert!(decoded.participants.iter().all(|p| p.rank == 1));
+    }
+
+    #[test]
+    fn rabbit_hamster_wriggle_track_scores_and_settle_leader_or_draw() {
+        for mode in [SpecialMode::Rabbit, SpecialMode::Hamster, SpecialMode::Wriggle] {
+            let (mut room, round, _a, b) = seeded_two_team_room();
+            room.arm_f2_special_mode(round, mode).unwrap();
+            let now = Instant::now();
+            room.arm_f2_special_live_packets(round, now).unwrap();
+            // Zero-vs-zero tie returns None instead of slot 0 team.
+            let tie = room
+                .poll_f2_special_timeout(now + Duration::from_secs(90))
+                .unwrap();
+            assert_eq!(tie.winner, None, "{mode:?} tie");
+            let body = CatchTick159 { slot: 1 }.encode().unwrap();
+            let (_pkts, early) = room
+                .observe_f2_inround_live(b, CatchTick159::OPCODE, &body)
+                .unwrap();
+            assert_eq!(early, None);
+            let lead = room
+                .poll_f2_special_timeout(now + Duration::from_secs(90))
+                .unwrap();
+            assert_eq!(lead.winner, Some(3), "{mode:?} leader");
+        }
     }
 }

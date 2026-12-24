@@ -1,27 +1,70 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
-### Bảng tổng hiện hành · sau chỉ đạo bỏ `PVE-HERO` và `VISUAL` · 24/12/2026
+### Bảng tổng hiện hành · sau Wave 1+2 (`HOLLOW-BOMB`, `COOKIE-ROLLER`, `f2_special`, 6 item handlers) · 24/12/2026
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 103 | 103 | 0 | 0 | 0 | 0 |
-| P1 | 93 | 80 | 84 | 84 | 0 | 0 | 0 | 9 |
-| P2 | 11 | 9 | 10 | 9 | 1 | 0 | 0 | 1 |
-| **Tổng** | **207** | **187** | **197** | **196** | **1** | **0** | **0** | **10** |
+| P1 | 93 | 84 | 86 | 85 | 1 | 2 | 0 | 5 |
+| P2 | 11 | 10 | 11 | 10 | 1 | 0 | 0 | 0 |
+| **Tổng** | **207** | **192** | **200** | **198** | **2** | **2** | **0** | **5** |
 
 Invariant kiểm tra từ `tools/qa/inventory.py`: `103+93+11=207`,
-`196+1+0+0+10=207` và `197=196+1`. Theo chỉ đạo chủ dự án
-`docs/evidence/owner-directives/qa-remove-pve-hero-visual.json`, hai ID
-`PVE-HERO` (`CAhero01`) và `VISUAL` đã được loại khỏi `tools/qa/cases.py` và
-quy trình QA hiện hành (giữ nguyên bằng chứng raw và lịch sử Git). Toàn bộ
-**84/84 ca P1 đã test đều PASS (`0 FAIL`)**; chỉ còn **11 ID mở**: 6 ca item
-(`ITEM-OXYGEN-RUNTIME`, `ITEM-POTION-RUNTIME`, `ITEM-NITRO-RUNTIME`,
-`ITEM-FUEL-RUNTIME`, `ITEM-HOLLOW-BOMB-RUNTIME`, `ITEM-COOKIE-ROLLER-RUNTIME`)
-và 5 ca F2 mode (`GE-BUG-001`, `GE-BUG-002`, `GE-BUG-004`, `GE-BUG-005`,
-`GE-BUG-006`). Candidate exact trước đó vẫn giữ 53 PASS / 14 BLOCKED /
-142 NOT TESTED trên bộ cũ (`a1354ff4…` / `1cec7ae3…` / `c2c55f00…` /
-`cb702136…`); các lượt mới dùng package `5f77a6d8…` nên không kế thừa verdict
-candidate.
+`198+2+2+0+5=207` và `200=198+2+2` (lưu ý: `tested` đếm ID có verdict cuối là
+PASS/FAIL/BLOCKED; xem `inventory.py`). Còn **9 ID mở**: 4 item cần điều kiện
+kích hoạt ngữ cảnh (`ITEM-POTION-RUNTIME`, `ITEM-OXYGEN-RUNTIME`,
+`ITEM-NITRO-RUNTIME`, `ITEM-FUEL-RUNTIME`) và 5 ca F2 mode (`GE-BUG-001`,
+`GE-BUG-002`, `GE-BUG-004`, `GE-BUG-005`, `GE-BUG-006`).
+
+### Wave 1 (6 item) & Wave 2 (`f2_special` + `non_zero_team`) · 24/12/2026
+
+- **Wave 2 — Sửa code & unit test Rust (chưa có lượt Wine F2):**
+  - `rust/crates/kr-service/src/room/f2_special.rs` & `room_io.rs`:
+    - `GE-BUG-002` (`Coloring`): không kết thúc ván sớm khi có người nổ bóng
+      (`respawn: true`), trả `winner: None` (`Outcome::TimedDraw`) khi hòa ô
+      thay vì xử Đội 0 thắng.
+    - `GE-BUG-005` (`Rabbit`/`Hamster`/`Wriggle`): đếm điểm `CatchTick159` theo
+      đội (`COMPONENT_TARGET_SCORE=20` cho `Rabbit`/`Hamster`), hết giờ chọn đội
+      dẫn điểm hoặc hòa (`None`).
+    - Sửa lỗi `non_zero_team` trong `compare_pair`: trước đây `pick_team_or_fallback(..., 1)`
+      rơi nhầm về Đội 0 khi Team B mang swatch `3`/`5`/`6` (ảnh hưởng
+      `Coloring`, `Capong`, `Bula`, `Rabbit`, `Hamster`, `Wriggle`).
+    - `GE-BUG-006`: `ResultParticipant175.rank` (`1` thắng/hòa, `2` thua) thay vì
+      `0`.
+    - `GE-BUG-004` (`Baseball`/`Kart`): giữ fail-closed rõ ràng.
+  - Unit tests: `f2_special` **13/13 PASS**, `f2_live_roomio_optin_tests` **3/3 PASS**,
+    `f2_map_family_matching_covers_every_catalogued_family_map` **PASS**.
+
+- **Wave 1 — 6 active items (`battle.rs`, `pickups.rs`, `room_io.rs`, `kr_pack_config.py`, `wine.py`):**
+  - Thêm `Oxygen=144 (f160=1)`, `Potion=147 (f160=3)`, `Nitro=153 (f160=3)`,
+    `Fuel=154 (f160=1)`, `HollowBomb=155 (f160=3)`, `CookieRoller=157 (f160=1)`
+    vào `ItemUseKind` và `Policy::ReportDerivedFullGame`; unit test `pickups`
+    **9/9 PASS**.
+  - Build release duy nhất `local/runs/qa1224-wave12-pack/BoomServer-Linux.tar.gz`
+    (`SHA-256 6f2a8b4e07934d42aa5f8d80186486172bfb97418b408bc034bdd4931aa4bf43`)
+    và 6 gói item Forest07 dùng chung binary.
+  - **2 ca `PASS` Wine thật:**
+    - **`ITEM-HOLLOW-BOMB-RUNTIME` (`155`) — `PASS`:**
+      `local/runs/qa1224-w1-hollow-r3/qa_report.json` (`SHA-256 69059360cde4…`),
+      pickup `124`, `3/3` `127/sub0 kind=155`, lần nhấn thứ 4 phát `0` gói, icon
+      giọt nước xanh (`x03 -> x02`).
+    - **`ITEM-COOKIE-ROLLER-RUNTIME` (`157`) — `PASS`:**
+      `local/runs/qa1224-w1-cookie-r3/qa_report.json` (`SHA-256 ec5aa03a4d5f…`),
+      pickup `124`, `1/1` `127/sub0 kind=157`, nhân vật phát sáng vàng, ô item
+      trống, lần nhấn thứ 2 phát `0` gói.
+    - *Phạm vi:* kiểm chứng pickup, charge, exhaustion và hiệu ứng trực quan
+      trên `Forest07`; chưa đo reset vòng 2/relogin.
+  - **4 ca đã nhặt & render icon thật (`BLOCKED`, chờ điều kiện kích hoạt):**
+    - `ITEM-POTION-RUNTIME` (`147`, `qa1224-w1-potion-r2`, `54e56ce6fa35…`):
+      nhặt thật, hiện bình thuốc tím `x03 [Ctrl]` — cần debuff đang hoạt động.
+    - `ITEM-OXYGEN-RUNTIME` (`144`, `qa1224-w1-oxygen-r3`, `fb1a309c2050…`):
+      nhặt thật, hiện bình oxy `x01 [Ctrl]` — cần hazard ngập nước.
+    - `ITEM-NITRO-RUNTIME` (`153`, `qa1224-w1-nitro-r3`, `c48010ea3677…`):
+      nhặt thật, hiện bình nitro `x03 [Ctrl]` — cần đang cưỡi xe.
+    - `ITEM-FUEL-RUNTIME` (`154`, `qa1224-w1-fuel-r3`, `bb7e0c8b3e50…`):
+      nhặt thật — cần đang cưỡi xe.
+
+### Lượt trước · sau chỉ đạo bỏ `PVE-HERO` và `VISUAL` · 24/12/2026
 
 ### Lượt trước · sau `GE-BUG-011` (Dragoni free) và `MAP-EARLY` · 24/12/2026
 

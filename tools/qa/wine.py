@@ -64,13 +64,7 @@ BAG_PAGE_KEYS = {
 # semantic Wine recipe or a pinned fixture.  They must stop before opening a
 # client rather than falling through to the generic lifecycle walk: entering a
 # room without exercising the item would otherwise create a false PASS.
-ITEM_RUNTIME_NOT_IMPLEMENTED = {
-    "ITEM-OXYGEN-RUNTIME": "no hazard-map fixture or runtime recipe",
-    "ITEM-NITRO-RUNTIME": "no vehicle fixture or runtime recipe",
-    "ITEM-FUEL-RUNTIME": "no vehicle fixture or runtime recipe",
-    "ITEM-HOLLOW-BOMB-RUNTIME": "no authoritative fixture or runtime recipe",
-    "ITEM-COOKIE-ROLLER-RUNTIME": "no map fixture or runtime recipe",
-}
+ITEM_RUNTIME_NOT_IMPLEMENTED = {}
 
 
 def _targeted_ocr(frame, roi):
@@ -1770,6 +1764,112 @@ class Batch:
             "preview_expired": preview_expired, "peer_local_only": peer_local_only,
             "exhausted_ok": exhausted_ok,
         })
+
+    def item_active_probe(self, host, guest, before, *, default_spec=None):
+        """Shared bounded pickup + charge-exhaustion probe for Wave 1 active items."""
+        spec = self.cfg.get("active_item") or default_spec
+        if not spec:
+            raise FileNotFoundError("requires active_item fixture config")
+        name = spec["name"]
+        kind = int(spec["wire_kind"])
+        charges = int(spec["charges"])
+        use_key = spec.get("use_key", "Control_L")
+        self._item_start(host, guest)
+        try:
+            pickup_mark = self._item_pickup(guest, name)
+        except TimeoutError:
+            self._item_quit_if_match_visible(guest, name)
+            self._item_quit_if_match_visible(host, name)
+            self._item_recover_lobby(guest, name)
+            self._item_recover_lobby(host, name)
+            save(self.dest / f"{name}-observation.json", {
+                "name": name, "wire_kind": kind, "pickup": "NOT OBSERVED",
+                "events": self.events(),
+            })
+            return "BLOCKED", f"client emitted no pickup 124 for {name} (kind={kind})"
+
+        pickup_rows = self.events()[pickup_mark:]
+        pickup_124 = [e for e in pickup_rows if e.get("opcode") == 124]
+        before_guest = guest.frame()
+        before_host = host.frame()
+        guest.snap(f"{name}-before-use")
+        host.snap(f"{name}-peer-before-use")
+
+        uses = []
+        for idx in range(1, charges + 1):
+            m = self.mark(guest.name, f"{name}-use-{idx}")
+            guest.xdo("keydown", use_key)
+            time.sleep(0.12)
+            guest.xdo("keyup", use_key)
+            time.sleep(0.55)
+            rows = self.events()[m:]
+            reqs = [
+                e for e in rows
+                if e.get("event") == "native_tls_room_request"
+                and e.get("opcode") in (118, 127, 138, 139)
+            ]
+            peers = [
+                e for e in rows
+                if e.get("event") == "native_tls_room_s2c"
+                and e.get("opcode") in (160, 165, 170, 172, 173)
+            ]
+            uses.append({"index": idx, "requests": reqs, "peers": peers})
+            if idx == 1:
+                after_guest = guest.frame()
+                after_host = host.frame()
+                guest.snap(f"{name}-after-use-1", after_guest)
+                host.snap(f"{name}-peer-after-use-1", after_host)
+
+        # Extra press after declared f160 charges must emit 0 matching 127/sub0 packets.
+        m_extra = self.mark(guest.name, f"{name}-use-extra")
+        guest.xdo("keydown", use_key)
+        time.sleep(0.12)
+        guest.xdo("keyup", use_key)
+        time.sleep(0.45)
+        extra_127 = [
+            e for e in self.events()[m_extra:]
+            if e.get("event") == "native_tls_room_request"
+            and e.get("opcode") == 127
+            and e.get("item_kind") == kind
+        ]
+
+        from PIL import ImageChops, ImageStat
+        guest_diff = ImageStat.Stat(ImageChops.difference(
+            before_guest.convert("RGB"), after_guest.convert("RGB")
+        )).mean
+        host_diff = ImageStat.Stat(ImageChops.difference(
+            before_host.convert("RGB"), after_host.convert("RGB")
+        )).mean
+        matched_uses = sum(
+            1 for u in uses
+            if any(e.get("opcode") == 127 and e.get("item_kind") == kind for e in u["requests"])
+        )
+        checks = {
+            "pickup_124_ok": bool(pickup_124),
+            "all_charges_ok": matched_uses == charges,
+            "exhausted_ok": extra_127 == [],
+        }
+        save(self.dest / f"{name}-observation.json", {
+            "name": name,
+            "wire_kind": kind,
+            "expected_charges": charges,
+            "pickup_124": pickup_124,
+            "uses": uses,
+            "extra_127": extra_127,
+            "guest_diff_rgb": guest_diff,
+            "host_diff_rgb": host_diff,
+            "matched_uses": matched_uses,
+            "checks": checks,
+        })
+        self._item_quit_if_match_visible(guest, name)
+        self._item_quit_if_match_visible(host, name)
+        self._item_recover_lobby(guest, name)
+        self._item_recover_lobby(host, name)
+        if not checks["all_charges_ok"]:
+            return "BLOCKED", f"{name} kind={kind}: observed {matched_uses}/{charges} matching 127/sub0 uses (inspect {name}-observation.json)"
+        if not checks["exhausted_ok"]:
+            return "FAIL", f"{name} kind={kind}: extra press emitted {extra_127}"
+        return "PASS", f"{name} kind={kind}: pickup 124, {matched_uses}/{charges} 127/sub0 uses and exhaustion verified"
 
     def item_potion(self, host, guest, before):
         """Probe Potion's active input without claiming an unverified effect.
@@ -4865,7 +4965,7 @@ class Batch:
                 self.client("B")
                 for key in ("CDEF" if six else "CD"):
                     self.client(key, guest=True)
-            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "chardeco-layers", "gear-cycle", "ai-duo", "gebug009", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "captain-start", "pve-boss", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold", "custom-map", "item-needle", "item-shield", "item-sensor", "item-scanner", "item-bond-trap", "item-vehicle", "item-dart", "item-spring", "item-drill", "item-remote-bomb", "item-potion"}
+            dual = {*EXIT_BOSS, *DRAW_CASES, "peer-gear", "chardeco-layers", "gear-cycle", "ai-duo", "gebug009", "ready-early", *WAVE_HITS, "snow-hit", "golem-win", "boss-win", "captain-start", "pve-boss", "pve-mobs", "role-contact", "golem-lane", "golem-sync", "boss-golem", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-timeout", "repeat", "forfeit", "host", "host-drop", *BATTLE_DROPS, "level-plus", "level-expired", "room-medals", "early", "pvp", "badge", "role-result", "bomb-collide", "bomb-hold", "custom-map", "item-needle", "item-shield", "item-sensor", "item-scanner", "item-bond-trap", "item-vehicle", "item-dart", "item-spring", "item-drill", "item-remote-bomb", "item-potion", "item-active-probe"}
             b = self.client("B") if case.recipe in dual or case.recipe.startswith("roster-") else None
             for who in self.clients.values():
                 who.screen("lobby")
@@ -5190,7 +5290,11 @@ class Batch:
             elif case.recipe == "item-sensor":
                 verdict = self.item_sensor(a, b, before)
             elif case.recipe == "item-potion":
-                verdict = self.item_potion(a, b, before)
+                verdict = self.item_active_probe(host=a, guest=b, before=before, default_spec={
+                    "name": "potion", "wire_kind": 147, "charges": 3, "use_key": "Control_L",
+                })
+            elif case.recipe == "item-active-probe":
+                verdict = self.item_active_probe(host=a, guest=b, before=before)
             elif case.recipe == "item-scanner":
                 verdict = self.item_scanner(a, b, before)
             elif case.recipe == "item-bond-trap":
@@ -5256,7 +5360,7 @@ class Batch:
                     raise AssertionError("Captain start settlement changed unexpected account state")
             if case.recipe in {"sell", "delete"} and expected != after:
                 raise AssertionError("account changed after relogin")
-            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "custom-map", "plaza-fishing", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "gebug009", "pet-swap", "pet-purchase", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand", "captain-start", "item-needle", "item-shield", "item-sensor", "item-scanner", "item-bond-trap", "item-vehicle", "item-dart", "item-spring", "item-drill", "item-remote-bomb"}
+            writes = {*DRAW_CASES, *STAGE_LOSS, "backdrop", "backdrop-legacy", "decor-set", "custom-map", "plaza-fishing", "golem-win", "boss-win", "pve-mobs", "bomb-collide", "boss-timeout", "snow-timeout", *DEFEAT_MAPS, "role-contact", "role-timeout", "repeat", "forfeit", *BATTLE_DROPS, "bot-replace", "ai-repeat", "ai-duo", "gebug009", "pet-swap", "pet-purchase", "pvp", "role-result", "early", "purchase", "gift", "xu", "delete", "sell", "bag-expand", "captain-start", "item-needle", "item-shield", "item-sensor", "item-scanner", "item-bond-trap", "item-vehicle", "item-dart", "item-spring", "item-drill", "item-remote-bomb", "item-potion", "item-active-probe"}
             if not (four or six) and case.recipe not in writes and before != after:
                 if unlock:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
