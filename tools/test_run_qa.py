@@ -217,7 +217,10 @@ class RunnerTests(unittest.TestCase):
             "objective", "target_set", "completion_trigger", "settlement_and_relogin"
         ])
         self.assertEqual(report["runtime_blockers"], [
-            "authority_status_not_confirmed", "wire_status_not_captured"
+            "authority_status_not_confirmed", "wire_status_not_captured",
+            "oracle_objective_not_confirmed", "oracle_target_set_not_confirmed",
+            "oracle_completion_trigger_not_confirmed",
+            "oracle_settlement_and_relogin_not_confirmed",
         ])
         self.assertEqual(report["acceptance"]["question_refs"], ["stage_clear"])
         root = Path(__file__).resolve().parents[1]
@@ -231,8 +234,33 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(pinned["static_fixture"]["map_code"], 94)
         self.assertEqual(pinned["missing_oracle"], report["missing_oracle"])
         self.assertEqual(pinned["runtime_blockers"], [
-            "authority_status_not_confirmed", "wire_status_not_captured"
+            "authority_status_not_confirmed", "wire_status_not_captured",
+            "oracle_objective_not_confirmed", "oracle_target_set_not_confirmed",
+            "oracle_completion_trigger_not_confirmed",
+            "oracle_settlement_and_relogin_not_confirmed",
         ])
+
+    def test_pve_hero_runtime_oracle_requires_evidence_for_every_semantic_field(self):
+        from qa.pve_hero import REQUIRED_ORACLE, runtime_oracle_blockers
+
+        base = {
+            "authority_status": "confirmed", "wire_status": "captured",
+            "oracle": {
+                field: {"status": "confirmed", "source": "kr_runtime",
+                        "evidence": ["run/receipt.json"]}
+                for field in REQUIRED_ORACLE
+            },
+        }
+        self.assertEqual(runtime_oracle_blockers(base), [])
+        for field in REQUIRED_ORACLE:
+            broken = json.loads(json.dumps(base))
+            broken["oracle"][field]["evidence"] = []
+            self.assertEqual(runtime_oracle_blockers(broken),
+                             [f"oracle_{field}_evidence_missing"])
+        broken = json.loads(json.dumps(base))
+        broken["oracle"]["target_set"]["source"] = "analyst_inference"
+        self.assertEqual(runtime_oracle_blockers(broken),
+                         ["oracle_target_set_source_invalid"])
 
     def test_pve_hero_fixture_gate_pairs_map_and_rules_sidecar(self):
         from qa.pve_hero import validate_packaged_fixture

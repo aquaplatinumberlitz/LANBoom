@@ -18,6 +18,40 @@ REQUIRED_ORACLE = (
     "settlement_and_relogin",
 )
 
+ORACLE_SOURCES = frozenset({"kr_static", "kr_runtime"})
+
+
+def runtime_oracle_blockers(plan_row):
+    """Return semantic blockers before a PVE-HERO Wine recipe is admitted.
+
+    Map identity and a room-start observation are not gameplay authority.  A
+    future recipe must carry one explicit, evidence-backed row for each
+    semantic field and capture the wire route before it can be considered
+    runtime-ready.  The helper is intentionally pure so the admission rule is
+    covered without opening Wine.
+    """
+    if not isinstance(plan_row, dict):
+        return ["probe_plan_not_supplied"]
+    blockers = []
+    if plan_row.get("authority_status") != "confirmed":
+        blockers.append("authority_status_not_confirmed")
+    if plan_row.get("wire_status") != "captured":
+        blockers.append("wire_status_not_captured")
+    oracle = plan_row.get("oracle")
+    if not isinstance(oracle, dict):
+        return blockers + [f"oracle_{field}_not_confirmed" for field in REQUIRED_ORACLE]
+    for field in REQUIRED_ORACLE:
+        row = oracle.get(field)
+        if not isinstance(row, dict) or row.get("status") != "confirmed":
+            blockers.append(f"oracle_{field}_not_confirmed")
+            continue
+        if row.get("source") not in ORACLE_SOURCES:
+            blockers.append(f"oracle_{field}_source_invalid")
+        evidence = row.get("evidence")
+        if not isinstance(evidence, list) or not evidence:
+            blockers.append(f"oracle_{field}_evidence_missing")
+    return blockers
+
 
 def validate_packaged_fixture(map_payload, rules_payload, *, map_name="CAhero01"):
     """Validate the exact map/rules pair used by the bounded PVE-HERO probe.
@@ -142,12 +176,9 @@ def build_readiness(census, catalog, matrix, probe, plan=None, *, map_name="CAhe
             "pass": acceptance.get("pass"),
             "fail": acceptance.get("fail"),
         }
-        blockers = []
-        if plan_row.get("authority_status") != "confirmed":
-            blockers.append("authority_status_not_confirmed")
-        if plan_row.get("wire_status") != "captured":
-            blockers.append("wire_status_not_captured")
+        blockers = runtime_oracle_blockers(plan_row)
         report["runtime_blockers"] = blockers
+        report["runtime_ready"] = not blockers
     else:
         report["runtime_blockers"] = ["probe_plan_not_supplied"]
     return report
