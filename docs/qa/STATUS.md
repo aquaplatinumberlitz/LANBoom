@@ -51,6 +51,26 @@ không làm rõ objective, target set, completion trigger hoặc settlement, nê
 runtime vẫn mở và chưa có recipe/Wine. Inventory vẫn giữ 209 đăng ký, 186
 recipe, 196 đã test, 191 PASS, 5 FAIL và 13 NOT TESTED; không phát hành.
 
+### ITEM-BOND-TRAP-RUNTIME fixture/oracle gate · `qa1231` · 24/12/2026
+
+Đã chuyển mục tiêu tiếp theo sang `ITEM-BOND-TRAP-RUNTIME` vì có archive
+QA-only và route Forest07 bounded đã pin. Tool mới `tools/qa/item_oracle.py`
+kiểm schema metadata, cờ `qa_only`, placement `Item/ItemBond` tại (1,11),
+fixed floor `[11,1,224]`, hidden floor `[11,3,69]`/`[11,4,69]`, hash manifest
+và archive r6; đồng thời đối chiếu record KR group11 đã xác nhận packet 139,
+127/sub0 kind 224 và trigger/response quan sát được. Regression mới cùng
+`tools.test_run_qa` đạt 64/64.
+
+Readiness report `local/runs/qa1231-item-bond-readiness-r1/readiness.json`
+(SHA-256 `b977d7d7990063b6dcaa088f959e4a0c7d5293a21f6bf1ab3e572b13fc911061`)
+đặt `fixture_status=PASS` nhưng `runtime_ready=false`. Oracle KR còn thiếu
+`trigger_and_capture`, `effect_and_bomb_interaction`,
+`expiry_and_charge_consumption`, `peer_visible_effect` và
+`round_reset_and_relogin`; vì vậy không thêm recipe hoặc mở Wine, không tạo
+semantic PASS từ packet. `ITEM-BOND-TRAP-RUNTIME` giữ FAIL lịch sử/ca mở, raw
+không bị ghi đè. Inventory vẫn 209 đăng ký, 186 recipe, 196 đã test, 191 PASS,
+5 FAIL, 13 NOT TESTED; không phát hành.
+
 ### F2 Baseball/Kart fail-closed guard · `qa1226` · 24/12/2026
 
 Kiểm tra tiếp `GE-BUG-004` cho thấy `room/f2_special.rs` còn gom

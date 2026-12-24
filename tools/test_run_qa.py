@@ -261,6 +261,38 @@ class RunnerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "rules map hash mismatch"):
             validate_packaged_fixture(map_payload, broken_rules)
 
+    def test_bond_fixture_readiness_keeps_missing_semantics_explicit(self):
+        from qa.item_oracle import validate_bond_fixture
+
+        metadata = {
+            "schema": "lanboom-qa-item-fixture-v3", "case": "bond",
+            "qa_only": True, "source_server_or_client_modified": False,
+            "placement": {"name": "Item/ItemBond", "probability": 100, "x": 1, "y": 11},
+            "fixed_floor": [11, 1, 224],
+            "hidden_floor": [[11, 3, 69], [11, 4, 69]],
+            **{key: "a" * 64 for key in (
+                "source_forest_sha256", "candidate_forest_sha256",
+                "candidate_rules_sha256", "pack_manifest_sha256",
+                "package_manifest_sha256", "archive_sha256")},
+        }
+        fixture = {
+            "server": "local/runs/qa1228-item-forest07-fixtures-r6/"
+                      "BoomServer-Linux-bond-qa-only-r6.tar.gz",
+            "semantic_oracle": {
+                "map": "Forest07", "bond_trap_host_route": [["Space", 0.16]]
+            },
+        }
+        report = validate_bond_fixture(fixture, metadata)
+        self.assertEqual(report["fixture_status"], "PASS")
+        self.assertFalse(report["runtime_ready"])
+        self.assertEqual(report["missing_oracle"], [
+            "trigger_and_capture", "effect_and_bomb_interaction",
+            "expiry_and_charge_consumption", "peer_visible_effect",
+            "round_reset_and_relogin",
+        ])
+        with self.assertRaisesRegex(ValueError, "fixed floor mismatch"):
+            validate_bond_fixture(fixture, dict(metadata, fixed_floor=[11, 1, 225]))
+
     def test_f2_mode_readiness_pins_representatives_without_runtime_pass(self):
         from qa.f2_modes import build_readiness
 

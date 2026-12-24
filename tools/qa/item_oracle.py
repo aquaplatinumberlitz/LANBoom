@@ -1,0 +1,123 @@
+"""Fail-closed readiness checks for bounded item fixtures.
+
+The Bond/Trap fixture proves placement and item-use wire, but it does not
+prove what the original client/server does after a peer triggers the cell.
+This report pins the fixture identity and keeps the missing semantic oracle
+explicit so a future Wine recipe cannot accidentally promote packet evidence.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+
+BOND_REQUIRED_ORACLE = (
+    "trigger_and_capture",
+    "effect_and_bomb_interaction",
+    "expiry_and_charge_consumption",
+    "peer_visible_effect",
+    "round_reset_and_relogin",
+)
+
+
+def _sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def validate_bond_fixture(fixture, metadata, *, case="ITEM-BOND-TRAP-RUNTIME"):
+    """Validate the current Bond/Trap fixture without claiming gameplay."""
+    if metadata.get("schema") != "lanboom-qa-item-fixture-v3":
+        raise ValueError("Bond fixture metadata schema mismatch")
+    if metadata.get("case") != "bond" or not metadata.get("qa_only"):
+        raise ValueError("Bond fixture must be marked QA-only")
+    if metadata.get("source_server_or_client_modified") is not False:
+        raise ValueError("Bond fixture source must remain unmodified")
+    placement = metadata.get("placement", {})
+    if placement != {"name": "Item/ItemBond", "probability": 100, "x": 1, "y": 11}:
+        raise ValueError("Bond fixture placement mismatch")
+    if metadata.get("fixed_floor") != [11, 1, 224]:
+        raise ValueError("Bond fixture fixed floor mismatch")
+    if metadata.get("hidden_floor") != [[11, 3, 69], [11, 4, 69]]:
+        raise ValueError("Bond fixture hidden floor mismatch")
+    for key in ("source_forest_sha256", "candidate_forest_sha256",
+                "candidate_rules_sha256", "pack_manifest_sha256",
+                "package_manifest_sha256", "archive_sha256"):
+        value = metadata.get(key)
+        if not isinstance(value, str) or len(value) != 64:
+            raise ValueError(f"Bond fixture missing valid {key}")
+    if fixture.get("server", "").endswith("-bond-qa-only-r6.tar.gz") is False:
+        raise ValueError("Bond fixture must reference the QA-only r6 archive")
+    if fixture.get("semantic_oracle", {}).get("map") != "Forest07":
+        raise ValueError("Bond fixture semantic route must target Forest07")
+    route = fixture.get("semantic_oracle", {}).get("bond_trap_host_route")
+    if not isinstance(route, list) or not route:
+        raise ValueError("Bond fixture is missing bounded host route")
+    return {
+        "schema": "qa.item-bond-trap-readiness.v1",
+        "case": case,
+        "fixture_status": "PASS",
+        "runtime_ready": False,
+        "map": "Forest07",
+        "fixed_floor": metadata["fixed_floor"],
+        "placement": placement,
+        "confirmed_wire": [
+            "pickup/placement packet 139",
+            "item use packet 127/sub0 kind 224",
+            "trigger packet 126 and response 168 observed in bounded evidence",
+        ],
+        "missing_oracle": list(BOND_REQUIRED_ORACLE),
+        "limitation": (
+            "Fixture identity and the Bond placement/use route are pinned, but "
+            "KR evidence does not establish Trap capture, effect duration, "
+            "charge rules, peer-visible effect, or reset/relogin behavior."
+        ),
+    }
+
+
+def build_from_paths(fixture_path, metadata_path, evidence_path=None):
+    fixture_path = Path(fixture_path)
+    metadata_path = Path(metadata_path)
+    fixture = json.loads(fixture_path.read_bytes())
+    metadata = json.loads(metadata_path.read_bytes())
+    report = validate_bond_fixture(fixture, metadata)
+    report["sources"] = {
+        "fixture": {"path": str(fixture_path), "sha256": _sha(fixture_path)},
+        "metadata": {"path": str(metadata_path), "sha256": _sha(metadata_path)},
+    }
+    if evidence_path:
+        evidence_path = Path(evidence_path)
+        evidence = json.loads(evidence_path.read_bytes())
+        group11 = evidence.get("control", {}).get("group11", {})
+        if group11.get("run") != "run-full-groups":
+            raise ValueError("Bond evidence does not identify the full group11 run")
+        bond = group11.get("result", {}).get("Bond_224", {})
+        if bond.get("status") != "confirmed":
+            raise ValueError("Bond evidence is not confirmed")
+        report["sources"]["kr_evidence"] = {
+            "path": str(evidence_path), "sha256": _sha(evidence_path)
+        }
+        report["evidence_status"] = "PASS"
+    else:
+        report["evidence_status"] = "NOT PROVIDED"
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fixture", type=Path, required=True)
+    parser.add_argument("--metadata", type=Path, required=True)
+    parser.add_argument("--evidence", type=Path)
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    report = build_from_paths(args.fixture, args.metadata, args.evidence)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+                        encoding="utf-8")
+    print(args.out)
+
+
+if __name__ == "__main__":
+    main()
