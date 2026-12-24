@@ -64,7 +64,7 @@ mở Wine hay gắn recipe cho hai ID; cả `GE-BUG-001` và `GE-BUG-002` vẫn
 **NOT TESTED**, không suy PASS từ room entry, opcode hoặc static map presence.
 Quyết định và hash đầy đủ nằm ở
 `local/runs/qa1224-f2-open-p1-triage-r1/decision.json` (SHA-256
-`4f79e10e07293d457efa7e42bd18212e352a6180063ccde7bc59406ec4b58bda`), inventory
+`4bda6331fc1bdf59d23e036e08d91c512eabd1466218d775b118563a35237e7d`), inventory
 audit ở cùng lô (SHA-256
 `7db354df01a2a517644638a69e6ba3e541e073fdb3ac1cdd5705186afefc7e44`). Mọi raw
 run F2 cũ được giữ nguyên.
