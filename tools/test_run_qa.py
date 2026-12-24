@@ -33,12 +33,31 @@ class RunnerTests(unittest.TestCase):
     def test_registry_inventory_denominator_and_priority_partition(self):
         from qa.cases import registry
         rows = registry()
-        self.assertEqual(len(rows), 207)
+        self.assertEqual(len(rows), 209)
         self.assertEqual(sum(c.priority == "P0" for c in rows), 103)
-        self.assertEqual(sum(c.priority == "P1" for c in rows), 93)
+        self.assertEqual(sum(c.priority == "P1" for c in rows), 95)
         self.assertEqual(sum(c.priority == "P2" for c in rows), 11)
         self.assertEqual(len({c.id for c in rows}), len(rows))
         self.assertEqual(sum(bool(c.recipe) for c in rows), 196)
+
+    def test_inventory_current_verdict_override_preserves_raw_statuses(self):
+        from qa.inventory import inventory
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            run = root / "raw-pass"
+            run.mkdir()
+            (run / "qa_report.json").write_text(json.dumps({
+                "identity": {"inputs": {"server": "s", "client": "c", "db": "d"}},
+                "cases": {"GE-BUG-005": {"status": "PASS"}},
+            }))
+            out = inventory(root, overrides=[{
+                "id": "GE-BUG-005", "status": "NOT TESTED", "reason": "incomplete"
+            }])
+            row = next(r for r in out["rows"] if r["id"] == "GE-BUG-005")
+            self.assertEqual(row["history"], "NOT TESTED")
+            self.assertEqual(row["statuses"], ["PASS"])
+            self.assertEqual(row["override"]["reason"], "incomplete")
 
     def test_inventory_rejects_duplicate_registry_ids(self):
         from types import SimpleNamespace

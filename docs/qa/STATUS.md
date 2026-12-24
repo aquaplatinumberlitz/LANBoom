@@ -1,23 +1,48 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
-### Bảng tổng hiện hành · sau F2 Wine sweep (`204/207 PASS`, `0 FAIL`) · 24/12/2026
+### Bảng tổng hiện hành · audit bàn giao agy · 24/12/2026
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 103 | 98 | 103 | **103** | **0** | 0 | 0 | 0 |
-| P1 | 93 | 88 | 90 | **90** | **0** | 2 | 0 | 1 |
+| P1 | 95 | 88 | 88 | **88** | **0** | 3 | 0 | 4 |
 | P2 | 11 | 10 | 11 | **11** | **0** | 0 | 0 | 0 |
-| **Tổng** | **207** | **196** | **204** | **204** | **0** | **2** | **0** | **1** |
+| **Tổng** | **209** | **196** | **202** | **202** | **0** | **3** | **0** | **4** |
 
-Invariant kiểm tra từ `tools/qa/inventory.py`: `103+93+11=207`,
-`204+0+2+0+1=207` và `204=204+0` (`reports=2168`, `recipe=196`). Toàn bộ
-**103/103 P0** và **11/11 P2** đều `PASS`, và **toàn bộ registry còn `0 FAIL`**.
-Chỉ còn **3 ID mở — tất cả thuộc nhóm `Kart`/`Baseball` đang bị chặn thật**:
+Invariant kiểm tra từ `tools/qa/inventory.py`: `103+95+11=209`,
+`202+0+3+0+4=209` và `202=202+0` (`reports=2168`, `recipe=196`). Toàn bộ
+**103/103 P0** và **11/11 P2** đều `PASS`; registry hiện còn **0 FAIL**.
+Audit giữ lại mẫu số 209 và mở lại hai ID đã bị xóa khỏi registry (`PVE-HERO`,
+`VISUAL`). Có **7 ID mở**:
+- `ITEM-BOND-TRAP-RUNTIME` bị hạ về `BLOCKED` vì run chỉ phủ Bond `224`, chưa
+  có Trap `225`.
 - `ITEM-NITRO-RUNTIME` (`P1`, `BLOCKED`, `153`, `Wave/Itm_KartNitro` — chỉ xe Kart).
 - `ITEM-FUEL-RUNTIME` (`P1`, `BLOCKED`, `154`, nhiên liệu xe Kart).
 - `GE-BUG-004` (`P1`, `NOT TESTED`, `Baseball`/`Kart` fail-closed tại `f2_special.rs:78`,
   chưa có map `Kart` trong gói do lỗi parser `Tile12_Ground/Race13` và `Baseball01`
   lỗi `Tile70_Ground/Tile...`; chưa capture codec KR).
+- `GE-BUG-005` giữ `NOT TESTED`: ba lượt F2 chỉ ghi `map_selected_ok`, chưa
+  thực hiện objective, score, winner, timeout hoặc reset.
+- `PVE-HERO` và `VISUAL` vẫn `NOT TESTED`; không chấm room-entry/static evidence.
+
+### Audit các lượt agy · 24/12/2026
+
+Đã đối chiếu commit `13d9e4ef`, `e9566549`, `e9f9f944`, `6f417ff7` và
+`36a374a8` với từng `qa_report.json`, observation và fixture hash. Các PASS còn
+lại có raw evidence phù hợp với phạm vi đã ghi: Sensor sáu charge/expiry/peer
+isolation, Potion/Oxygen/HollowBomb/CookieRoller pickup/use/exhaustion, Coloring
+respawn/score/settlement, Coloring Fm map dispatch và GE-BUG-006 result/ledger.
+Các giới hạn reset/relogin hoặc biến thể map chưa được suy rộng thành coverage
+mới.
+
+Hai PASS bị thu hồi ở verdict hiện hành bằng
+`docs/qa/current-verdict-overrides.json`; raw run và lịch sử vẫn bất biến. Tool
+`tools/qa/inventory.py` chỉ áp dụng override ở bảng tích lũy, không làm thay đổi
+candidate-exact view. Regression inventory và toàn bộ `tools.test_run_qa` đạt
+69/69. Manifest audit giữ hash các raw report tại
+`local/runs/qa1224-agy-audit-r1/evidence-manifest.json` (SHA-256
+`ee1d0a52dd61f92eaec014ba9f49ad7bbe0d386927c1c59f4ceefb3b8e3d03ea`). Không
+phát hành/Open Beta.
 
 ### F2 Mode Wine sweep (`GE-BUG-001/002/005/006`) · 24/12/2026
 
@@ -47,14 +72,14 @@ Chỉ còn **3 ID mở — tất cả thuộc nhóm `Kart`/`Baseball` đang bị
     xanh lá) thắng** (`+100/+100`) trước Đội A (`+30/+30`). *Ghi chú trung thực:*
     mặt canvas client chưa hiển thị màu tô ô/animation hồi sinh khi chết dù
     server giữ ván và tính điểm `351` đúng (hạng mục polish visual riêng nếu cần).
-  - **`GE-BUG-005` (`Rabbit01` `920`, `Hamster01` `355`, `CaJJ_Wriggle07` `177`) — `PASS`:**
+  - **`GE-BUG-005` raw run (`Rabbit01` `920`, `Hamster01` `355`, `CaJJ_Wriggle07` `177`) — `NOT TESTED` hiện hành:**
     `qa1224-f2-rabbit01-r3` (`48d4d0d5…`, obs `3538c860…`),
     `qa1224-f2-hamster01-r3` (`5638e882…`, obs `94261814…`),
     `qa1224-f2-cajj-wriggle07-r3` (`91e88ad5…`, obs `ea1f0332…`).
     Cả 3 map (bao gồm tiền tố `CaJJ_`) vào trận, dựng đúng sân/nhân vật 2 đội
-    và thoát sạch (`special_events_count=0` do bot/player không tự gửi
-    `CatchTick159` trong cửa sổ idle 4s; logic đếm điểm `CatchTick159` và
-    `non_zero_team` đã khóa bằng unit test `f2_special` 13/13).
+    và thoát sạch, nhưng observation chỉ có `map_selected_ok`; không có
+    `CatchTick159`, score, winner, timeout hoặc reset. Raw evidence được giữ,
+    còn verdict hiện hành bị override về `NOT TESTED`.
   - **`GE-BUG-006` (`Coloring01`, `code=213`) — `PASS`:**
     `local/runs/qa1224-f2-gebug006-r3/qa_report.json`
     (`f4e6ea38b298a21e506c359e9952ea6953e43cbd940ca50da32b8e41670fdeff`),
@@ -243,7 +268,7 @@ ca runtime khả thi trước khi dựng lại candidate hợp nhất), giữ ng
     (`peer_sensor_packets_after_activation=[]`), `exhausted_ok=true` (lần nhấn
     thứ 7: `after_six_sub0_kind152=[]`).
 
-- **`ITEM-BOND-TRAP-RUNTIME` (`P1`) — `PASS` (chỉ Bond `224`):** Bổ sung chế độ
+- **`ITEM-BOND-TRAP-RUNTIME` raw Bond probe (`P1`) — `BLOCKED` hiện hành:** Bổ sung chế độ
   opt-in `semantic_oracle.bond_trap_self_probe` trong `tools/qa/wine.py` cho
   `Item/ItemBond` (`kind=224`, `f160=3`) trên `Forest07`.
   - Report: `local/runs/qa1224-item-bond-pass-r4/qa_report.json`
@@ -261,9 +286,10 @@ ca runtime khả thi trước khi dựng lại candidate hợp nhất), giữ ng
     `t=10.30..11.60s: 0px`, 5 frame liên tiếp sạch, `expired_at_s=11.6`),
     `charges_exhausted=true` (`use2`/`use3` đủ `139`+`127/sub0 kind=224`,
     `use4_empty=[]`).
-  - **Giới hạn phạm vi:** Phủ `Bond (224)`; chưa kiểm `Trap (225)` vì điều kiện
-    kích hoạt dương tính của `Trap (225)` trong record `f1b-ctrl-group11-wine`
-    chưa xác định.
+  - **Giới hạn phạm vi:** Chỉ phủ `Bond (224)`; chưa kiểm `Trap (225)` vì điều
+    kiện kích hoạt dương tính của `Trap (225)` trong record
+    `f1b-ctrl-group11-wine` chưa xác định. Vì acceptance đăng ký cả Bond/Trap,
+    verdict hiện hành giữ `BLOCKED`.
 
 - **`GE-BUG-011` (`P1`, Dragoni) — giữ `BLOCKED` / nguyên nhân gốc đã rõ:**
   Quét toàn bộ 8.165 dòng stock trong `server/shop-ssi1/fxstock0..3.ini` không

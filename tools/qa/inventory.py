@@ -12,6 +12,7 @@ except ImportError:  # Allow the documented direct-script invocation as well.
 
 STATES=("PASS","FAIL","BLOCKED","FLAKY","NOT TESTED")
 DEFAULT_EXTERNAL = Path(__file__).resolve().parents[2] / "docs" / "qa" / "external-evidence.json"
+DEFAULT_OVERRIDES = Path(__file__).resolve().parents[2] / "docs" / "qa" / "current-verdict-overrides.json"
 
 
 def _next_action(row):
@@ -151,7 +152,7 @@ def _registered_cases():
     return rows
 
 
-def inventory(root, external=None, candidate=None):
+def inventory(root, external=None, candidate=None, overrides=None):
     cases={c.id:c for c in _registered_cases()}
     statuses=defaultdict(set); evidence=defaultdict(list); reports=0
     candidate_reports = 0
@@ -188,6 +189,18 @@ def inventory(root, external=None, candidate=None):
         row.setdefault("external",[]).append(item)
         if item["status"] in {"PASS", "FAIL", "FLAKY"} and row.get("first_tested_run") is None:
             row["first_tested_run"] = item.get("scope", "external")
+    # A semantic audit may supersede a raw PASS without deleting its evidence.
+    # Overrides are deliberately ignored for exact-candidate views: those views
+    # must continue to describe the latest report on the selected build.
+    if not candidate and overrides:
+        for item in overrides:
+            if item.get("status") not in STATES:
+                raise ValueError(f"verdict override has invalid status for {item.get('id')}: {item.get('status')}")
+            row = next((r for r in rows if r["id"] == item.get("id")), None)
+            if row is None:
+                raise ValueError(f"verdict override references unknown ID: {item.get('id')}")
+            row["history"] = item["status"]
+            row["override"] = item
     for row in rows:
         # A retry is evidence, not another verdict cell.  Keep the raw run
         # count while making the status list deterministic and duplicate-free.
@@ -197,15 +210,17 @@ def inventory(root, external=None, candidate=None):
             "candidate":candidate or {},"recipe":sum(r["recipe"] for r in rows),"rows":rows,
             "summary":summary,"metrics":_metrics(rows),"audit":audit_rows(rows)}
 def main():
-    ap=argparse.ArgumentParser(); ap.add_argument("root",type=Path); ap.add_argument("--json",type=Path); ap.add_argument("--external",type=Path)
+    ap=argparse.ArgumentParser(); ap.add_argument("root",type=Path); ap.add_argument("--json",type=Path); ap.add_argument("--external",type=Path); ap.add_argument("--overrides",type=Path)
     ap.add_argument("--candidate",type=Path, help="JSON identity filter; only exact matching reports form the current verdict")
     ap.add_argument("--focus", action="append", default=[], help="print an audit row for this registered ID (repeatable)")
     ap.add_argument("--audit", action="store_true", help="print the open-ID work queue with next actions")
     args=ap.parse_args()
     external_path = args.external or (DEFAULT_EXTERNAL if DEFAULT_EXTERNAL.is_file() else None)
     external=json.loads(external_path.read_bytes()) if external_path else []
+    overrides_path = args.overrides or (DEFAULT_OVERRIDES if DEFAULT_OVERRIDES.is_file() else None)
+    overrides=json.loads(overrides_path.read_bytes()) if overrides_path else []
     candidate=json.loads(args.candidate.read_bytes()) if args.candidate else None
-    out=inventory(args.root, external, candidate)
+    out=inventory(args.root, external, candidate, overrides)
     if args.json: args.json.write_text(json.dumps(out,ensure_ascii=False,indent=2)+"\n")
     print(f"reports={out['reports']} candidate_reports={out['candidate_reports']} registered={out['registered']} recipe={out['recipe']}")
     for level in ("P0","P1","P2"):
