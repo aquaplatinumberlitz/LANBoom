@@ -51,6 +51,28 @@ Không suy PASS từ các gói Airship; bước tiếp là tạo archive QA-only
 `Kart02.json` + rules, pin map packet/placement và chạy lại Nitro/Fuel cùng
 GE-BUG-004. Tới khi đó ba ID giữ `BLOCKED`/`NOT TESTED` đúng phạm vi.
 
+### Kart02 archive attempt · `qa1224-kart-build-r1` · 24/12/2026
+
+Đã dựng hai archive QA-only từ profile/rules Kart02 hiện hành, ghim `Item/Kart`
+tại `(2,10)` và item tại `(2,9)`, đồng thời thêm route `vehicle_route`/`item_route`
+riêng cho recipe. Archive đã qua `kr-package.py verify`; Nitro có SHA-256
+`9f3437af0f164d56a6b8302e68ed8156bd23e3f8ff73e944f0f4c84e5c9e7ae9`, Fuel có
+`d1b66e3bf0b1720f2e6aa776f9307228bd33e37ebeb161e37de3e451748cc115`.
+Các lượt Wine bounded `qa1224-kart-nitro-r1..r7` đều dừng trước ready với
+`inconsistent or unsupported pack map profile`; giữ nguyên raw stderr/report,
+không đổi verdict Nitro/Fuel (`BLOCKED`). Lỗi này xảy ra trước pickup nên chưa
+có bằng chứng mount hoặc item use; `GE-BUG-004` chưa được chạy bằng archive này.
+
+### Trap kind `225` fixture attempt · `qa1224-trap-build-r1` · 24/12/2026
+
+Đã tạo archive QA-only Forest07 thay fixed floor `(11,1,225)` và cập nhật harness
+để fixture pin `semantic_oracle.placement_kind` (regression trong
+`tools/test_run_qa.py`). Archive SHA-256 `80b7fdb52c8724e01ef81cbe2ee12953e17403660fdc4d5c1416be2314943281`,
+Wine run `qa1224-trap-runtime-r1` và `r2` đều vào trận nhưng request sau pickup
+chỉ là `C2S 127` subtype `21`, không có `C2S 139` hoặc kind `225`; self-probe
+không có trigger `126`, effect `168`, peer view hay charge evidence. Verdict
+`ITEM-BOND-TRAP-RUNTIME` giữ `BLOCKED`; raw observations giữ tại hai run trên.
+
 ### Audit các lượt agy · 24/12/2026
 
 Đã đối chiếu commit `13d9e4ef`, `e9566549`, `e9f9f944`, `6f417ff7` và

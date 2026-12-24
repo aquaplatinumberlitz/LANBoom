@@ -340,6 +340,13 @@ class RunnerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "fixed floor mismatch"):
             validate_bond_fixture(fixture, dict(metadata, fixed_floor=[11, 1, 225]))
 
+    def test_bond_trap_probe_pins_fixture_placement_kind(self):
+        source = (Path(__file__).resolve().parent / "qa" / "wine.py").read_text()
+        branch = source.split('def item_bond_trap', 1)[1].split('def item_vehicle', 1)[0]
+        self.assertIn('expected_place_kind = int(oracle.get("placement_kind", 224))', branch)
+        self.assertIn('item_kind") == expected_place_kind', branch)
+        self.assertIn('"placement_kind": expected_place_kind', branch)
+
     def test_coloring_readiness_pins_golden_and_both_map_variants(self):
         from qa.f2_coloring import build_readiness
 
@@ -463,6 +470,16 @@ class RunnerTests(unittest.TestCase):
         self.assertIn('expected_objective_s2c', branch)
         self.assertIn('e.get("opcode") in expected_objective_c2s', branch)
         self.assertIn('e.get("opcode") in expected_objective_s2c', branch)
+
+    def test_kart_active_item_fixture_pins_its_own_routes(self):
+        source = (Path(__file__).resolve().parent / "qa" / "wine.py").read_text()
+        branch = source.split('elif setup_mode == "vehicle_mount":', 1)[1].split(
+            'else:\n                pickup_mark = self._item_pickup', 1
+        )[0]
+        self.assertIn('vehicle_route = spec.get("vehicle_route")', branch)
+        self.assertIn('item_route = spec.get("item_route")', branch)
+        self.assertIn('route=vehicle_route', branch)
+        self.assertIn('item_route if item_route is not None', branch)
 
     def test_captain_start_recipe_uses_host_team_and_host_start(self):
         source = (Path(__file__).resolve().parent / "qa" / "wine.py").read_text()

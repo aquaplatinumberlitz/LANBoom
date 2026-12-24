@@ -1819,12 +1819,27 @@ class Batch:
                 ]
                 debuff_frame = None
             elif setup_mode == "vehicle_mount":
-                # (1,11) holds Airship(40), (0,12) holds Nitro(153) or Fuel(154).
-                self._item_pickup(guest, f"{name}-vehicle", seconds=0.45)
+                # The historical Forest07 fixture uses Airship at (1,11) and
+                # the active item at (0,12).  Kart fixtures pin their own
+                # bounded routes because the authoritative Kart02 spawn and
+                # placements are different; never infer those coordinates.
+                vehicle_route = spec.get("vehicle_route")
+                item_route = spec.get("item_route")
+                self._item_pickup(
+                    guest,
+                    f"{name}-vehicle",
+                    seconds=0.45,
+                    route=vehicle_route,
+                )
                 guest.snap(f"{name}-mounted")
-                guest.hold("Left", 0.40)
-                time.sleep(0.15)
-                pickup_mark = self._item_pickup(guest, name, route=[("Down", 0.45)])
+                if vehicle_route is None:
+                    guest.hold("Left", 0.40)
+                    time.sleep(0.15)
+                pickup_mark = self._item_pickup(
+                    guest,
+                    name,
+                    route=item_route if item_route is not None else [("Down", 0.45)],
+                )
                 debuff_126 = []
                 debuff_frame = None
             else:
@@ -2619,6 +2634,7 @@ class Batch:
         host.snap("bond-trap-peer-after-use")
         oracle = self.cfg.get("semantic_oracle")
         self_probe = bool(isinstance(oracle, dict) and oracle.get("bond_trap_self_probe"))
+        expected_place_kind = int(oracle.get("placement_kind", 224)) if isinstance(oracle, dict) else 224
         probe = {}
         if self_probe:
             def _purple_px(im, box):
@@ -2721,14 +2737,14 @@ class Batch:
                 evs = [
                     e for e in self.events()[cm:]
                     if e.get("event") == "native_tls_room_request"
-                    and (e.get("opcode") == 139 or (e.get("opcode") == 127 and e.get("item_kind") == 224))
+                    and (e.get("opcode") == 139 or (e.get("opcode") == 127 and e.get("item_kind") == expected_place_kind))
                 ]
                 charge_uses.append({"label": label, "events": evs})
                 guest.snap(f"bond-trap-{label}")
             probe["charge_uses"] = charge_uses
             probe["checks"] = {
                 "place1_ok": any(e.get("opcode") == 139 for e in requests)
-                and any(e.get("item_kind") == 224 for e in requests),
+                and any(e.get("item_kind") == expected_place_kind for e in requests),
                 "dup_blocked": not probe["dup_139"],
                 "web_visible_both": probe["web_guest_111_off"] >= 100 and probe["web_peer_111_off"] >= 100,
                 "trigger_126_ok": bool(probe["step_126"]),
@@ -2765,7 +2781,7 @@ class Batch:
             "trigger_events": trigger_rows,
             "trigger_requests": [e for e in trigger_rows if e.get("event") == "native_tls_room_request"],
             "trigger_peer_packets": [e for e in trigger_rows if e.get("event") == "native_tls_room_s2c"],
-            "expected": {"kinds": [224, 225, 226, 227], "place_opcode": 139,
+            "expected": {"kinds": [224, 225, 226, 227], "placement_kind": expected_place_kind, "place_opcode": 139,
                          "unresolved": ["trigger", "effect", "expiry", "peer view", "charge"]},
         })
         self._item_quit_if_match_visible(guest, "bond-trap")
