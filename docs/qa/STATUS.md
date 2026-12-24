@@ -16,6 +16,31 @@ Invariant kiểm tra từ `tools/qa/inventory.py`: `103+95+11=209`,
 với hash server `a1354ff4…`, client `1cec7ae3…`, DB `c2c55f00…` và fixture
 `cb702136…`; lượt mới dùng package khác nên không kế thừa verdict candidate.
 
+### Open-P1 triage after `91b26d1b` · 24/12/2026
+
+Đã đọc lại inventory và toàn bộ open-ID audit sau commit `91b26d1b`. Lô này
+không mở Wine vì chưa có ID P1 nào đồng thời có **fixture thật** và **oracle
+semantic KR có thẩm quyền**. Quyết định được ghim tại
+`local/runs/qa1224-open-p1-triage-r1/decision.json` (SHA-256
+`13581a807dcc0c4c777c20e8ed50cd38a767897b85e99a24092a6c65d60189f3`) cùng
+inventory audit (SHA-256
+`7db354df01a2a517644638a69e6ba3e541e073fdb3ac1cdd5705186afefc7e44`).
+
+`ITEM-SENSOR-USE` có fixture `ccf5c105…` nhưng chỉ quan sát được sáu lần kích
+hoạt; thời hạn, hết hạn, hiệu ứng hiển thị, chiếu peer và reset chưa có oracle.
+`ITEM-BOND-TRAP-RUNTIME` có fixture `ee738f06…` và tuyến di chuyển bounded,
+nhưng bằng chứng KR hiện chỉ ghim placement/route; trigger, effect, expiry,
+charge và peer view vẫn unknown. Không lặp hai ca này chỉ để tạo thêm packet.
+`GE-BUG-011` thiếu offer Dragoni có giá; Oxygen/Nitro/Fuel/Hollow thiếu mode hoặc
+fixture hợp lệ; các ca F2, `GEAR-OWNER`, `PVE-HERO` và `VISUAL` thiếu SKU,
+objective, ownership hoặc desktop oracle tương ứng. Regression matcher
+`GE-BUG-001` là kiểm tĩnh và không được dùng làm semantic PASS.
+
+Kết quả triage: **không chọn ca chạy mới**, không đổi verdict và không tăng mẫu
+số 209. Mọi raw run trước đó được giữ nguyên. Bước tiếp là bổ sung một fixture
+thật cùng oracle semantic độc lập cho một ID trên trước khi mở Wine; không phát
+hành/Open Beta.
+
 ### GE-BUG-009 bounded AI/Monster dispatch · `qa1224` · 24/12/2026
 
 Đã thêm recipe `gebug009` cho ID hiện có, không tăng mẫu số 209. Oracle được
