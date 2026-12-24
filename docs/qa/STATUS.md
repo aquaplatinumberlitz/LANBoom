@@ -27,6 +27,30 @@ QA hiện hành; raw evidence và lịch sử Git vẫn giữ nguyên. Có **5 I
   pin objective authoritative `C2S 262`/`S2C 93`, cả hai đều vắng. Chưa có
   objective completion, score, winner, timeout hoặc reset.
 
+### Kart Nitro telemetry follow-up · `qa1224-kart-nitro-r22..r27` · 25/12/2026
+
+Đã cherry-pick commit shop/L10n `fb516750` thành `7e4a4c77`; `python3
+tools/shop_l10n_audit.py` trả `ok=true`, 8.165 dòng KR, không có broken icon,
+thiếu `Pet_AbilityDesc` hoặc Rust parity gap. Thay đổi QA telemetry trong
+`room.rs`/`ingame_tls.rs` chỉ ghi nhãn bounded, không đổi wire/parser hay luật.
+
+Archive QA-only Kart02 mới dùng binary `boom-server` và `kr-service` có telemetry,
+manifest SHA-256 `2ce0f48294b8c26e8055270e15c35ed66818191d44890ec520902fb93896ac05`,
+archive `kart-current-r11.tar.gz` SHA-256 `d5c1a8b9983f324e6b4d01f29ca7b307dbffd1d954f474e32ab8c35d4299fc60`.
+Lượt `qa1224-kart-nitro-r26` bị loại vì archive trước đó chưa chứa binary mới;
+`qa1224-kart-nitro-r27` là lượt hợp lệ: `CATALOG PASS` (374 map/8.165 stock),
+hai `C→S99` đều 23 bytes và `wait_peer_ready=ready`; stream 8 hoàn tất request,
+stream 4 kết thúc sau bước ACK với `ITEM-NITRO-RUNTIME FAIL round start`.
+Raw telemetry giữ tại `local/runs/qa1224-kart-nitro-r27/ITEM-NITRO-RUNTIME/1/`.
+
+Lỗi xảy ra sau readiness, trước `S→C153`; source `room.rs:1639` giới hạn nhánh
+ACK còn `stale loading membership`, `no active loading barrier` hoặc `wrong
+round/roster or duplicate ACK`. Chưa có authoritative shared-Kart capture để
+chọn giữa duplicate ACK, phase/barrier hoặc local-count routing, nên không sửa
+đoán mò và không nâng Nitro/Fuel/GE-BUG-004. `ITEM-NITRO-RUNTIME` giữ `FAIL`,
+`ITEM-FUEL-RUNTIME` giữ `BLOCKED`; cần capture shared-Kart hoặc oracle ACK shape
+trước khi chạy lại ba ca phụ thuộc.
+
 ### Kart Nitro follow-up · `qa1224-kart-nitro-r10..r13` · 24/12/2026
 
 Đã thử gỡ blocker Start-row bằng archive `qa1224-kart-build-r2/nitro-kart02-qa-r3`

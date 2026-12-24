@@ -624,6 +624,13 @@ fn room_poll_stream(error: io::Error, id: u64) -> io::Error {
     error
 }
 
+fn native_error_guard(error: &io::Error) -> &'static str {
+    error
+        .get_ref()
+        .and_then(|inner| inner.downcast_ref::<NativeFailure>())
+        .map_or("unclassified", |failure| failure.guard)
+}
+
 fn should_defer_camarble_sync(opcode: u32, camarble_pak_ready: bool) -> bool {
     opcode == 273 && !camarble_pak_ready
 }
@@ -1434,8 +1441,23 @@ async fn stream(
                 }
                 continue;
             }
-            if room.packet(&input, driver, &mut lane, &mut send, &resources, id).await.map_err(|e|
-                native_failure(e, "room_request", last.0, last.1))? {
+            let room_packet = match room
+                .packet(&input, driver, &mut lane, &mut send, &resources, id)
+                .await
+            {
+                Ok(value) => value,
+                Err(error) => {
+                    let error = native_failure(error, "room_request", last.0, last.1);
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event": "native_tls_room_packet_error",
+                        "opcode": input.opcode,
+                        "stream_id": id,
+                        "guard": native_error_guard(&error),
+                    }));
+                    return Err(error);
+                }
+            };
+            if room_packet {
                 continue;
             }
             if opcode == kr_wire::kr00967::f4_shop_mypage::BOMB_CHANGE_C2S

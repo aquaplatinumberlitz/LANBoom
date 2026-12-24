@@ -88,6 +88,34 @@ fn emit_room_gate(
     let _ = resources.events.try_send(event);
 }
 
+fn peer_ready_result(error: Option<&io::Error>) -> &'static str {
+    match error.map(io::Error::to_string).as_deref() {
+        None => "ready",
+        Some("authenticated peer readiness deadline") => "deadline",
+        Some("loading changed during peer readiness") => "loading_changed",
+        Some("room unavailable") => "room_unavailable",
+        Some("room slot does not belong to this transport") => "foreign_room_slot",
+        Some(_) => "other",
+    }
+}
+
+fn authority_result(error: Option<&crate::account_bridge::Error>) -> &'static str {
+    use crate::{account_bridge::Error, account_worker};
+    match error {
+        None => "ready",
+        Some(Error::Denied) => "roster_mismatch",
+        Some(Error::Stale) => "owner_stale",
+        Some(Error::Unavailable) => "worker_unavailable",
+        Some(Error::Backend(account_worker::Error::Busy)) => "worker_busy",
+        Some(Error::Backend(account_worker::Error::QueueExpired)) => "worker_queue_expired",
+        Some(Error::Backend(
+            account_worker::Error::Closed | account_worker::Error::WorkerFault,
+        )) => "worker_unavailable",
+        Some(Error::Backend(_)) => "storage_or_clock",
+        Some(_) => "denied",
+    }
+}
+
 #[derive(Default)]
 pub(super) struct State {
     relay_wake: Option<Arc<tokio::sync::Notify>>,
@@ -1106,10 +1134,28 @@ impl State {
                 .map_err(Driver::authority_error)?;
         }
         if count == 2 && matches!(opcode, 585 | 86 | 99 | 104) {
-            driver.authorities()[1]
-                .authorize_activity()
-                .await
-                .map_err(Driver::authority_error)?;
+            emit_room_gate(
+                resources,
+                session,
+                stream_id,
+                serde_json::json!({
+                    "event": "native_tls_room_secondary_authority",
+                    "opcode": opcode,
+                    "result": "waiting",
+                }),
+            );
+            let secondary_authority = driver.authorities()[1].authorize_activity().await;
+            emit_room_gate(
+                resources,
+                session,
+                stream_id,
+                serde_json::json!({
+                    "event": "native_tls_room_secondary_authority",
+                    "opcode": opcode,
+                    "result": authority_result(secondary_authority.as_ref().err()),
+                }),
+            );
+            secondary_authority.map_err(Driver::authority_error)?;
             if matches!(opcode, 585 | 86) {
                 session.local_waiting_room(opcode, body)?;
                 let _ = resources.events.try_send(serde_json::json!({
@@ -1119,7 +1165,28 @@ impl State {
             }
         }
         if opcode == 99 {
-            session.wait_peer_ready().await?;
+            emit_room_gate(
+                resources,
+                session,
+                stream_id,
+                serde_json::json!({
+                    "event": "native_tls_room_peer_wait",
+                    "opcode": 99,
+                    "result": "waiting",
+                }),
+            );
+            let peer_ready = session.wait_peer_ready().await;
+            emit_room_gate(
+                resources,
+                session,
+                stream_id,
+                serde_json::json!({
+                    "event": "native_tls_room_peer_wait",
+                    "opcode": 99,
+                    "result": peer_ready_result(peer_ready.as_ref().err()),
+                }),
+            );
+            peer_ready?;
             driver.inspect().await?;
         }
         if opcode == 96
@@ -1891,4 +1958,40 @@ fn slot_won_in_rank175(body: &[u8], target_slot: u8) -> bool {
         }
     }
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{authority_result, peer_ready_result};
+    use std::io;
+
+    #[test]
+    fn peer_ready_result_keeps_bounded_runtime_labels() {
+        assert_eq!(peer_ready_result(None), "ready");
+        assert_eq!(
+            peer_ready_result(Some(&io::Error::other(
+                "authenticated peer readiness deadline"
+            ))),
+            "deadline"
+        );
+        assert_eq!(
+            peer_ready_result(Some(&io::Error::other(
+                "loading changed during peer readiness"
+            ))),
+            "loading_changed"
+        );
+        assert_eq!(
+            peer_ready_result(Some(&io::Error::other("unexpected internal detail"))),
+            "other"
+        );
+        assert_eq!(authority_result(None), "ready");
+        assert_eq!(
+            authority_result(Some(&crate::account_bridge::Error::Denied)),
+            "roster_mismatch"
+        );
+        assert_eq!(
+            authority_result(Some(&crate::account_bridge::Error::InvalidInput)),
+            "denied"
+        );
+    }
 }
