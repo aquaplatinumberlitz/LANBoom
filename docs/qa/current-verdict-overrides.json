@@ -2,9 +2,9 @@
   {
     "id": "GE-BUG-005",
     "status": "NOT TESTED",
-    "scope": "qa1224-f2-rabbit01-r3, qa1224-f2-hamster01-r3, qa1224-f2-cajj-wriggle07-r3, qa1224-f2-wriggle-objective-sweep-r4, qa1225-f2-wriggle01-objective-r1, qa1225-f2-wriggle01-objective-r2",
-    "reason": "The bounded Wriggle sweep reached only bomb tick S2C 159; the fixture pins authoritative objective C2S 262 or S2C 93, neither appeared. A Wriggle01 fixture was pinned from the current full-game archive, but r1 stopped before Wine on the runner lock and r2's fixed room selected CaJJ_Wriggle07 (code 177) instead of Wriggle01 (code 1115). No objective completion, score, winner, timeout or reset oracle was exercised.",
-    "evidence": "local/runs/qa1225-f2-wriggle01-objective-r2/GE-BUG-005/1/exception.txt"
+    "scope": "qa1224-f2-rabbit01-r3, qa1224-f2-hamster01-r3, qa1224-f2-cajj-wriggle07-r3, qa1224-f2-wriggle-objective-sweep-r4, qa1225-f2-wriggle01-objective-r1, qa1225-f2-wriggle01-objective-r2, qa1225-f2-wriggle01-objective-r7, qa1225-f2-wriggle01-objective-r8, qa1225-f2-cajj-wriggle07-objective-r1",
+    "reason": "The rebuilt full-game archive reached server ready after fixing the stale Start roster capacity, but r7 stopped before ready on the stale archive; r8 authoritative event selected Forest07 after the picker screenshot showed Wriggle01; the bounded CaJJ_Wriggle07 index-0 retry timed out before objective start. No objective completion, score, winner, timeout or reset oracle was exercised.",
+    "evidence": "local/runs/qa1225-f2-cajj-wriggle07-objective-r1/GE-BUG-005/1/events.json"
   },
   {
     "id": "ITEM-BOND-TRAP-RUNTIME",

@@ -488,6 +488,29 @@ class RunnerTests(unittest.TestCase):
         self.assertIn('e.get("opcode") in expected_objective_c2s', branch)
         self.assertIn('e.get("opcode") in expected_objective_s2c', branch)
 
+    def test_f2_probe_can_pin_an_ordered_map_choice_before_objective(self):
+        wine = (Path(__file__).resolve().parent / "qa" / "wine.py").read_text()
+        probe = wine.split("def f2_mode_probe(", 1)[1].split("    def item_potion(", 1)[0]
+        self.assertIn('map_index = spec.get("map_index")', probe)
+        self.assertIn('host.map(name, map_index=int(map_index))', probe)
+        actions = (Path(__file__).resolve().parent / "qa" / "actions.py").read_text()
+        picker = actions.split("def map(", 1)[1].split("def join(", 1)[0]
+        self.assertIn('map_index is not None', picker)
+        self.assertIn('208 + 16 * map_index', picker)
+        self.assertIn('map_index must be an integer between 0 and 31', picker)
+
+    def test_f2_probe_uses_last_map_event_after_explicit_picker_selection(self):
+        source = (Path(__file__).resolve().parent / "qa" / "wine.py").read_text()
+        branch = source.split("def f2_mode_probe(", 1)[1].split("    def item_potion(", 1)[0]
+        self.assertIn('for event in reversed(self.events()[opened:])', branch)
+        self.assertIn('F2 fixture produced no map selection', branch)
+
+    def test_map_index_accepts_selection_logged_before_picker_marker(self):
+        source = (Path(__file__).resolve().parent / "qa" / "actions.py").read_text()
+        branch = source.split("if map_index is not None:", 1)[1].split("if name in FOREST_ROWS:", 1)[0]
+        self.assertIn('for row in reversed(self.batch.events())', branch)
+        self.assertIn('no map selection event for', branch)
+
     def test_kart_active_item_fixture_pins_its_own_routes(self):
         source = (Path(__file__).resolve().parent / "qa" / "wine.py").read_text()
         branch = source.split('elif setup_mode == "vehicle_mount":', 1)[1].split(

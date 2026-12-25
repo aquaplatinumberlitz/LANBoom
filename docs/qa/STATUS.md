@@ -10,7 +10,7 @@
 | **Tổng** | **207** | **196** | **203** | **202** | **1** | **2** | **0** | **2** |
 
 Invariant kiểm tra từ `tools/qa/inventory.py`: `103+93+11=207`,
-`202+1+2+0+2=207` và `203=202+1` (`reports=2236`, `recipe=196`). Toàn bộ
+`202+1+2+0+2=207` và `203=202+1` (`reports=2243`, `recipe=196`). Toàn bộ
 **103/103 P0** và **11/11 P2** đều `PASS`; registry hiện còn **1 FAIL**.
 Theo chỉ đạo chủ dự án về ROI, `PVE-HERO` và `VISUAL` được loại khỏi registry
 QA hiện hành; raw evidence và lịch sử Git vẫn giữ nguyên. Có **5 ID mở**:
@@ -27,6 +27,14 @@ QA hiện hành; raw evidence và lịch sử Git vẫn giữ nguyên. Có **5 I
   chạy được bounded movement/bomb nhưng chỉ phát bomb tick `S2C 159`; fixture
   pin objective authoritative `C2S 262`/`S2C 93`, cả hai đều vắng. Chưa có
   objective completion, score, winner, timeout hoặc reset.
+
+### GE-BUG-005 rebuilt full-game archive and bounded map-selection retries · `qa1225-f2-wriggle01-objective-r7..r8`, `qa1225-f2-cajj-wriggle07-objective-r1` · 25/12/2026
+
+Đã kiểm tra archive QA-only Wriggle01 r1 (SHA-256 `41c4fce05e8af0e4c1940af8151804b2259a2f07f5359e29cea8aa0cbeea1a92`). `r7` dừng ở step 1 vì archive chứa `map_choices` của full-game nhưng `managed_rooms.capacity=2`; Start packet Wriggle có 4 row và server từ chối `inconsistent or unsupported pack map profile`. Đây là lỗi archive/harness, không phải gameplay.
+
+Đã dựng lại bằng `tools/rust_service_package.py` hiện hành, dùng `server/pack-data/full-game` và binary đã pin từ archive trước. Archive mới `local/runs/qa1225-f2-wriggle01-build-r3/Wriggle01-qa-only-current.tar.gz` có SHA-256 `d7e0d85f58c69731f9323f1ba585096474ed40bf62bc8bab34c337696747d09c`; `kr-package.py verify`, `prepare-s1` và server thật đều đạt step `3/3`, `Boom Server ready: true`.
+
+`r8` CATALOG PASS (`373` map, `8,165` stock), nhưng event authoritative sau khách vào phòng là `Forest07` (code `328`) dù ảnh picker ghi `selected-Wriggle01`; không có objective evidence. Retry index-0 với fixture `qa1225-f2-cajj-wriggle07-objective-r1.json` (SHA-256 `27217b805902a79cdaa84b2f050593d0b6a6a93fa8bf46247ff42ede5241b6f4`) cũng dừng `NOT TESTED` do xdotool timeout trước khi bắt đầu trận. Raw giữ nguyên tại `local/runs/qa1225-f2-wriggle01-objective-r7/`, `...-r8/` và `local/runs/qa1225-f2-cajj-wriggle07-objective-r1/`; không suy PASS từ picker image hoặc room entry. `GE-BUG-005` tiếp tục `NOT TESTED`, chuyển bước tiếp theo sang fixture map-selection nhỏ/đúng catalog hoặc ID P1 độc lập khác.
 
 ### GE-BUG-004 current-package readiness gate · `qa1225-f2-gebug004-readiness-r1` · 25/12/2026
 

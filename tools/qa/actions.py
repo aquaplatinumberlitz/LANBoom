@@ -801,7 +801,7 @@ class Client:
         self.screen("blue")
 
     def map(self, name="Forest12", *, early_from=None, preview=False, require_early=True, first_list="coop_list",
-            captain=False, allow_unverified_room=False):
+            captain=False, allow_unverified_room=False, map_index=None):
         from .cases import FOREST_ROWS
 
         if allow_unverified_room:
@@ -920,6 +920,35 @@ class Client:
             return
         self.screen("picker")
         self.click(559, 155)
+        if map_index is not None:
+            if not isinstance(map_index, int) or map_index < 0 or map_index > 31:
+                raise ValueError("map_index must be an integer between 0 and 31")
+            self.screen("all")
+            # The fixed-room F2 fixture has a small, ordered map_choices list.
+            # Pinning its row avoids guessing a family-specific picker layout.
+            self.click(400, 208 + 16 * map_index)
+            time.sleep(0.4)
+            self.snap("selected-" + name)
+            self.click(400, 558)
+            # The native selection can be logged while the picker closes,
+            # before the next UI marker is appended.  Use the latest event
+            # rather than a marker boundary that can exclude it.
+            event = next(
+                (
+                    row for row in reversed(self.batch.events())
+                    if row.get("event") == "native_tls_room_map_selected"
+                ),
+                None,
+            )
+            if event is None:
+                raise FileNotFoundError(f"no map selection event for {name}")
+            if event.get("map_name") != name:
+                raise AssertionError("wrong map")
+            if allow_unverified_room:
+                self.unverified_room("room-unverified")
+            else:
+                self.screen("room")
+            return
         if name in FOREST_ROWS:
             self.screen("all")
             self.click(387, FOREST_ROWS[name] + 23)

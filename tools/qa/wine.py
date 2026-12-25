@@ -1985,6 +1985,7 @@ class Batch:
             raise FileNotFoundError("requires f2_probe fixture config")
         name = spec["map_name"]
         code = int(spec["map_code"])
+        map_index = spec.get("map_index")
         seed_op = spec.get("expect_seed_opcode")
         blast_op = spec.get("expect_blast_opcode")
         plant_bomb = bool(spec.get("plant_bomb", False))
@@ -2002,6 +2003,20 @@ class Batch:
 
         opened = host.create()
         selected = self.event(opened, "native_tls_room_map_selected")
+        if map_index is not None:
+            host.map(name, map_index=int(map_index))
+            # create() emits the fixed-room default first.  For an explicit
+            # fixture choice, the authoritative selection is the last map
+            # event after the picker action, not that initial default.
+            selected = next(
+                (
+                    event for event in reversed(self.events()[opened:])
+                    if event.get("event") == "native_tls_room_map_selected"
+                ),
+                None,
+            )
+            if selected is None:
+                raise FileNotFoundError(f"F2 fixture produced no map selection for {name}")
         if selected.get("map_name") != name or (
             code and selected.get("map_code") not in (None, code)
         ):
