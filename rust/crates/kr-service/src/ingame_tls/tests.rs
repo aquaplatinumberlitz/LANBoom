@@ -684,7 +684,7 @@ fn replay_session(fixture: &str) {
             let mut wire_keys = Vec::new();
             let mut routes = Vec::new();
             for (slot, client) in clients.iter_mut().enumerate() {
-                client.expect(197).await;
+                client.expect(198).await;
                 client.expect(196).await;
                 let packet = client.expect(153).await;
                 wire_keys.push(read_uint(&packet.payload[15..19], Width::U32).unwrap());
@@ -3160,7 +3160,7 @@ fn diy_bomb_requires_ownership_and_preserves_other_slots() {
         .unwrap();
     drop(store);
 
-    fs::write(temp.0.join("fxstock0.ini"), wrap_ssi1(&[0, 1, 0, 0, 0])).unwrap();
+    fs::write(temp.0.join("fxstock0.ini"), wrap_ssi1(&[0, 0, 0, 0, 0])).unwrap();
     let mut cat = crate::account_serving::LoadedShopSsi1Catalog::load(&temp.0).unwrap();
     use kr_wire::kr00967::f4_shop_mypage::{BombChange, SysItemCatalogRecord};
     for (key, id) in [(12346, 153198), (12347, 153199)] {
@@ -3323,7 +3323,7 @@ fn unlock_all_bag_only_contains_owned_items_after_purchase_and_mode_changes() {
         .unwrap();
     drop(store);
 
-    fs::write(temp.0.join("fxstock0.ini"), wrap_ssi1(&[0, 1, 0, 0, 0])).unwrap();
+    fs::write(temp.0.join("fxstock0.ini"), wrap_ssi1(&[0, 0, 0, 0, 0])).unwrap();
     let mut cat = crate::account_serving::LoadedShopSsi1Catalog::load(&temp.0).unwrap();
     for id in [42, 43] {
         cat.bomber_unlock_sys_ids.push(id);
@@ -3583,7 +3583,7 @@ fn loaded_shop_ssi1_catalog_builds_sys_item_51_and_skips_stubs() {
     std::fs::create_dir_all(&root).unwrap();
 
     // Stub fxstock returns empty sys_item_51_packets while keeping ssi1 loadable.
-    std::fs::write(root.join("fxstock0.ini"), wrap_ssi1(&[0x00, 1, 0, 0, 0])).unwrap();
+    std::fs::write(root.join("fxstock0.ini"), wrap_ssi1(&[0x00, 0, 0, 0, 0])).unwrap();
     let stub_cat = crate::account_serving::LoadedShopSsi1Catalog::load(&root).unwrap();
     assert!(stub_cat.sys_item_51_packets().is_empty());
 
@@ -3639,7 +3639,7 @@ fn loaded_shop_ssi1_catalog_builds_sys_item_51_and_skips_stubs() {
     std::fs::write(root.join("fxstock0.ini"), wrap_ssi1(&stock)).unwrap();
     let decor = crate::account_serving::LoadedShopSsi1Catalog::load(&root).unwrap();
     let bg = &decor.sys_items_by_id[&758];
-    assert_eq!((bg.field_56, bg.field_68, bg.field_80), (1 + (758 % 50), 1, 0));
+    assert_eq!((bg.field_56, bg.field_68, bg.field_80), (145, 1, 0));
     assert_eq!(decor.sys_items_by_id[&761].field_68, 4);
     assert_eq!(decor.sys_items_by_id[&271].field_68, 6);
     assert_eq!(decor.sys_items_by_id[&374].field_68, 7);

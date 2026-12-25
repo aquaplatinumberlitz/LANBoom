@@ -1312,7 +1312,10 @@ impl LoadedShopSsi1Catalog {
                         None
                     };
                     let triple = parsed.unwrap_or({
-                        if rec.item_type == 12 && rec.field_68 <= 8 && rec.field_80 != 0 {
+                        if rec.item_type == 12
+                            && rec.field_68 <= 8
+                            && (rec.field_80 != 0 || rec.field_68 == 8)
+                        {
                             (u32::MAX, rec.field_68, rec.field_80)
                         } else {
                             (u32::MAX, 0, 126)

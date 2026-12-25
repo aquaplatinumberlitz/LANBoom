@@ -37,9 +37,10 @@ fn localized_stock_preserves_kr_cosmetic_layers_across_aliases() {
     for (id, index) in [(36296, 59), (153457, 295), (153624, 295), (153552, 310)] {
         assert_eq!(items[&id].field_80, index, "bomb {id}");
     }
-    for id in [35779, 36059, 152201, 153028, 31042] {
+    for id in [35779, 36059, 152201, 31042] {
         assert_eq!(items[&id].field_68, 10, "outfit {id}");
     }
+    assert_eq!((items[&153028].field_68, items[&153028].field_80), (12, 3)); // Nexon 1-to-1 slot 12
     assert_eq!(items[&153007].field_68, 11); // hair in a hanbok set
     for id in [702, 703, 35096] {
         assert_eq!(items[&id].field_68, 4, "wing {id}");
