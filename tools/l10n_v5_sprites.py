@@ -1977,6 +1977,115 @@ def make_s_cha_banner(reader: PackReader, name: str, title: str, subtitle: str) 
     return Image.merge('RGBA', (r, g, b, a))
 
 
+def make_chainfo_banner(
+    kr_im: Image.Image,
+    name: str,
+    title: str,
+    subtitle: str,
+) -> Image.Image:
+    """Rebuild 279x84 `FxDesktop:Etc/ChaInfo_CharXX` from `S_CHA_SPECS` (single source of truth).
+
+    Preserves the left-side unscaled KR character portrait while replacing the
+    right-hand Korean text region with the matching `s_cha_cleanplates` ray
+    background strip and standardized gradient title/subtitle typography.
+    """
+    clean_path = S_CHA_CLEANPLATE_DIR / f'{name}.png'
+    clean = Image.open(clean_path).convert('RGBA') if clean_path.is_file() else None
+    xc_top = 132 if name in ('S_Cha10', 'S_Cha16', 'S_Cha17', 'S_Cha18', 'S_Cha20', 'S_Cha24', 'S_Cha27', 'S_Cha28') else 140
+    xc_bot_map = {
+        'S_Cha07': 110,
+        'S_Cha14': 112,
+        'S_Cha16': 108,
+        'S_Cha18': 76,
+        'S_Cha24': 114,
+        'S_Cha27': 98,
+        'S_Cha28': 58,
+    }
+    xc_bot = xc_bot_map.get(name, xc_top)
+    base = kr_im.convert('RGBA').copy()
+    if clean is not None:
+        bg_top = clean.crop((xc_top, 0, clean.width, clean.height)).resize(
+            (base.width - xc_top, base.height), Image.BICUBIC
+        )
+        mt = Image.new('L', bg_top.size, 255)
+        for x in range(12):
+            a = int(round(255 * x / 11))
+            for y in range(mt.height):
+                mt.putpixel((x, y), a)
+        base.paste(bg_top, (xc_top, 0), mt)
+        if xc_bot < xc_top:
+            y_bot = 52 if name == 'S_Cha16' else 56
+            src_x = 145 if name in ('S_Cha07', 'S_Cha14', 'S_Cha16', 'S_Cha18', 'S_Cha27', 'S_Cha28') else xc_bot
+            bg_bot = clean.crop((src_x, 22, clean.width if src_x == 145 else xc_top + 10, clean.height)).resize(
+                (xc_top - xc_bot + 12, base.height - y_bot), Image.BICUBIC
+            )
+            mb = Image.new('L', bg_bot.size, 255)
+            for x in range(12):
+                a = int(round(255 * x / 11))
+                for y in range(mb.height):
+                    mb.putpixel((x, y), a)
+            for y in range(14):
+                ay = int(round(255 * y / 13))
+                for x in range(mb.width):
+                    mb.putpixel((x, y), min(mb.getpixel((x, y)), ay))
+            base.paste(bg_bot, (xc_bot, y_bot), mb)
+
+    t_top, t_bot, t_st, s_fill, s_st = S_CHA_PALETTE.get(
+        name,
+        ((255, 248, 92), (255, 206, 12), (24, 32, 64), (255, 255, 255), (18, 24, 48)),
+    )
+    probe = ImageDraw.Draw(Image.new('RGBA', (1, 1)))
+    x_right = 268
+    t_size = 13
+    for sz in (20, 18, 17, 16, 15, 14, 13):
+        f_cand = get_font(FONT_BLACK, sz)
+        bb = probe.textbbox((0, 0), title, font=f_cand, stroke_width=2)
+        if (bb[2] - bb[0]) <= 132:
+            t_size = sz
+            break
+    f_t = get_font(FONT_BLACK, t_size)
+    ov = Image.new('RGBA', base.size, (0, 0, 0, 0))
+    dr = ImageDraw.Draw(ov)
+    bb_ref = dr.textbbox((0, 0), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', font=f_t, stroke_width=2)
+    bb_t = dr.textbbox((0, 0), title, font=f_t, stroke_width=2)
+    tx = x_right - (bb_t[2] - bb_t[0]) - bb_t[0]
+    ty = 48 - bb_ref[3]
+    dr.text((tx + 1, ty + 2), title, font=f_t, fill=(8, 10, 18, 180), stroke_width=2, stroke_fill=(8, 10, 18, 180))
+    dr.text((tx, ty), title, font=f_t, fill=t_top, stroke_width=2, stroke_fill=t_st)
+    tmask = Image.new('L', base.size, 0)
+    ImageDraw.Draw(tmask).text((tx, ty), title, font=f_t, fill=255)
+    mbb = tmask.getbbox()
+    if mbb:
+        grad = Image.new('RGBA', base.size, (0, 0, 0, 0))
+        gpx, tpx = grad.load(), tmask.load()
+        span = max(1, mbb[3] - mbb[1] - 1)
+        for y in range(mbb[1], mbb[3]):
+            frac = (y - mbb[1]) / span
+            rgb = tuple(int(round(t_top[i] * (1 - frac) + t_bot[i] * frac)) for i in range(3))
+            for x in range(mbb[0], mbb[2]):
+                if tpx[x, y]:
+                    gpx[x, y] = (*rgb, tpx[x, y])
+        ov = Image.alpha_composite(ov, grad)
+
+    s_fp, s_sz = FONT_CONDENSED, 9
+    for fp, sz in ((FONT_BOLD, 12), (FONT_BOLD, 11), (FONT_BOLD, 10), (FONT_CONDENSED, 10), (FONT_CONDENSED, 9)):
+        f_cand = get_font(fp, sz)
+        bb = probe.textbbox((0, 0), subtitle, font=f_cand, stroke_width=1)
+        if (bb[2] - bb[0]) <= 136:
+            s_fp, s_sz = fp, sz
+            break
+    f_s = get_font(s_fp, s_sz)
+    drs = ImageDraw.Draw(ov)
+    bb_s = drs.textbbox((0, 0), subtitle, font=f_s, stroke_width=1)
+    sx = x_right - (bb_s[2] - bb_s[0]) - bb_s[0]
+    sy = 57
+    drs.text((sx + 1, sy + 1), subtitle, font=f_s, fill=(6, 8, 16, 175), stroke_width=1, stroke_fill=(6, 8, 16, 175))
+    drs.text((sx, sy), subtitle, font=f_s, fill=s_fill, stroke_width=1, stroke_fill=s_st)
+    merged = Image.alpha_composite(base, ov)
+    r, g, b, _ = merged.split()
+    return Image.merge('RGBA', (r, g, b, kr_im.convert('RGBA').split()[3]))
+
+
 # ==============================================================================
 # GROUP C — Wave 1B V7 Deep Sub-Tab, Locker, Empty-Slot & Stage 13 HUD Polish
 # ==============================================================================
@@ -5087,6 +5196,13 @@ def build_all(kr_root: Path, out_root: Path, idf_mod, i16_mod, image_dirs=None, 
                           [make_s_cha_banner(reader, ch_name,
                                              vi_t if lang == 'vi' else en_t,
                                              vi_s if lang == 'vi' else en_s)])
+            if ch_name != 'S_ChaRandom':
+                ci_entry = 'Etc/ChaInfo_Char' + ch_name[len('S_Cha'):]
+                kr_ci = reader.load_i16('kr', 'FxDesktop', ci_entry)[0]
+                save_i16_imgs(out_root, lang, 'FxDesktop', ci_entry,
+                              [make_chainfo_banner(kr_ci, ch_name,
+                                                   vi_t if lang == 'vi' else en_t,
+                                                   vi_s if lang == 'vi' else en_s)])
 
         # --- GROUP C: Wave 1B V7 Deep Sub-Tab, Locker, Empty-Slot & Stage 13 HUD Polish ---
         for empty_ent in ('MyInfo/MP_Back_CharDeco', 'MyInfo/MP_Back_Emotion'):

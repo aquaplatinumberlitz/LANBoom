@@ -1544,13 +1544,44 @@ def player_images(lang, counts):
     return f'pha-d-{sum(counts.values())}' if lang in LANGS else 'kr'
 
 
+def stage_chainfo_banners(kr, result):
+    """Rebuild all 26 `FxDesktop:Etc/ChaInfo_Char*` banners from `S_CHA_SPECS` (VI & EN)."""
+    import io
+    from PIL import Image
+    import f6_l10n_polish as f6
+    import l10n_v5_sprites as v5
+
+    shared = result / 'shared'
+    for lang in LANGS:
+        updates = {}
+        for ch_name, vi_t, vi_s, en_t, en_s in v5.S_CHA_SPECS:
+            if ch_name == 'S_ChaRandom':
+                continue
+            ci_entry = 'Etc/ChaInfo_Char' + ch_name[len('S_Cha'):]
+            raw = f6.fba.extract_pack_entry(kr / 'FxDesktop.idx', kr / 'FxDesktop.idd', ci_entry)
+            kr_im = Image.open(io.BytesIO(f6.fba.i16.to_pngs(raw)[0][1])).convert('RGBA')
+            title = vi_t if lang == 'vi' else en_t
+            subtitle = vi_s if lang == 'vi' else en_s
+            updates[ci_entry] = f6.encode_single_frame(raw, v5.make_chainfo_banner(kr_im, ch_name, title, subtitle))
+        f6.fba.upsert_pack_entries(shared / lang / 'FxDesktop.idx', shared / 'FxDesktop.idd', updates)
+
+
 def stage_f6_sprites(kr, result):
-    """Append VI then EN to the common IDDs before splitting base/tails and pinning."""
+    """Append VI then EN to the common IDDs and patch exe/{lang}/CA.exe before pinning."""
     import f6_l10n_polish as f6
     sprites = f6.build_all_sprites(kr)
     for lang in LANGS:
         f6.apply_to_game_dir(result / f'949x-{lang}', kr, lang,
                              shared=result / 'shared', sprites=sprites)
+        # Never silently skip CA.exe patches when staging separated pack layouts.
+        ca_exe = result / 'exe' / lang / 'CA.exe'
+        if not ca_exe.is_file():
+            raise FileNotFoundError(f'Missing {ca_exe}; refusing to stage unpatched F6 release pack')
+        f6.patch_ca_exe_all_f6(ca_exe)
+        raw_exe = ca_exe.read_bytes()
+        if b'F6Menu/MagicMarket' not in raw_exe or b'F6Menu/CAMarble' not in raw_exe:
+            raise RuntimeError(f'F6 2-dropdown patch verification failed for {ca_exe}')
+    stage_chainfo_banners(kr, result)
 
 
 def release_recipe(kr, scratch, result, fonts, counts):

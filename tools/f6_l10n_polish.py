@@ -1059,6 +1059,23 @@ def patch_ca_exe_two_dropdowns(ca_exe: Path) -> str:
     return "patched"
 
 
+def patch_ca_exe_all_f6(ca_exe: Path) -> dict[str, str]:
+    """Apply all mandatory F6 binary patches to `CA.exe` (fail loudly if missing)."""
+    if not ca_exe.is_file():
+        raise FileNotFoundError(f"Missing CA.exe for mandatory F6 patches: {ca_exe}")
+    statuses = {
+        "dailymission": patch_ca_exe_unlock_dailymission(ca_exe),
+        "dtt_season_shop": patch_ca_exe_unlock_dtt_season_shop(ca_exe),
+        "offline_map_thumbnails": patch_offline_map_thumbnails(ca_exe),
+        "two_dropdowns": patch_ca_exe_two_dropdowns(ca_exe),
+    }
+    print(f"CA.exe DailyMission unlock (0x00496107): {statuses['dailymission']}")
+    print(f"CA.exe DTT SeasonShop unlock (0x005cc037): {statuses['dtt_season_shop']}")
+    print(f"CA.exe offline map cards: {statuses['offline_map_thumbnails']}")
+    print(f"CA.exe 2-Dropdown Lobby UI (0x0225D200): {statuses['two_dropdowns']}")
+    return statuses
+
+
 def _render_vn_sparkle_row(
     im: Image.Image,
     y0: int,
@@ -2262,13 +2279,7 @@ def apply_to_game_dir(game_dir: Path, kr_dir: Path, lang: str = "vi", *,
 
     ca_exe = game_dir / "CA.exe"
     if shared is None and ca_exe.is_file():
-        st = patch_ca_exe_unlock_dailymission(ca_exe)
-        print(f"CA.exe DailyMission unlock (0x00496107): {st}")
-        st2 = patch_ca_exe_unlock_dtt_season_shop(ca_exe)
-        print(f"CA.exe DTT SeasonShop unlock (0x005cc037): {st2}")
-        print("CA.exe offline map cards:", patch_offline_map_thumbnails(ca_exe))
-        st3 = patch_ca_exe_two_dropdowns(ca_exe)
-        print(f"CA.exe 2-Dropdown Lobby UI (0x0225D200): {st3}")
+        patch_ca_exe_all_f6(ca_exe)
 
 
 def main() -> None:
