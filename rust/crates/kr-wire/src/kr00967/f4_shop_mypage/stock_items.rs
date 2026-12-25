@@ -61,11 +61,24 @@ fn infer_avatar_slot_kind(name: &[u8]) -> u32 {
     11
 }
 
-/// LANBoom page limit. Native type 13 also includes unrelated currency bags.
+/// LANBoom limits for native `type == 13` expansion items (`sub_11A95F0`).
+/// - `counter == 0` (`sub_13E5020` / `sub_13E5000`): character equip-extension corners (`0..=4`,
+///   each corner unlocks a 2x2 cluster of 4 slots around the character; `4 * ext_slots + 8`).
+/// - `counter == 1` (`sub_13E4FD0` / `sub_13E4FB0`): inventory bag pages (`20..=40`, 8 slots/page).
+/// Native type 13 also includes unrelated currency bags.
+pub const MAX_EXT_SLOTS: u8 = 4;
+pub fn ext_slot_increment(sys_id: u32) -> u8 {
+    match sys_id {
+        10_006 => 1,
+        _ => 0,
+    }
+}
+
 pub const MAX_BAG_PAGES: u16 = 40;
 pub fn bag_page_increment(sys_id: u32) -> u16 {
     match sys_id {
-        10_006 | 10_016 => 1,
+        10_016 => 1,
+        153_448 => 3, // Túi vật phẩm X3 (fxstock2.ini key 1700008, Item/ItemBagX3)
         152_703 => 5,
         152_689 => 10,
         _ => 0,
@@ -169,7 +182,12 @@ fn infer_sysitem_fields(
                 (char_id, 0, 0)
             }
         }
-        // 0x11A95F0: limit, increment, counter (1 = inventory pages).
+        // 0x11A95F0: limit, increment, counter (0 = equip extension corners, 1 = inventory pages).
+        13 if ext_slot_increment(item_id) != 0 => (
+            u32::from(MAX_EXT_SLOTS),
+            u32::from(ext_slot_increment(item_id)),
+            0,
+        ),
         13 if bag_page_increment(item_id) != 0 => (
             u32::from(MAX_BAG_PAGES),
             u32::from(bag_page_increment(item_id)),
@@ -580,12 +598,24 @@ fn reviewed_chardeco_rows_keep_motionblur_wing_and_glasses_layers() {
 
 #[test]
 fn reviewed_bag_expansion_rows_are_the_only_page_increments() {
-    assert_eq!(bag_page_increment(10_006), 1);
+    assert_eq!(ext_slot_increment(10_006), 1);
+    assert_eq!(ext_slot_increment(10_016), 0);
+    assert_eq!(MAX_EXT_SLOTS, 4);
+    assert_eq!(bag_page_increment(10_006), 0);
     assert_eq!(bag_page_increment(10_016), 1);
+    assert_eq!(bag_page_increment(153_448), 3);
     assert_eq!(bag_page_increment(152_703), 5);
     assert_eq!(bag_page_increment(152_689), 10);
     assert_eq!(bag_page_increment(160_377), 0);
     assert_eq!(MAX_BAG_PAGES, 40);
+    assert_eq!(
+        infer_sysitem_fields(13, 10_006, b"Item/ItemBag", b"", 1, [1, 4]),
+        (4, 1, 0)
+    );
+    assert_eq!(
+        infer_sysitem_fields(13, 153_448, b"Item/ItemBagX3", b"", 0, [1, 4]),
+        (40, 3, 1)
+    );
 }
 
 #[test]

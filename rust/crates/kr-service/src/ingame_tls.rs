@@ -3668,10 +3668,14 @@ pub(crate) const UNLOCK_ALL_DISPLAY_CASH: u32 = 999_999;
 /// True KR 00967 max level ("만렙" Lv. 585 in `AgainMaxLevelUp` quests; 2,778,700 EXP).
 pub(crate) const UNLOCK_ALL_DISPLAY_LEVEL: u16 = 585;
 pub(crate) const UNLOCK_ALL_DISPLAY_EXP: u64 = 2_778_700;
-use crate::accounts::{STANDARD_BAG_PAGES, bag_pages_for_key};
-/// MyPage bag page capacity (`8 * bag_pages` slots in `CA.exe` `0x11CF490`):
+use crate::accounts::{STANDARD_BAG_PAGES, bag_pages_for_key, ext_slots_for_key};
+/// MyPage bag page capacity (`8 * bag_pages` slots in `CA.exe` `0x11CF490`)
+/// and equip-extension corners (`0..=4`, `4 * ext_slots + 8` slots in `0x1180380`):
 /// Unlock All expands capacity without granting any items.
-use kr_wire::kr00967::f4_shop_mypage::{MAX_BAG_PAGES as UNLOCK_ALL_BAG_PAGES, bag_page_increment};
+use kr_wire::kr00967::f4_shop_mypage::{
+    MAX_BAG_PAGES as UNLOCK_ALL_BAG_PAGES, MAX_EXT_SLOTS as UNLOCK_ALL_EXT_SLOTS,
+    bag_page_increment, ext_slot_increment,
+};
 
 #[inline]
 pub(crate) fn display_lucci_u32(raw: u32, unlock_all: bool) -> u32 {
@@ -3716,6 +3720,11 @@ pub(crate) fn effective_bag_pages(unlock_all: bool) -> u16 {
     } else {
         STANDARD_BAG_PAGES
     }
+}
+
+#[inline]
+pub(crate) fn effective_ext_slots(unlock_all: bool) -> u8 {
+    if unlock_all { UNLOCK_ALL_EXT_SLOTS } else { 0 }
 }
 
 pub(super) async fn emit_lucci_135(
@@ -4027,32 +4036,37 @@ pub(super) async fn current_account_profile_fields(
     (level, lucci)
 }
 
-async fn player_bag_pages(resources: &Resources, player: i64) -> u16 {
+async fn player_bag_capacity(resources: &Resources, player: i64) -> (u16, u8) {
     if !resources.is_unlock_all()
         && let Some(service) = resources.account_service.as_ref()
     {
         return service
             .bag_pages(player)
             .await
-            .unwrap_or(STANDARD_BAG_PAGES);
+            .unwrap_or((STANDARD_BAG_PAGES, 0));
     }
-    effective_bag_pages(resources.is_unlock_all())
+    let unlock_all = resources.is_unlock_all();
+    (
+        effective_bag_pages(unlock_all),
+        effective_ext_slots(unlock_all),
+    )
 }
 
 async fn current_account_local_profile_fields(
     driver: &Driver,
     resources: &Resources,
-) -> Vec<(u16, u32, u16)> {
+) -> Vec<(u16, u32, u16, u8)> {
     let authorities = driver.authorities();
     let unlock_all = resources.is_unlock_all();
     let bag_pages = effective_bag_pages(unlock_all);
+    let ext_slots = effective_ext_slots(unlock_all);
     let default_level = display_level_u16(1, unlock_all);
     let default_lucci = display_lucci_u32(0, unlock_all);
     if authorities.is_empty() {
-        return vec![(default_level, default_lucci, bag_pages)];
+        return vec![(default_level, default_lucci, bag_pages, ext_slots)];
     }
     let Some(service) = resources.account_service.as_ref() else {
-        return vec![(default_level, default_lucci, bag_pages); authorities.len()];
+        return vec![(default_level, default_lucci, bag_pages, ext_slots); authorities.len()];
     };
     let mut rows = Vec::with_capacity(authorities.len());
     for authority in authorities {
@@ -4070,7 +4084,8 @@ async fn current_account_local_profile_fields(
             }
             Err(_) => (default_level, default_lucci),
         };
-        rows.push((level, lucci, player_bag_pages(resources, player_id).await));
+        let (pages, ext) = player_bag_capacity(resources, player_id).await;
+        rows.push((level, lucci, pages, ext));
     }
     rows
 }
@@ -4091,10 +4106,11 @@ pub(super) async fn emit_f4_profile_23(
     }
     if resources.allow_f4_shop_521_746 || resources.player_full_game_mode {
         let players = current_account_local_profile_fields(driver, resources).await;
-        let (level, lucci, bag_pages) = players.first().copied().unwrap_or((
+        let (level, lucci, bag_pages, ext_slots) = players.first().copied().unwrap_or((
             1,
             0,
             kr_wire::kr00967::f4_shop_mypage::DEFAULT_PROFILE_23_BAG_PAGES,
+            kr_wire::kr00967::f4_shop_mypage::DEFAULT_PROFILE_23_EXT_SLOTS,
         ));
         let body = kr_wire::kr00967::f4_shop_mypage::encode_profile_23_local_players(&players)?;
         driver.lobby_reply(lane, send, 23, &body).await?;
@@ -4106,6 +4122,7 @@ pub(super) async fn emit_f4_profile_23(
             "level": level,
             "lucci": lucci,
             "bag_pages": bag_pages,
+            "ext_slots": ext_slots,
         }));
         return Ok(());
     }
@@ -4131,10 +4148,11 @@ async fn emit_f4_shop_profile_23(
         return Ok(());
     }
     let players = current_account_local_profile_fields(driver, resources).await;
-    let (level, lucci, bag_pages) = players.first().copied().unwrap_or((
+    let (level, lucci, bag_pages, ext_slots) = players.first().copied().unwrap_or((
         1,
         0,
         kr_wire::kr00967::f4_shop_mypage::DEFAULT_PROFILE_23_BAG_PAGES,
+        kr_wire::kr00967::f4_shop_mypage::DEFAULT_PROFILE_23_EXT_SLOTS,
     ));
     let body = kr_wire::kr00967::f4_shop_mypage::encode_profile_23_local_players(&players)?;
     driver.lobby_reply(lane, send, 23, &body).await?;
@@ -4146,6 +4164,7 @@ async fn emit_f4_shop_profile_23(
         "level": level,
         "lucci": lucci,
         "bag_pages": bag_pages,
+        "ext_slots": ext_slots,
     }));
     Ok(())
 }

@@ -306,7 +306,7 @@ pub(super) enum EconomyReply {
     PeerProfile(Option<PeerProfileSummary>),
     Ledger(Vec<LedgerEntry>),
     Inventory(Vec<InventoryItem>),
-    BagPages(u16),
+    BagPages(u16, u8),
     Equipped(Vec<EquippedItem>),
     Usable(Vec<UsableItem>),
     Purchase(Box<PurchaseReceipt>),
@@ -348,9 +348,10 @@ pub(super) fn execute(
         EconomyRequest::Ledger(player, limit) => {
             EconomyReply::Ledger(store.list_ledger(player, limit)?)
         }
-        EconomyRequest::BagPages(player) => {
-            EconomyReply::BagPages(store.native_bag_pages(player, now)?)
-        }
+        EconomyRequest::BagPages(player) => EconomyReply::BagPages(
+            store.native_bag_pages(player, now)?,
+            store.native_ext_slots(player, now)?,
+        ),
         EconomyRequest::Inventory(player) => {
             EconomyReply::Inventory(store.list_inventory(player, now)?)
         }
@@ -689,12 +690,12 @@ impl AccountService {
             _ => Err(Error::WorkerFault),
         }
     }
-    pub(crate) async fn bag_pages(&self, player_id: i64) -> Result<u16> {
+    pub(crate) async fn bag_pages(&self, player_id: i64) -> Result<(u16, u8)> {
         match self
             .call(player_id, EconomyRequest::BagPages(player_id))
             .await?
         {
-            EconomyReply::BagPages(pages) => Ok(pages),
+            EconomyReply::BagPages(pages, ext_slots) => Ok((pages, ext_slots)),
             _ => Err(Error::WorkerFault),
         }
     }

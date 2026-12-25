@@ -2025,8 +2025,8 @@ pub mod kr_sysitem_map;
 pub use kr_sysitem_map::lookup_recovered_sysitem;
 mod stock_items;
 pub use stock_items::{
-    MAX_BAG_PAGES, bag_page_increment, parse_fxstock_sysitems, parse_fxstock_sysitems_with_tabs,
-    stock_bomb_index,
+    MAX_BAG_PAGES, MAX_EXT_SLOTS, bag_page_increment, ext_slot_increment, parse_fxstock_sysitems,
+    parse_fxstock_sysitems_with_tabs, stock_bomb_index,
 };
 
 pub const BOMB_SLOTS_S2C: u32 = 654;
@@ -2244,16 +2244,18 @@ pub fn encode_shop_categories_675(entries: &[(u32, u32, &[u8])]) -> io::Result<V
 }
 
 /// Default `bag_pages` (`5` pages = `40` slots in `sub_1184490 = 8 * bag_pages`)
+/// and `ext_slots` (`0` unlocked 2x2 corners around the character, max `4`)
 /// for S->C 23 (`0x13E4100`).
 pub const DEFAULT_PROFILE_23_BAG_PAGES: u16 = 5;
+pub const DEFAULT_PROFILE_23_EXT_SLOTS: u8 = 0;
 
 /// S->C 23 (`0xD6F100` -> `0x13E4100`) local-player profile payload for 1P or 2P split-keyboard.
 ///
 /// Populates `sub_13E4790(i, level)`, `sub_13E5070(i, 1)` (Lucci cap tier),
-/// `sub_13E4950(i, lucci)`, and `sub_13E4FD0(i, bag_pages)` for every local slot
-/// `i in 0..players.len()` so both `sub_1220360` channel-level checks (for 2P room
-/// create/join!) and `CShopBuyDlg` gates pass cleanly.
-pub fn encode_profile_23_local_players(players: &[(u16, u32, u16)]) -> io::Result<Vec<u8>> {
+/// `sub_13E4950(i, lucci)`, `sub_13E4FD0(i, bag_pages)`, and `sub_13E5020(i, ext_slots)`
+/// for every local slot `i in 0..players.len()` so both `sub_1220360` channel-level
+/// checks (for 2P room create/join!) and `CShopBuyDlg` / MyPage slot gates pass cleanly.
+pub fn encode_profile_23_local_players(players: &[(u16, u32, u16, u8)]) -> io::Result<Vec<u8>> {
     if !(1..=2).contains(&players.len()) {
         return Err(io::Error::other("unsupported S->C 23 local player count"));
     }
@@ -2261,7 +2263,7 @@ pub fn encode_profile_23_local_players(players: &[(u16, u32, u16)]) -> io::Resul
     out.u8(0)?; // v34 = regular mode
     out.u8(players.len() as u8)?; // v55 = local player count (1 or 2)
 
-    for &(level, lucci, bag_pages) in players {
+    for &(level, lucci, bag_pages, ext_slots) in players {
         // Per-player record i (exact reader order in 0x13E4100)
         out.u16(level)?; // sub_13E4790(i, level)
         out.u8(2)?; // sub_13E2380 (matches S->C 62 flags value 2; 0 blocks Lobby chat at 0x12753CC)
@@ -2277,7 +2279,7 @@ pub fn encode_profile_23_local_players(players: &[(u16, u32, u16)]) -> io::Resul
         out.u32(0)?; // sub_13E3EB0
         out.u8(0)?; // sub_13E52A0
         out.u16(bag_pages)?; // sub_13E4FD0 (bag_pages; 8 * bag_pages slots)
-        out.u8(0)?; // sub_13E5020
+        out.u8(ext_slots.min(MAX_EXT_SLOTS))?; // sub_13E5020 (0..=4 corner 2x2 clusters)
         out.string(b"")?; // sub_13E5490 (+76)
         out.u8(0)?; // sub_13E5550
         out.u8(0)?; // sub_13E5590
@@ -2312,14 +2314,16 @@ pub fn encode_profile_23_local_players(players: &[(u16, u32, u16)]) -> io::Resul
 /// S->C 23 (`0xD6F100` -> `0x13E4100`) single local-player profile payload.
 ///
 /// Populates `sub_13E4790(0, level)`, `sub_13E5070(0, 1)` (Lucci cap tier),
-/// `sub_13E4950(0, lucci)`, and `sub_13E4FD0(0, bag_pages)` so `CShopBuyDlg`
-/// level and bag-capacity (`8 * bag_pages`) gates pass without synthetic hooks.
+/// `sub_13E4950(0, lucci)`, `sub_13E4FD0(0, bag_pages)`, and `sub_13E5020(0, ext_slots)`
+/// so `CShopBuyDlg` level, bag-capacity (`8 * bag_pages`), and equip-extension
+/// (`8 + 4 * ext_slots`) gates pass without synthetic hooks.
 pub fn encode_profile_23_single_player(
     level: u16,
     lucci: u32,
     bag_pages: u16,
+    ext_slots: u8,
 ) -> io::Result<Vec<u8>> {
-    encode_profile_23_local_players(&[(level, lucci, bag_pages)])
+    encode_profile_23_local_players(&[(level, lucci, bag_pages, ext_slots)])
 }
 
 /// Win32 `SYSTEMTIME` wire layout (`8 x u16` little-endian) for S->C 564 (`TimeMgr::SetServerTime`).
