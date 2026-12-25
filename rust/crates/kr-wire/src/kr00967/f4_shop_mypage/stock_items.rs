@@ -531,9 +531,10 @@ fn reviewed_chardeco_rows_keep_motionblur_wing_and_glasses_layers() {
         infer_sysitem_fields(12, 10_007, b"Item/MotionBlur", b"", 0, [2, 9]),
         (0, 8, 0)
     );
+    // `702` (`천사날개` Angel Wings) resolves to Golden-verified `(0, 4, 3)` (`CharDeco_E0003`).
     assert_eq!(
         infer_sysitem_fields(12, 702, b"Item/CharDeco", b"", 0, [2, 7]),
-        (0, 4, 1)
+        (0, 4, 3)
     );
     assert_eq!(
         infer_sysitem_fields(12, 150_383, b"Item/CharDeco_A0001", b"", 0, [2, 4]),

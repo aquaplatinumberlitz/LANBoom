@@ -72,6 +72,33 @@ APPROVED_EMOTION_OVERRIDES = {
     iid: (0, 2, 1, 'Icon/Emotion_C001icon')
     for iid in range(375, 383)
 }
+
+# Visually verified 1-to-1 CharDeco_E (tab 2/7 wings/vehicles/backpacks)
+# cross-checked directly against Golden `03_Character_07_Wings/001..010`
+# and local KR 00967 `CharTE.idx`. These 20 items are absent from
+# `ca_items_compl.sql` so they are appended directly into the recovered map.
+GOLDEN_WING_OVERRIDES = {
+    702:    (0, 4, 3,  'Icon/CharDeco_E0003icon'),  # 천사날개 (Golden 001)
+    703:    (0, 4, 4,  'Icon/CharDeco_E0004icon'),  # 악마날개 (Golden 001)
+    793:    (0, 4, 12, 'Icon/CharDeco_E0012icon'),  # 웨딩 리본 (Golden 001)
+    35096:  (0, 4, 23, 'Icon/CharDeco_E0023icon'),  # 상급천사 날개 (Golden 002)
+    35077:  (0, 4, 24, 'Icon/CharDeco_E0024icon'),  # 루시퍼날개 (Golden 002)
+    35397:  (0, 4, 28, 'Icon/CharDeco_E0028icon'),  # 무지개날개 (Golden 003)
+    35382:  (0, 4, 29, 'Icon/CharDeco_E0029icon'),  # 따끈따끈냄비 (Golden 003)
+    35324:  (0, 4, 30, 'Icon/CharDeco_E0030icon'),  # 꼬마 스쿠터 (Golden 002)
+    35819:  (0, 4, 33, 'Icon/CharDeco_E0033icon'),  # 불꽃날개 (Golden 003/004)
+    35910:  (0, 4, 37, 'Icon/CharDeco_E0037icon'),  # 초록엘프날개 (Golden 004)
+    150013: (0, 4, 38, 'Icon/CharDeco_E0038icon'),  # 대왕문어 대포 (Golden 007)
+    36032:  (0, 4, 44, 'Icon/CharDeco_E0044icon'),  # 다크나이트날개 (Golden 005)
+    36193:  (0, 4, 48, 'Icon/CharDeco_E0048icon'),  # 블랙 샷건 (Golden 005)
+    36247:  (0, 4, 51, 'Icon/CharDeco_E0051icon'),  # 클래식 스쿠터 (Golden 006)
+    150203: (0, 4, 66, 'Icon/CharDeco_E0066icon'),  # 포르새 터보 (Golden 008)
+    150325: (0, 4, 67, 'Icon/CharDeco_E0067icon'),  # 크리스탈 날개 (Golden 008)
+    150399: (0, 4, 69, 'Icon/CharDeco_E0069icon'),  # 반짝별구름 (Golden 008/009)
+    150585: (0, 4, 75, 'Icon/CharDeco_E0075icon'),  # 데스스피어 날개 (Golden 009)
+    150570: (0, 4, 76, 'Icon/CharDeco_E0076icon'),  # 배트카 (Golden 009/010)
+    150810: (0, 4, 81, 'Icon/CharDeco_E0081icon'),  # 골든 페어리 날개 (Golden 010)
+}
 SLOT_CATE_TO_CODE = {
     '배경': 1,
     '깃발': 4,
@@ -426,6 +453,18 @@ def main() -> int:
             sp_out = args.sheets / f'recovered_t{tp}.png'
             sheet.convert('RGB').save(sp_out)
             print(f'  saved audit sheet {sp_out}', flush=True)
+
+    # Append Golden-verified wing/vehicle overrides (absent from ca_items_compl.sql)
+    have_pairs = {(tp, iid) for iid, tp, *_ in recovered}
+    wing_added = 0
+    for iid, (f56, f68, f80, entry) in sorted(GOLDEN_WING_OVERRIDES.items()):
+        if (12, iid) not in have_pairs:
+            recovered.append((iid, 12, f56, f68, f80, entry, 0.0, 1.0, '날개', False))
+            have_pairs.add((12, iid))
+            wing_added += 1
+    if wing_added:
+        stats[12]['golden_wings_added'] = wing_added
+        print(f'Appended {wing_added} Golden-verified tab 2/7 wing/vehicle entries', flush=True)
 
     # Sort deterministically by (item_type, item_id)
     recovered.sort(key=lambda x: (x[1], x[0]))

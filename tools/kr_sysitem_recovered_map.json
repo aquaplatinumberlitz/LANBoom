@@ -8,7 +8,8 @@
     "12": {
       "targets": 309,
       "matched": 305,
-      "pct": 98.7
+      "pct": 98.7,
+      "golden_wings_added": 20
     },
     "19": {
       "targets": 920,
@@ -26,7 +27,7 @@
       "pct": 100.0
     }
   },
-  "total_matched": 2752,
+  "total_matched": 2772,
   "entries": [
     {
       "item_id": 79,
@@ -1562,7 +1563,7 @@
       "mae": 0.0,
       "iou": 1.0,
       "cate1": "이모션",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 376,
@@ -1574,7 +1575,7 @@
       "mae": 0.0,
       "iou": 1.0,
       "cate1": "이모션",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 377,
@@ -1586,7 +1587,7 @@
       "mae": 0.0,
       "iou": 1.0,
       "cate1": "이모션",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 378,
@@ -1598,7 +1599,7 @@
       "mae": 0.0,
       "iou": 1.0,
       "cate1": "이모션",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 379,
@@ -1610,7 +1611,7 @@
       "mae": 0.0,
       "iou": 1.0,
       "cate1": "이모션",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 380,
@@ -1622,7 +1623,7 @@
       "mae": 0.0,
       "iou": 1.0,
       "cate1": "이모션",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 381,
@@ -1634,7 +1635,7 @@
       "mae": 0.0,
       "iou": 1.0,
       "cate1": "이모션",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 382,
@@ -1646,7 +1647,7 @@
       "mae": 0.0,
       "iou": 1.0,
       "cate1": "이모션",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 389,
@@ -16829,6 +16830,30 @@
       "hidden": false
     },
     {
+      "item_id": 702,
+      "item_type": 12,
+      "field_56": 0,
+      "field_68": 4,
+      "field_80": 3,
+      "icon": "Icon/CharDeco_E0003icon",
+      "mae": 0.0,
+      "iou": 1.0,
+      "cate1": "날개",
+      "hidden": false
+    },
+    {
+      "item_id": 703,
+      "item_type": 12,
+      "field_56": 0,
+      "field_68": 4,
+      "field_80": 4,
+      "icon": "Icon/CharDeco_E0004icon",
+      "mae": 0.0,
+      "iou": 1.0,
+      "cate1": "날개",
+      "hidden": false
+    },
+    {
       "item_id": 708,
       "item_type": 12,
       "field_56": 0,
@@ -16994,6 +17019,18 @@
       "mae": 2.15,
       "iou": 1.0,
       "cate1": "모자",
+      "hidden": false
+    },
+    {
+      "item_id": 793,
+      "item_type": 12,
+      "field_56": 0,
+      "field_68": 4,
+      "field_80": 12,
+      "icon": "Icon/CharDeco_E0012icon",
+      "mae": 0.0,
+      "iou": 1.0,
+      "cate1": "날개",
       "hidden": false
     },
     {
@@ -17633,6 +17670,18 @@
       "hidden": false
     },
     {
+      "item_id": 35077,
+      "item_type": 12,
+      "field_56": 0,
+      "field_68": 4,
+      "field_80": 24,
+      "icon": "Icon/CharDeco_E0024icon",
+      "mae": 0.0,
+      "iou": 1.0,
+      "cate1": "날개",
+      "hidden": false
+    },
+    {
       "item_id": 35081,
       "item_type": 12,
       "field_56": 0,
@@ -17642,6 +17691,18 @@
       "mae": 1.43,
       "iou": 1.0,
       "cate1": "모자",
+      "hidden": false
+    },
+    {
+      "item_id": 35096,
+      "item_type": 12,
+      "field_56": 0,
+      "field_68": 4,
+      "field_80": 23,
+      "icon": "Icon/CharDeco_E0023icon",
+      "mae": 0.0,
+      "iou": 1.0,
+      "cate1": "날개",
       "hidden": false
     },
     {
@@ -17849,6 +17910,18 @@
       "hidden": false
     },
     {
+      "item_id": 35324,
+      "item_type": 12,
+      "field_56": 0,
+      "field_68": 4,
+      "field_80": 30,
+      "icon": "Icon/CharDeco_E0030icon",
+      "mae": 0.0,
+      "iou": 1.0,
+      "cate1": "날개",
+      "hidden": false
+    },
+    {
       "item_id": 35348,
       "item_type": 12,
       "field_56": 0,
@@ -17870,6 +17943,30 @@
       "mae": 3.12,
       "iou": 1.0,
       "cate1": "모자",
+      "hidden": false
+    },
+    {
+      "item_id": 35382,
+      "item_type": 12,
+      "field_56": 0,
+      "field_68": 4,
+      "field_80": 29,
+      "icon": "Icon/CharDeco_E0029icon",
+      "mae": 0.0,
+      "iou": 1.0,
+      "cate1": "날개",
+      "hidden": false
+    },
+    {
+      "item_id": 35397,
+      "item_type": 12,
+      "field_56": 0,
+      "field_68": 4,
+      "field_80": 28,
+      "icon": "Icon/CharDeco_E0028icon",
+      "mae": 0.0,
+      "iou": 1.0,
+      "cate1": "날개",
       "hidden": false
     },
     {
@@ -18293,6 +18390,18 @@
       "hidden": false
     },
     {
+      "item_id": 35819,
+      "item_type": 12,
+      "field_56": 0,
+      "field_68": 4,
+      "field_80": 33,
+      "icon": "Icon/CharDeco_E0033icon",
+      "mae": 0.0,
+      "iou": 1.0,
+      "cate1": "날개",
+      "hidden": false
+    },
+    {
       "item_id": 35822,
       "item_type": 12,
       "field_56": 0,
@@ -18338,6 +18447,18 @@
       "mae": 2.42,
       "iou": 1.0,
       "cate1": "모자",
+      "hidden": false
+    },
+    {
+      "item_id": 35910,
+      "item_type": 12,
+      "field_56": 0,
+      "field_68": 4,
+      "field_80": 37,
+      "icon": "Icon/CharDeco_E0037icon",
+      "mae": 0.0,
+      "iou": 1.0,
+      "cate1": "날개",
       "hidden": false
     },
     {
@@ -18458,6 +18579,18 @@
       "mae": 2.07,
       "iou": 1.0,
       "cate1": "모자",
+      "hidden": false
+    },
+    {
+      "item_id": 36032,
+      "item_type": 12,
+      "field_56": 0,
+      "field_68": 4,
+      "field_80": 44,
+      "icon": "Icon/CharDeco_E0044icon",
+      "mae": 0.0,
+      "iou": 1.0,
+      "cate1": "날개",
       "hidden": false
     },
     {
@@ -18605,6 +18738,18 @@
       "hidden": false
     },
     {
+      "item_id": 36193,
+      "item_type": 12,
+      "field_56": 0,
+      "field_68": 4,
+      "field_80": 48,
+      "icon": "Icon/CharDeco_E0048icon",
+      "mae": 0.0,
+      "iou": 1.0,
+      "cate1": "날개",
+      "hidden": false
+    },
+    {
       "item_id": 36200,
       "item_type": 12,
       "field_56": 0,
@@ -18638,6 +18783,18 @@
       "mae": 2.34,
       "iou": 1.0,
       "cate1": "특수효과",
+      "hidden": false
+    },
+    {
+      "item_id": 36247,
+      "item_type": 12,
+      "field_56": 0,
+      "field_68": 4,
+      "field_80": 51,
+      "icon": "Icon/CharDeco_E0051icon",
+      "mae": 0.0,
+      "iou": 1.0,
+      "cate1": "날개",
       "hidden": false
     },
     {
@@ -18713,6 +18870,18 @@
       "hidden": false
     },
     {
+      "item_id": 150013,
+      "item_type": 12,
+      "field_56": 0,
+      "field_68": 4,
+      "field_80": 38,
+      "icon": "Icon/CharDeco_E0038icon",
+      "mae": 0.0,
+      "iou": 1.0,
+      "cate1": "날개",
+      "hidden": false
+    },
+    {
       "item_id": 150078,
       "item_type": 12,
       "field_56": 0,
@@ -18737,6 +18906,18 @@
       "hidden": false
     },
     {
+      "item_id": 150203,
+      "item_type": 12,
+      "field_56": 0,
+      "field_68": 4,
+      "field_80": 66,
+      "icon": "Icon/CharDeco_E0066icon",
+      "mae": 0.0,
+      "iou": 1.0,
+      "cate1": "날개",
+      "hidden": false
+    },
+    {
       "item_id": 150213,
       "item_type": 12,
       "field_56": 0,
@@ -18758,6 +18939,18 @@
       "mae": 1.74,
       "iou": 1.0,
       "cate1": "샤샤샥",
+      "hidden": false
+    },
+    {
+      "item_id": 150325,
+      "item_type": 12,
+      "field_56": 0,
+      "field_68": 4,
+      "field_80": 67,
+      "icon": "Icon/CharDeco_E0067icon",
+      "mae": 0.0,
+      "iou": 1.0,
+      "cate1": "날개",
       "hidden": false
     },
     {
@@ -18797,6 +18990,18 @@
       "hidden": false
     },
     {
+      "item_id": 150399,
+      "item_type": 12,
+      "field_56": 0,
+      "field_68": 4,
+      "field_80": 69,
+      "icon": "Icon/CharDeco_E0069icon",
+      "mae": 0.0,
+      "iou": 1.0,
+      "cate1": "날개",
+      "hidden": false
+    },
+    {
       "item_id": 150520,
       "item_type": 12,
       "field_56": 0,
@@ -18809,6 +19014,18 @@
       "hidden": false
     },
     {
+      "item_id": 150570,
+      "item_type": 12,
+      "field_56": 0,
+      "field_68": 4,
+      "field_80": 76,
+      "icon": "Icon/CharDeco_E0076icon",
+      "mae": 0.0,
+      "iou": 1.0,
+      "cate1": "날개",
+      "hidden": false
+    },
+    {
       "item_id": 150584,
       "item_type": 12,
       "field_56": 0,
@@ -18818,6 +19035,18 @@
       "mae": 2.3,
       "iou": 1.0,
       "cate1": "특수효과",
+      "hidden": false
+    },
+    {
+      "item_id": 150585,
+      "item_type": 12,
+      "field_56": 0,
+      "field_68": 4,
+      "field_80": 75,
+      "icon": "Icon/CharDeco_E0075icon",
+      "mae": 0.0,
+      "iou": 1.0,
+      "cate1": "날개",
       "hidden": false
     },
     {
@@ -18842,6 +19071,18 @@
       "mae": 2.48,
       "iou": 1.0,
       "cate1": "특수효과",
+      "hidden": false
+    },
+    {
+      "item_id": 150810,
+      "item_type": 12,
+      "field_56": 0,
+      "field_68": 4,
+      "field_80": 81,
+      "icon": "Icon/CharDeco_E0081icon",
+      "mae": 0.0,
+      "iou": 1.0,
+      "cate1": "날개",
       "hidden": false
     },
     {
@@ -19550,7 +19791,7 @@
       "mae": 0.0,
       "iou": 1.0,
       "cate1": "샤샤샥",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 152738,
@@ -19658,7 +19899,7 @@
       "mae": 0.0,
       "iou": 1.0,
       "cate1": "샤샤샥",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 152771,
@@ -19682,7 +19923,7 @@
       "mae": 0.0,
       "iou": 1.0,
       "cate1": "샤샤샥",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 152848,
@@ -19850,7 +20091,7 @@
       "mae": 0.0,
       "iou": 1.0,
       "cate1": "샤샤샥",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 153090,
@@ -22034,7 +22275,7 @@
       "mae": 3.66,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 25003,
@@ -22070,7 +22311,7 @@
       "mae": 1.94,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 25006,
@@ -22106,7 +22347,7 @@
       "mae": 2.04,
       "iou": 1.0,
       "cate1": "가발",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 25009,
@@ -22142,7 +22383,7 @@
       "mae": 1.88,
       "iou": 1.0,
       "cate1": "모자",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 25012,
@@ -22154,7 +22395,7 @@
       "mae": 2.22,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 25013,
@@ -22166,7 +22407,7 @@
       "mae": 1.92,
       "iou": 1.0,
       "cate1": "가방",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 25014,
@@ -22178,7 +22419,7 @@
       "mae": 2.19,
       "iou": 1.0,
       "cate1": "모자",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 25015,
@@ -22190,7 +22431,7 @@
       "mae": 2.48,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 25016,
@@ -22238,7 +22479,7 @@
       "mae": 2.42,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 25020,
@@ -22262,7 +22503,7 @@
       "mae": 2.13,
       "iou": 1.0,
       "cate1": "가방",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 25022,
@@ -22274,7 +22515,7 @@
       "mae": 1.82,
       "iou": 1.0,
       "cate1": "가방",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 25023,
@@ -22334,7 +22575,7 @@
       "mae": 1.92,
       "iou": 1.0,
       "cate1": "모자",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 25028,
@@ -22358,7 +22599,7 @@
       "mae": 2.47,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 25030,
@@ -22370,7 +22611,7 @@
       "mae": 1.82,
       "iou": 1.0,
       "cate1": "가방",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 25031,
@@ -22382,7 +22623,7 @@
       "mae": 1.49,
       "iou": 1.0,
       "cate1": "가발",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 25032,
@@ -22466,7 +22707,7 @@
       "mae": 2.36,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 25039,
@@ -22478,7 +22719,7 @@
       "mae": 2.03,
       "iou": 1.0,
       "cate1": "가발",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 25040,
@@ -22502,7 +22743,7 @@
       "mae": 1.79,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 25042,
@@ -22550,7 +22791,7 @@
       "mae": 2.55,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 25046,
@@ -22574,7 +22815,7 @@
       "mae": 2.36,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 25048,
@@ -22670,7 +22911,7 @@
       "mae": 2.08,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 25056,
@@ -22802,7 +23043,7 @@
       "mae": 1.58,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31003,
@@ -22814,7 +23055,7 @@
       "mae": 2.01,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31004,
@@ -22826,7 +23067,7 @@
       "mae": 1.36,
       "iou": 1.0,
       "cate1": "가방",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31005,
@@ -22850,7 +23091,7 @@
       "mae": 2.38,
       "iou": 1.0,
       "cate1": "가발",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31007,
@@ -22862,7 +23103,7 @@
       "mae": 1.92,
       "iou": 1.0,
       "cate1": "모자",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31008,
@@ -22874,7 +23115,7 @@
       "mae": 1.73,
       "iou": 1.0,
       "cate1": "모자",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31009,
@@ -22886,7 +23127,7 @@
       "mae": 1.42,
       "iou": 1.0,
       "cate1": "모자",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31010,
@@ -22898,7 +23139,7 @@
       "mae": 2.4,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31011,
@@ -22934,7 +23175,7 @@
       "mae": 1.67,
       "iou": 1.0,
       "cate1": "가방",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31014,
@@ -22946,7 +23187,7 @@
       "mae": 1.74,
       "iou": 1.0,
       "cate1": "가발",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31017,
@@ -22994,7 +23235,7 @@
       "mae": 1.88,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31021,
@@ -23006,7 +23247,7 @@
       "mae": 1.36,
       "iou": 1.0,
       "cate1": "가발",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31022,
@@ -23018,7 +23259,7 @@
       "mae": 2.25,
       "iou": 1.0,
       "cate1": "모자",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31023,
@@ -23030,7 +23271,7 @@
       "mae": 1.84,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31024,
@@ -23090,7 +23331,7 @@
       "mae": 1.72,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31029,
@@ -23294,7 +23535,7 @@
       "mae": 2.28,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31057,
@@ -23342,7 +23583,7 @@
       "mae": 2.11,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31061,
@@ -23390,7 +23631,7 @@
       "mae": 1.82,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31065,
@@ -23426,7 +23667,7 @@
       "mae": 1.74,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31068,
@@ -23474,7 +23715,7 @@
       "mae": 2.17,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31078,
@@ -23558,7 +23799,7 @@
       "mae": 3.01,
       "iou": 1.0,
       "cate1": "모자",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31093,
@@ -23570,7 +23811,7 @@
       "mae": 2.89,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31094,
@@ -23582,7 +23823,7 @@
       "mae": 1.72,
       "iou": 1.0,
       "cate1": "가방",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31095,
@@ -23594,7 +23835,7 @@
       "mae": 1.94,
       "iou": 1.0,
       "cate1": "모자",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31096,
@@ -23690,7 +23931,7 @@
       "mae": 1.37,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31134,
@@ -23702,7 +23943,7 @@
       "mae": 1.57,
       "iou": 1.0,
       "cate1": "모자",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 31137,
@@ -23954,7 +24195,7 @@
       "mae": 2.25,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 35060,
@@ -24194,7 +24435,7 @@
       "mae": 2.45,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 35117,
@@ -25130,7 +25371,7 @@
       "mae": 1.67,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 35394,
@@ -25154,7 +25395,7 @@
       "mae": 1.8,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 35416,
@@ -26150,7 +26391,7 @@
       "mae": 2.27,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 35868,
@@ -26270,7 +26511,7 @@
       "mae": 2.52,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 35898,
@@ -26282,7 +26523,7 @@
       "mae": 1.7,
       "iou": 1.0,
       "cate1": "가방",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 35901,
@@ -27266,7 +27507,7 @@
       "mae": 1.24,
       "iou": 1.0,
       "cate1": "의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 36223,
@@ -32234,7 +32475,7 @@
       "mae": 2.74,
       "iou": 1.0,
       "cate1": "세트의상",
-      "hidden": true
+      "hidden": false
     },
     {
       "item_id": 153048,
