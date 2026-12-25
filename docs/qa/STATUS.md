@@ -10,7 +10,7 @@
 | **Tổng** | **207** | **196** | **203** | **202** | **1** | **2** | **0** | **2** |
 
 Invariant kiểm tra từ `tools/qa/inventory.py`: `103+93+11=207`,
-`202+1+2+0+2=207` và `203=202+1` (`reports=2243`, `recipe=196`). Toàn bộ
+`202+1+2+0+2=207` và `203=202+1` (`reports=2251`, `recipe=196`). Toàn bộ
 **103/103 P0** và **11/11 P2** đều `PASS`; registry hiện còn **1 FAIL**.
 Theo chỉ đạo chủ dự án về ROI, `PVE-HERO` và `VISUAL` được loại khỏi registry
 QA hiện hành; raw evidence và lịch sử Git vẫn giữ nguyên. Có **5 ID mở**:
@@ -30,6 +30,37 @@ QA hiện hành; raw evidence và lịch sử Git vẫn giữ nguyên. Có **5 I
   chạy được bounded movement/bomb nhưng chỉ phát bomb tick `S2C 159`; fixture
   pin objective authoritative `C2S 262`/`S2C 93`, cả hai đều vắng. Chưa có
   objective completion, score, winner, timeout hoặc reset.
+
+### GE-BUG-005 bounded full-game map-subset fixture and objective probe · `qa1225-f2-wriggle01-build-r11`, `qa1225-f2-wriggle01-objective-r11..r13` · 25/12/2026
+
+Đã tháo blocker đóng gói cụ thể bằng mở rộng QA-only cho `tools/kr_pack_export.py`,
+`tools/rust_service_package.py` và `tools/rust_package_runtime.py`: manifest
+full-game có thể pin `full_game_maps` (mặc định full catalog không đổi), yêu cầu
+ít nhất hai map, kiểm identity/hash hai lớp và truyền thứ tự vào `config.json`.
+Regression `tools/test_rust_service_package.py` pin round-trip subset. Bộ kiểm
+`tools.test_rust_service_package`, `tools.test_kr_pack_config` (73 tests) và
+`tools.test_run_qa` (79 tests) đều PASS.
+
+Archive subset `local/runs/qa1225-f2-wriggle01-build-r11/Wriggle01-full-game-subset-r1.tar.gz`
+SHA-256 `0241dbc77d7373306a4f342fd2f22ce3608ed38676a03fa7892125265b2a01a3`,
+manifest package SHA-256 `6d46ddb4e53cf3acc653ba3c47cf91d3ac0a45f383bde4926d1066fe92bff1ec`;
+pack-data identity `e4bc7dc56b8e449439a03bbc6ce24c20ccd17e5625b5c4ca4879bcae45902bf8`,
+thứ tự `Wriggle01`, `Clover01`. CATALOG Wine PASS (`2` map geometry,
+`8,165` stock).
+
+`r11` giữ BLOCKED vì archive root `package/` không được catalog verifier nhận;
+`r12` giữ BLOCKED vì outer `flock` đụng lock non-blocking do `Batch` tự giữ.
+`r13` chạy không outer lock: hai client vào trận Wriggle01, authoritative event
+`native_tls_room_map_selected` là code `1115`, movement/bomb sweep và reset về
+lobby hoàn tất. Raw `f2-Wriggle01-observation.json` SHA-256
+`a6504e85a3a1aaa0ff9b93653335a309eaf1617ec0aaaab7153aaf264ddae274`,
+report SHA-256 `93ccb2c6d8006efc1c5b3efa08fe5ba5f63b02b29845893bc5dad3584016abd9`;
+không có `C→S262` hoặc `S→C93`,
+`objective_event_count=0`, nên verdict vẫn **NOT TESTED**. Packet `159/175/180`,
+ảnh match hoặc room reset không thay thế objective completion/score/winner/
+timeout/reset oracle. Không retry cùng route khi chưa có capture/decoder objective
+authoritative mới; inventory giữ 207 ID, 196 recipe, 202 PASS / 1 FAIL /
+2 BLOCKED / 2 NOT TESTED, no release.
 
 ### GE-BUG-005 rebuilt full-game archive and bounded map-selection retries · `qa1225-f2-wriggle01-objective-r7..r8`, `qa1225-f2-cajj-wriggle07-objective-r1` · 25/12/2026
 

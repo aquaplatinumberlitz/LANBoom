@@ -2,9 +2,9 @@
   {
     "id": "GE-BUG-005",
     "status": "NOT TESTED",
-    "scope": "qa1224-f2-rabbit01-r3, qa1224-f2-hamster01-r3, qa1224-f2-cajj-wriggle07-r3, qa1224-f2-wriggle-objective-sweep-r4, qa1225-f2-wriggle01-objective-r1, qa1225-f2-wriggle01-objective-r2, qa1225-f2-wriggle01-objective-r7, qa1225-f2-wriggle01-objective-r8, qa1225-f2-cajj-wriggle07-objective-r1",
-    "reason": "The rebuilt full-game archive reached server ready after fixing the stale Start roster capacity, but r7 stopped before ready on the stale archive; r8 authoritative event selected Forest07 after the picker screenshot showed Wriggle01; the bounded CaJJ_Wriggle07 index-0 retry timed out before objective start. No objective completion, score, winner, timeout or reset oracle was exercised.",
-    "evidence": "local/runs/qa1225-f2-cajj-wriggle07-objective-r1/GE-BUG-005/1/events.json"
+    "scope": "qa1224-f2-rabbit01-r3, qa1224-f2-hamster01-r3, qa1224-f2-cajj-wriggle07-r3, qa1224-f2-wriggle-objective-sweep-r4, qa1225-f2-wriggle01-objective-r1, qa1225-f2-wriggle01-objective-r2, qa1225-f2-wriggle01-objective-r7, qa1225-f2-wriggle01-objective-r8, qa1225-f2-cajj-wriggle07-objective-r1, qa1225-f2-wriggle01-objective-r11, qa1225-f2-wriggle01-objective-r12, qa1225-f2-wriggle01-objective-r13",
+    "reason": "The QA-only full-game packaging extension now pins Wriggle01 at map index 0 with Clover01 as the second catalog choice. r11 stopped at catalog preflight because its archive root was package/; r12 stopped before Wine because an outer flock conflicted with Batch's own lock; both are preserved harness blockers. r13 reached the authoritative Wriggle01 selection, match start, movement/bomb sweep and clean reset, but emitted no C2S 262 or S2C 93 objective event. No objective completion, score, winner, timeout or reset oracle was exercised, so the case remains NOT TESTED.",
+    "evidence": "local/runs/qa1225-f2-wriggle01-objective-r13/GE-BUG-005/1/f2-Wriggle01-observation.json"
   },
   {
     "id": "ITEM-BOND-TRAP-RUNTIME",

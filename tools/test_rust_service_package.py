@@ -425,8 +425,9 @@ class PackageTests(unittest.TestCase):
         with (patch.dict(exporter.PACK_SHA256, pins, clear=True),
               patch.dict(exporter.TERRAIN_SEEDS, seeds, clear=True),
               patch.multiple(exporter, G1=MAPS, FULL_GAME_MAPS=selected)):
-            data = exporter.refresh_prebuilt(game, self.root / 'prebuilt', full_game=True)
-            self.assertEqual(exporter.full_game_maps(data), selected)
+            data = exporter.refresh_prebuilt(game, self.root / 'prebuilt', full_game=True,
+                                             full_game_maps=selected)
+            self.assertEqual(exporter.full_game_maps(data, selected_maps=selected), selected)
             with self.assertRaisesRegex(ValueError, 'Manifest cache'):
                 exporter.prebuilt(data)
             script = json.loads((data / 'Aqua01.json').read_bytes())
@@ -435,8 +436,10 @@ class PackageTests(unittest.TestCase):
             large = json.loads((data / 'BSBigVillage10.rules.json').read_bytes())['terrain']
             self.assertEqual((large['width'], large['height']), (19, 17))
             expected = build(fake_recipe(self.root / 'wire'), self.binaries, self.out,
-                             'x86_64-unknown-linux-gnu', pack_scope='full-game', pack_data=data)
+                             'x86_64-unknown-linux-gnu', pack_scope='full-game', pack_data=data,
+                             full_game_maps=selected)
             manifest = verify(self.out, expected)
+            self.assertEqual(manifest['full_game_maps'], list(selected))
             self.assertEqual(runtime.bundled_pack_data(self.out, manifest, 'full-game'), self.out / 'pack-data')
             (data / 'BSBigVillage10.rules.json').write_bytes(b'{}')
             with self.assertRaisesRegex(ValueError, 'sai hash'):

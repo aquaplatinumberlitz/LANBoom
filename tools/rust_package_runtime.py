@@ -455,7 +455,8 @@ def opt_in_pack_maps(manifest, args, scope, needs_pack):
     return selected
 
 
-def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=None, friends=False, s1=False,
+def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=None, full_game_maps=None,
+            friends=False, s1=False,
             economy_profile=None, emit_lucci_135=False, project_own291_level=False,
             emit_f4_profile_23: bool = False, allow_coop_single_team_start: bool | None = None,
             web_shop_bind=None, unlock_all=False, f4_extended_policy=None,
@@ -488,8 +489,8 @@ def prepare(root, state, cache=None, scope=None, f1_maps=None, *, opt_in_maps=No
     if scope == 'full-game':
         if cache is None:
             raise ValueError('full-game yêu cầu dữ liệu JSON đã xuất từ pack')
-        from kr_pack_export import full_game_maps
-        full_maps = full_game_maps(cache)
+        from kr_pack_export import full_game_maps as read_full_game_maps
+        full_maps = read_full_game_maps(cache, selected_maps=full_game_maps)
     state = private_state(root, state)
     launch_socket = state / 'launch.sock'
     config = json.loads((root / 'config.template.json').read_text(encoding='utf-8'))
@@ -694,7 +695,9 @@ def bundled_pack_data(root, manifest, scope):
         return None
     from kr_pack_export import prebuilt
     data = member(root, 'pack-data')
-    return prebuilt(data, full_game=True) if scope == 'full-game' else prebuilt(data)
+    selected = manifest.get('full_game_maps') if scope == 'full-game' else None
+    return (prebuilt(data, full_game=True, selected_maps=selected)
+            if scope == 'full-game' else prebuilt(data))
 
 
 def friends_pack(player, expected_sha256, pins):
@@ -772,12 +775,21 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
         scope = manifest.get('pack_scope')
         if scope is not None and scope not in (*PREBUILT_SCOPES, 'f1-a', *_OPT_IN_ADAPTERS):
             raise ValueError('Phạm vi pack trong gói không hợp lệ')
+        full_game_map_selection = manifest.get('full_game_maps') if scope == 'full-game' else None
+        if full_game_map_selection is not None and (
+                not isinstance(full_game_map_selection, list)
+                or not 2 <= len(full_game_map_selection) <= 1024
+                or len(set(full_game_map_selection)) != len(full_game_map_selection)
+                or any(not isinstance(name, str) for name in full_game_map_selection)):
+            raise ValueError('full_game_maps trong manifest không hợp lệ')
         needs_pack = scope is not None and args.command in ('export', 'run', 'prepare-friends', 'prepare-s1')
         opt_in_maps = opt_in_pack_maps(manifest, args, scope, needs_pack)
         export_options = ({'maps': opt_in_maps, _OPT_IN_ADAPTERS[scope]: True}
                           if needs_pack and opt_in_maps is not None else {})
         if needs_pack and scope == 'full-game':
             export_options = {'full_game': True}
+            if full_game_map_selection is not None:
+                export_options['full_game_maps'] = full_game_map_selection
         friends_sandbox = (args.command == 'prepare-friends'
                            and manifest.get('friends_unlock_all') is True)
         if allow_coop_single_team_start and args.command not in ('run', 'prepare-friends', 'prepare-s1'):
@@ -854,6 +866,7 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
                 if (cand_shop / 'fxstock0.ini').is_file():
                     s1_shop_dir = cand_shop
             runtime, out, _ = prepare(root, state, cache, scope, s1=True, opt_in_maps=opt_in_maps,
+                                      full_game_maps=full_game_map_selection,
                                       economy_profile=args.economy_profile,
                                       emit_lucci_135=args.emit_lucci_135,
                                       project_own291_level=args.project_own291_level,
@@ -937,6 +950,7 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
                                 and not any(link_or_reparse(p) for p in [cand_dir, *cand_dir.parents] if str(p))):
                             friends_fxdyn = cand_fxdyn
                 config, out, _ = prepare(root, state, cache, scope, friends=True, opt_in_maps=opt_in_maps,
+                                         full_game_maps=full_game_map_selection,
                                          economy_profile=args.economy_profile,
                                          emit_lucci_135=args.emit_lucci_135,
                                          project_own291_level=args.project_own291_level,
@@ -968,6 +982,7 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
             if not database.is_file():
                 raise ValueError('Cần init-db hoặc restore DB trước khi chạy')
             config, out, _ = prepare(root, state, cache, scope, args.f1_map,
+                                     full_game_maps=full_game_map_selection,
                                      opt_in_maps=opt_in_maps,
                                      economy_profile=args.economy_profile,
                                      emit_lucci_135=args.emit_lucci_135,

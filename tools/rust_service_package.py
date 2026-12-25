@@ -26,7 +26,7 @@ PACK_SCOPES = ('g1', 'f1', 'f1-a', *OPT_IN_CATALOGS, 'full-game')
 
 def build(config, binaries, out, target, source_root=None, *, pack_scope=None,
           external_tls=False, self_host=False, windows_python=None, pack_data=None,
-          shop_ssi1=None, f2_maps=None, f3_maps=None):
+          shop_ssi1=None, f2_maps=None, f3_maps=None, full_game_maps=None):
     if pack_scope is not None and pack_scope not in PACK_SCOPES:
         raise ValueError('Phạm vi pack không hợp lệ')
     map_selection = {}
@@ -42,6 +42,13 @@ def build(config, binaries, out, target, source_root=None, *, pack_scope=None,
             raise ValueError(f'{scope} yêu cầu 1–16 tên map KR hợp lệ và khác nhau qua {flag}')
         else:
             map_selection[f'{adapter}_maps'] = list(maps)
+    if pack_scope != 'full-game' and full_game_maps is not None:
+        raise ValueError('--full-game-map chỉ dùng với full-game')
+    if full_game_maps is not None:
+        if (not 2 <= len(full_game_maps) <= 1024 or len(set(full_game_maps)) != len(full_game_maps)
+                or any(not isinstance(name, str) or re.fullmatch(r'[A-Za-z0-9_]{1,64}', name) is None
+                       for name in full_game_maps)):
+            raise ValueError('full-game yêu cầu 2–1024 tên map KR hợp lệ và khác nhau')
     windows = target == 'x86_64-pc-windows-gnu'
     if not windows and target not in {'x86_64-unknown-linux-gnu', 'aarch64-unknown-linux-gnu'}:
         raise ValueError('Target Linux GNU hoặc Windows GNU không được hỗ trợ')
@@ -59,7 +66,8 @@ def build(config, binaries, out, target, source_root=None, *, pack_scope=None,
         raise ValueError('Gói S1 yêu cầu dữ liệu JSON đóng sẵn; người dùng cuối không chọn thư mục game')
     if pack_data is not None:
         from kr_pack_export import prebuilt
-        pack_data = prebuilt(pack_data, full_game=True) if pack_scope == 'full-game' else prebuilt(pack_data)
+        pack_data = (prebuilt(pack_data, full_game=True, selected_maps=full_game_maps)
+                     if pack_scope == 'full-game' else prebuilt(pack_data))
     source_root = Path.cwd() if source_root is None else Path(source_root)
     out = Path(out)
     out.mkdir(mode=0o700, parents=False, exist_ok=False)
@@ -232,6 +240,8 @@ def build(config, binaries, out, target, source_root=None, *, pack_scope=None,
                         files=[rows[key] for key in sorted(rows)],
                         limits='Kèm dữ liệu JSON xuất sẵn từ pack KR 00967 (pack-data/, kiểm hash hai lớp). '
                                'Không kèm file client; --game-dir chỉ để xuất lại khi dev/build.')
+        if pack_scope == 'full-game' and full_game_maps is not None:
+            manifest['full_game_maps'] = list(full_game_maps)
     if shop_ssi1 is None and self_host and pack_scope == 'full-game' and (SHOP_SSI1 / 'fxstock0.ini').is_file():
         shop_ssi1 = SHOP_SSI1
     if shop_ssi1 is not None:
@@ -340,6 +350,8 @@ def main():
     parser.add_argument('--pack-scope', choices=PACK_SCOPES, default='g1')
     parser.add_argument('--f2-map', dest='f2_maps', action='append', help='Tên map F2 opt-in chính xác; có thể lặp lại')
     parser.add_argument('--f3-map', dest='f3_maps', action='append', help='Tên map F3 opt-in chính xác; có thể lặp lại')
+    parser.add_argument('--full-game-map', dest='full_game_maps', action='append',
+                        help='Tên map full-game đã pin cho QA; có thể lặp lại, ít nhất hai map')
     parser.add_argument('--external-tls', action='store_true',
                         help='Giữ pin TLS công khai hiện có; cấp private key qua state')
     parser.add_argument('--legacy-fixtures', action='store_true',
@@ -362,6 +374,8 @@ def main():
             parser.error('--pack-data chỉ dùng với g1 hoặc f1 hoặc full-game')
         if args.legacy_fixtures:
             parser.error(f'--legacy-fixtures không dùng với {args.pack_scope}')
+    if args.full_game_maps and args.pack_scope != 'full-game':
+        parser.error('--full-game-map chỉ dùng với --pack-scope full-game')
     pack_data = (args.pack_data or (FULL_GAME_DATA if args.pack_scope == 'full-game' else PACK_DATA)
                  if args.pack_scope in PREBUILT_SCOPES and not (args.no_pack_data or args.legacy_fixtures)
                  else None)
@@ -383,7 +397,8 @@ def main():
         result = build(value, args.binary_dir, out, args.target, args.base.resolve().parent,
                        pack_scope=None if args.legacy_fixtures else args.pack_scope, external_tls=args.external_tls,
                        self_host=args.self_host, windows_python=args.windows_python,
-                       pack_data=pack_data, f2_maps=args.f2_maps, f3_maps=args.f3_maps)
+                       pack_data=pack_data, f2_maps=args.f2_maps, f3_maps=args.f3_maps,
+                       full_game_maps=args.full_game_maps)
         if archive is not None:
             write_server_archive(out, archive, windows=windows,
                                  root_name='BoomServer' if args.archive_out else out.name)
