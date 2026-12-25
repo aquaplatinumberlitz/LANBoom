@@ -329,6 +329,10 @@ def check_rust_stock_items_parity(
         issues.append('stock_items.rs does not handle cat=20 (MotionBlur plus) alongside cat=12')
     if 'b"bc "' not in src:
         issues.append('stock_items.rs infer_avatar_slot_kind missing Vietnamese "bc " face prefix')
+    if '3 => (0, 7, item_id % 68)' not in src:
+        issues.append('stock_items.rs type=3 Emotion must use % 68 (Emotion_H068..079 missing in EmoTE.idx)')
+    if 'if letter_idx == 8' not in src or '2 + (item_id % 5)' not in src:
+        issues.append('stock_items.rs type=12/20 CharDeco_I must skip missing I0001 (use 2 + item_id % 5)')
     return issues
 
 
@@ -389,6 +393,14 @@ def audit_indirect_icons(
         p = f'icon/a02_50_{seq:04d}icon'
         if p not in entries_lower:
             broken_indirect.append(f'eyewear_fallback:{p}')
+    # 5. type=3 Emotion (`Icon/Emotion_H%03dIcon`, contiguous 000..=067 in EmoTE.idx)
+    for r in srv_rows:
+        if r['item_type'] != 3 or r['tab'][0] >= 10:
+            continue
+        seq = r['item_id'] % 68
+        p = f'icon/emotion_h{seq:03d}icon'
+        if p not in entries_lower:
+            broken_indirect.append(f"emotion:{r['key']}:{r['item_id']}:{p}")
     # 5. Rust stock_items.rs parity against Attr/BomberAttr & CharTE
     stock_issues = (
         check_rust_stock_items_parity(stock_items_file, bomber_attr, entries_lower)

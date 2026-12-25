@@ -54,13 +54,13 @@ GENERIC_ICONS = {
 
 # (key, item_type, item_id, icon, name_vi, price, ref_price, currency, tab)
 GOLDEN_HOT_ITEMS = [
-    # Characters (type=16, tab 2/3) — all verified in fx.idx & account_serving.rs
-    (1690001, 16, 990011, 'Item/Bomber11', 'Lucy', 9900, 9900, 0, (2, 3)),
-    (1690002, 16, 990125, 'Item/Bomber25', 'Siêu Su', 9900, 9900, 0, (2, 3)),
-    (1690003, 16, 990129, 'Item/Bomber29', 'Siêu HooU', 9900, 9900, 0, (2, 3)),
-    (1690004, 16, 990130, 'Item/Bomber30', 'Siêu Lei', 9900, 9900, 0, (2, 3)),
-    (1690005, 16, 990131, 'Item/Bomber31', 'Siêu Lucy', 9900, 9900, 0, (2, 3)),
-    (1690006, 16, 990150, 'Item/Bomber150', 'Siêu Sang Trọng', 9900, 9900, 0, (2, 3)),
+    # Characters (type=16, tab 2/3) — canonical VI names matching l10n_v5_overrides.json
+    (1690001, 16, 990011, 'Item/Bomber11', 'Kiêu Sa', 9900, 9900, 0, (2, 3)),
+    (1690002, 16, 990125, 'Item/Bomber25', 'Siêu Thiên Sứ', 9900, 9900, 0, (2, 3)),
+    (1690003, 16, 990129, 'Item/Bomber29', 'Siêu Tí Điệu', 9900, 9900, 0, (2, 3)),
+    (1690004, 16, 990130, 'Item/Bomber30', 'Siêu Ánh Sao', 9900, 9900, 0, (2, 3)),
+    (1690005, 16, 990131, 'Item/Bomber31', 'Siêu Kiêu Sa', 9900, 9900, 0, (2, 3)),
+    (1690006, 16, 990150, 'Item/Bomber150', 'Siêu Khò Khò', 9900, 9900, 0, (2, 3)),
     # Newest Water Balloons (type=14, tab 2/2) — all verified in CharTE.idx
     (1690007, 14, 20730, 'Item/Bomb730', 'Bom Cáo Bạc', 9900, 9900, 0, (2, 2)),
     (1690008, 14, 20732, 'Item/Bomb732', 'Bom Nữ Chính', 9900, 9900, 0, (2, 2)),
@@ -227,11 +227,49 @@ def main() -> int:
                 if r['mid'][5] == 0 and r['mid'][6] == 0 and r['currency'] == 0:
                     tmpl_by_type.setdefault(r['item_type'], r)
 
-    # 1. Enable curated hidden items (one representative row per new item_id)
+    # 1. Normalize character VI names, dedup exact visible clones, enable curated hidden rows
+    changed_parts: set[int] = set()
+    char_renames = {
+        'NV Ánh Sao': 'Ánh Sao',
+        'Nhân vật Ánh Sao': 'Ánh Sao',
+        'NV Thiên Sứ': 'Thiên Sứ',
+        'Nhân vật Thiên Sứ': 'Thiên Sứ',
+        'NV Tí Điệu': 'Tí Điệu',
+        'Nhân vật Tí Điệu': 'Tí Điệu',
+        'Lucy': 'Kiêu Sa',
+        'Siêu Su': 'Siêu Thiên Sứ',
+        'Siêu HooU': 'Siêu Tí Điệu',
+        'Siêu Lei': 'Siêu Ánh Sao',
+        'Siêu Lucy': 'Siêu Kiêu Sa',
+        'Siêu Sang Trọng': 'Siêu Khò Khò',
+    }
+    renamed = 0
+    deduped = 0
+    seen_visible_tuples: set[tuple] = set()
+    # Keep canonical (lowest key) row per (tab, item_id, rental, currency, bundle)
+    for i, _, _, recs in parts:
+        for r in recs:
+            nm = t949.decode(r['name'])
+            if r['item_type'] == 16 and nm in char_renames:
+                new_b = t949.encode(char_renames[nm])
+                if new_b != r['name']:
+                    r['name'] = new_b
+                    renamed += 1
+                    changed_parts.add(i)
+            if r['tail'][15] < 10 and r['item_id'] != 0:
+                rental = struct.unpack_from('<H', r['mid'], 5)[0]
+                sig = (r['tail'][15], r['tail'][16], r['item_id'], rental, r['currency'], r['bundle'])
+                if sig in seen_visible_tuples:
+                    r['tail'][15] = 255
+                    r['tail'][16] = 0
+                    deduped += 1
+                    changed_parts.add(i)
+                    continue
+                seen_visible_tuples.add(sig)
+
     enabled = []
     enabled_by_type: dict[int, int] = {}
     revived_expired = 0
-    changed_parts: set[int] = set()
     END_9999 = struct.pack('<8H', 9999, 12, 0, 31, 0, 0, 0, 0)
     START_1999 = struct.pack('<8H', 1999, 1, 0, 1, 0, 0, 0, 0)
 
@@ -316,6 +354,8 @@ def main() -> int:
         added.append((key, itype, iid, tab, icon, name_vi))
         changed_parts.add(3)
 
+    print(f'Renamed chars:   {renamed}')
+    print(f'Deduped visible: {deduped}')
     print(f'Revived expired: {revived_expired}')
     print(f'Hidden enabled:  {len(enabled)}  by_type={dict(sorted(enabled_by_type.items()))}')
     print(f'Golden added:    {len(added)}')

@@ -270,10 +270,19 @@ fn infer_sysitem_fields(
                     _ => 4,
                 },
             };
-            (0, letter_idx, 1 + (item_id % 6))
+            let seq = if letter_idx == 8 {
+                // `CharDeco_I0001` does not exist in KR 00967 (guaranteed orange gift box,
+                // e.g. `152364` Mưa lá rụng). Keep within verified `I0002..I0006`.
+                2 + (item_id % 5)
+            } else {
+                1 + (item_id % 6)
+            };
+            (0, letter_idx, seq)
         }
-        // Emoticons (`cat = 3`): `sub_1168C90` -> `"Icon/Emotion_%c%03dIcon"` (`Emotion_H000..079`).
-        3 => (0, 7, item_id % 80),
+        // Emoticons (`cat = 3`): `sub_1168C90` -> `"Icon/Emotion_%c%03dIcon"`.
+        // `Emotion_H068..079` do not exist in KR 00967 (`EmoTE.idx` is only
+        // contiguous for `000..=067`), so `% 80` produced 30 orange gift boxes.
+        3 => (0, 7, item_id % 68),
         // Fanfare (`cat = 4`): `sub_1169310(field_56)`.
         4 => (parse_trailing_digits(icon).unwrap_or(0), 0, 0),
         // ID Deco (`cat = 18`): `sub_1169180(field_56)` -> `"Icon/ItemIDDeco_C%04d"`.
@@ -406,7 +415,7 @@ fn generic_char_deco_rows_use_shop_layer_and_special_character_hint() {
     );
     assert_eq!(
         infer_sysitem_fields(12, 70_003, b"Item/CharDeco", b"", 0, [2, 9]),
-        (0, 8, 2)
+        (0, 8, 5)
     );
     for (hint, expected) in [(4u16, 5u32), (27, 8), (28, 5)] {
         assert_eq!(
@@ -511,4 +520,18 @@ fn bomber_150_and_151_map_to_their_native_character_ids() {
         infer_sysitem_fields(16, 990_011, b"Item/Bomber11", b"", 0, [2, 3]),
         (11, 11, 3)
     );
+}
+
+#[test]
+fn generic_chardeco_i_and_emotion_stay_within_verified_idx_ranges() {
+    // Regression: `152364` (Mưa lá rụng) % 6 == 0 previously hit missing `CharDeco_I0001`.
+    assert_eq!(
+        infer_sysitem_fields(12, 152_364, b"Item/CharDeco", b"", 0, [2, 9]),
+        (0, 8, 6)
+    );
+    // Regression: `Emotion_H068..079` do not exist in KR 00967 `EmoTE.idx`.
+    for id in [79u32, 308, 309, 1_029, 1_030, 1_036, 31_110, 31_117] {
+        let (_, _, seq) = infer_sysitem_fields(3, id, b"Shop/EmotSmile", b"", 0, [2, 8]);
+        assert!(seq < 68, "emotion {id} mapped to missing H{seq:03}");
+    }
 }
