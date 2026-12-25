@@ -498,6 +498,8 @@ mod tests {
 
 struct TableRow<'a> {
     id: u32,
+    b4: u8,
+    gt1: u8,
     code: u16,
     internal_name: &'a [u8],
     name: &'a [u8],
@@ -523,9 +525,11 @@ fn table_rows(inner: &[u8]) -> io::Result<Vec<TableRow<'_>>> {
                 .try_into()
                 .expect("bounded"),
         );
+        let b4 = *inner.get(at + 4).ok_or_else(error)?;
         at += 5;
         let mut names = Vec::new();
-        for _ in 0..2 {
+        let mut gt1 = 0u8;
+        for group_idx in 0..2 {
             for _ in 0..2 {
                 let n = u32::from_le_bytes(
                     inner
@@ -541,6 +545,9 @@ fn table_rows(inner: &[u8]) -> io::Result<Vec<TableRow<'_>>> {
                 names.push(value);
                 at += 4 + n;
             }
+            if group_idx == 0 {
+                gt1 = *inner.get(at + 1).ok_or_else(error)?;
+            }
             at += 2;
         }
         at += 7;
@@ -554,6 +561,8 @@ fn table_rows(inner: &[u8]) -> io::Result<Vec<TableRow<'_>>> {
         at += 7;
         rows.push(TableRow {
             id,
+            b4,
+            gt1,
             code,
             internal_name: names[0],
             name: names[1],
@@ -577,6 +586,7 @@ pub(crate) struct ChoiceConfig {
 pub(crate) struct Choice {
     pub code: u16,
     pub index: u32,
+    pub theme_gt1: u8,
     pub spawn_count: usize,
     pub spawns: Vec<[u8; 2]>,
     pub bodies: HashMap<crate::room_packets::Template, Vec<u8>>,
@@ -586,6 +596,7 @@ pub(crate) struct Choice {
 }
 pub(crate) struct Catalog {
     pub choices: Vec<Choice>,
+    pub theme_headers: HashMap<u32, u8>,
 }
 impl Catalog {
     pub(crate) fn load(
@@ -601,6 +612,30 @@ impl Catalog {
         if !(2..=1024).contains(&configs.len()) {
             return Err(error());
         }
+        let (theme_headers, theme_by_row) = match root.get("table") {
+            Some(reply) => {
+                let (table, end) = stream(&reply.payload)?;
+                if end == reply.payload.len() && table.get(5) == Some(&0) {
+                    let rows = table_rows(&table[6..])?;
+                    let mut headers = HashMap::new();
+                    let mut by_row = HashMap::new();
+                    for row in rows {
+                        if row.b4 != 0 {
+                            continue;
+                        }
+                        if row.code == u16::MAX {
+                            headers.insert(row.id, row.gt1);
+                        } else {
+                            by_row.insert(row.id, row.gt1);
+                        }
+                    }
+                    (headers, by_row)
+                } else {
+                    (HashMap::new(), HashMap::new())
+                }
+            }
+            None => (HashMap::new(), HashMap::new()),
+        };
         let mut choices = Vec::new();
         let mut codes = std::collections::HashSet::new();
         for (index, cfg) in configs.iter().enumerate() {
@@ -682,6 +717,7 @@ impl Catalog {
             choices.push(Choice {
                 code: profile.map_code,
                 index: dynamic_index,
+                theme_gt1: theme_by_row.get(&dynamic_index).copied().unwrap_or(0),
                 spawn_count: profile.spawns.len(),
                 spawns: profile.spawns.clone(),
                 bodies,
@@ -707,7 +743,13 @@ impl Catalog {
                 return Err(error());
             }
         }
-        Ok(Self { choices })
+        Ok(Self {
+            choices,
+            theme_headers,
+        })
+    }
+    pub(crate) fn theme_group_for_header(&self, index: u32) -> Option<u8> {
+        self.theme_headers.get(&index).copied()
     }
     pub(crate) fn select(&self, code: u16, index: u32) -> io::Result<usize> {
         self.choices

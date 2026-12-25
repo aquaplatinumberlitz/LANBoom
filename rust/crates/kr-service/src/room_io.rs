@@ -2422,18 +2422,32 @@ impl Runtime {
         }
     }
 
-    fn random_waiting_map(&self, players: usize) -> io::Result<usize> {
+    fn random_waiting_map(&self, players: usize, theme_gt1: Option<u8>) -> io::Result<usize> {
         let catalog = self
             .maps
             .as_ref()
             .ok_or_else(|| err("Random Map requires a map catalog"))?;
-        let all_eligible = catalog
-            .choices
-            .iter()
-            .enumerate()
-            .filter(|(_, choice)| choice.spawn_count >= players)
-            .map(|(index, _)| index)
-            .collect::<Vec<_>>();
+        let theme = theme_gt1.filter(|&g| g != 0x00 && g != 0x0b);
+        let themed_eligible = theme
+            .map(|gt1| {
+                catalog
+                    .choices
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, choice)| choice.theme_gt1 == gt1 && choice.spawn_count >= players)
+                    .map(|(index, _)| index)
+                    .collect::<Vec<_>>()
+            })
+            .filter(|v| !v.is_empty());
+        let all_eligible = themed_eligible.unwrap_or_else(|| {
+            catalog
+                .choices
+                .iter()
+                .enumerate()
+                .filter(|(_, choice)| choice.spawn_count >= players)
+                .map(|(index, _)| index)
+                .collect::<Vec<_>>()
+        });
         let mut choices = if catalog.choices.len() > 16 {
             let pvp_only = all_eligible
                 .iter()
@@ -3587,6 +3601,7 @@ impl Session {
         next.pickups.finish();
         next.last_blast = None;
         next.waiting.random_map = false;
+        next.waiting.random_theme_gt1 = None;
 
         let revision = r
             .map_revision
@@ -3665,7 +3680,7 @@ impl Session {
         next.host_utility(host.key)?;
         let trimmed = query.trim();
         let (chosen, is_random) = if trimmed.eq_ignore_ascii_case("random") {
-            (r.random_waiting_map(next.members.len())?, true)
+            (r.random_waiting_map(next.members.len(), None)?, true)
         } else {
             let catalog = r
                 .maps
@@ -3699,6 +3714,7 @@ impl Session {
         let (selected_idx, revision) =
             r.select_waiting_map(&mut next, host.key, chosen, &mut effects)?;
         next.waiting.random_map = is_random;
+        next.waiting.random_theme_gt1 = None;
         let (code, name, floor) = {
             let choice = &r.maps.as_ref().expect("catalog").choices[selected_idx];
             let name = choice
@@ -4504,13 +4520,16 @@ impl Session {
                                 .iter()
                                 .position(|c| c.code == 399)
                                 .or_else(|| catalog.choices.iter().position(|c| c.code == 384)),
-                            _ if next.waiting.random_map => r.random_waiting_map(1).ok(),
+                            _ if next.waiting.random_map => r
+                                .random_waiting_map(1, next.waiting.random_theme_gt1)
+                                .ok(),
                             _ => None,
                         }
                     {
                         next.terrain = catalog.choices[chosen].terrain.clone();
                         if matches!(mode, Some(28 | 29 | 31)) {
                             next.waiting.random_map = false;
+        next.waiting.random_theme_gt1 = None;
                         }
                         map_choice = Some((chosen, r.map_revision.saturating_add(1)));
                     }
@@ -5012,7 +5031,10 @@ impl Session {
                         next.choose_map(host.key)?;
                     }
                     if next.waiting.random_map {
-                        let index = r.random_waiting_map(next.members.len())?;
+                        let index = r.random_waiting_map(
+                            next.members.len(),
+                            next.waiting.random_theme_gt1,
+                        )?;
                         map_choice =
                             Some(r.select_waiting_map(&mut next, host.key, index, &mut effects)?);
                     } else if team != r.selector
@@ -5945,8 +5967,15 @@ impl Session {
                     return Ok(Observation::default());
                 }
                 let is_random_group = code == u16::MAX;
+                let random_theme_gt1 = if is_random_group {
+                    catalog
+                        .theme_group_for_header(index)
+                        .filter(|&g| g != 0x00 && g != 0x0b)
+                } else {
+                    None
+                };
                 let chosen = if is_random_group {
-                    r.random_waiting_map(next.members.len())?
+                    r.random_waiting_map(next.members.len(), random_theme_gt1)?
                 } else {
                     match catalog.select(code, index) {
                         Ok(chosen) => chosen,
@@ -5990,6 +6019,7 @@ impl Session {
                 map_choice =
                     Some(r.select_waiting_map(&mut next, member.key, chosen, &mut effects)?);
                 next.waiting.random_map = is_random_group;
+                next.waiting.random_theme_gt1 = random_theme_gt1;
             }
             96 | 266 => {
                 r.member(self.identity, self.connection)?;

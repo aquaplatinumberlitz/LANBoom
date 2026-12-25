@@ -43,6 +43,7 @@ fn room_maps(first: u16) -> Arc<crate::map_profile::Catalog> {
                 code,
                 index: 0,
                 spawn_count: 4,
+                theme_gt1: 0,
                 spawns: Vec::new(),
                 bodies: HashMap::from([(Template::Map117, vec![0; 8])]),
                 floor: pickups::Catalog::default(),
@@ -50,6 +51,7 @@ fn room_maps(first: u16) -> Arc<crate::map_profile::Catalog> {
                 bomb_cancellation: None,
             })
             .collect(),
+        theme_headers: HashMap::new(),
     })
 }
 

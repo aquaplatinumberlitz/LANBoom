@@ -210,6 +210,7 @@ pub(crate) struct WaitingRoom {
     pub ai_battle: bool,
     pub vote: Option<KickVote>,
     pub random_map: bool,
+    pub random_theme_gt1: Option<u8>,
     pub no_items: bool,
     pub listing_changes: Option<tokio::sync::watch::Sender<u64>>,
 }

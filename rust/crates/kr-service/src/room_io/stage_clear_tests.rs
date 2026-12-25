@@ -421,6 +421,7 @@ fn stage_clear_advances_with_visible_roster_stage2_clock198_bomb_reset_and_death
                     code: 774,
                     index: 0,
                     spawn_count: 8,
+                    theme_gt1: 0,
                     spawns: Vec::new(),
                     bodies: HashMap::from([(Template::Floor582, empty_floor.clone())]),
                     floor: Default::default(),
@@ -431,6 +432,7 @@ fn stage_clear_advances_with_visible_roster_stage2_clock198_bomb_reset_and_death
                     code: 501,
                     index: 1,
                     spawn_count: 8,
+                    theme_gt1: 0,
                     spawns: Vec::new(),
                     bodies: HashMap::from([(Template::Floor582, empty_floor)]),
                     floor: Default::default(),
@@ -438,6 +440,7 @@ fn stage_clear_advances_with_visible_roster_stage2_clock198_bomb_reset_and_death
                     bomb_cancellation: None,
                 },
             ],
+            theme_headers: HashMap::new(),
         }));
         runtime.model.stage_maps = vec![
             crate::f3_stage_progression::StageClearMap {

@@ -139,6 +139,7 @@ fn spawn_choices(c: &mut Case, counts: &[usize]) {
             code: 800 + index as u16,
             index: index as u32,
             spawn_count,
+            theme_gt1: 0,
             spawns: Vec::new(),
             bodies: HashMap::from([(
                 Template::Map117,
@@ -153,7 +154,10 @@ fn spawn_choices(c: &mut Case, counts: &[usize]) {
             bomb_cancellation: None,
         })
         .collect();
-    r.maps = Some(Arc::new(crate::map_profile::Catalog { choices }));
+    r.maps = Some(Arc::new(crate::map_profile::Catalog {
+        choices,
+        theme_headers: HashMap::new(),
+    }));
 }
 
 #[test]
@@ -1401,6 +1405,7 @@ fn map_selection_replaces_terrain_and_claims_atomically_and_fences_prior_map_bat
             choices: vec![
                 crate::map_profile::Choice {
                     spawn_count: 8,
+                    theme_gt1: 0,
                     spawns: Vec::new(),
                     code: 281,
                     index: 0,
@@ -1414,6 +1419,7 @@ fn map_selection_replaces_terrain_and_claims_atomically_and_fences_prior_map_bat
                 },
                 crate::map_profile::Choice {
                     spawn_count: 8,
+                    theme_gt1: 0,
                     spawns: Vec::new(),
                     code: 1104,
                     index: 1,
@@ -1427,6 +1433,7 @@ fn map_selection_replaces_terrain_and_claims_atomically_and_fences_prior_map_bat
                 },
                 crate::map_profile::Choice {
                     spawn_count: 8,
+                    theme_gt1: 0,
                     spawns: Vec::new(),
                     code: 777,
                     index: 2,
@@ -1439,6 +1446,7 @@ fn map_selection_replaces_terrain_and_claims_atomically_and_fences_prior_map_bat
                     bomb_cancellation: None,
                 },
             ],
+            theme_headers: HashMap::new(),
         }));
         for _ in 0..8 {
             r.channels[&c.keys[0].identity]
