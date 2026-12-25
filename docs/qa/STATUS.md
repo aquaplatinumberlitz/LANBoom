@@ -20,12 +20,29 @@ QA hiện hành; raw evidence và lịch sử Git vẫn giữ nguyên. Có **5 I
   Kart vào active nhưng chưa có `C→S124`, nên chưa chứng minh mount/use; `Wave/Itm_KartNitro` chỉ áp dụng xe Kart).
 - `ITEM-FUEL-RUNTIME` (`P1`, `BLOCKED`, `154`, nhiên liệu xe Kart).
 - `GE-BUG-004` (`P1`, `NOT TESTED`, `Baseball`/`Kart` fail-closed tại `f2_special.rs:78`,
-  chưa có map `Kart` trong gói do lỗi parser `Tile12_Ground/Race13` và `Baseball01`
-  lỗi `Tile70_Ground/Tile...`; chưa capture codec KR).
+  chưa có authority wire KR). Gói Wine hiện hành có `Baseball03` (code `21`,
+  hình học `15×13`, `8` spawn) nhưng thiếu `Kart02` (code `426`, `4` spawn),
+  nên chưa thể tạo fixture đại diện đủ hai nhánh; chưa capture codec lap/baseball.
 - `GE-BUG-005` giữ `NOT TESTED`: lượt `qa1224-f2-wriggle-objective-sweep-r4`
   chạy được bounded movement/bomb nhưng chỉ phát bomb tick `S2C 159`; fixture
   pin objective authoritative `C2S 262`/`S2C 93`, cả hai đều vắng. Chưa có
   objective completion, score, winner, timeout hoặc reset.
+
+### GE-BUG-004 current-package readiness gate · `qa1225-f2-gebug004-readiness-r1` · 25/12/2026
+
+Đã bổ sung gate `--package-catalog` cho `tools/qa/f2_modes.py` và regression
+`test_f2_mode_readiness_pins_representatives_without_runtime_pass`. Gate đối
+chiếu catalog của đúng archive Wine với census/catalog KR tĩnh, tránh coi
+`Baseball03`/`Kart02` có trong nguồn là đã có trong gói chạy. Với catalog từ
+`local/runs/qa1225-f2-wriggle01-objective-r2/catalog.json` (SHA-256
+`a05ef0dd555a0118f366b7720d0b892be1133269adec2207978b1d089231757a`), report
+ghi `Baseball03` hiện diện và lỗi chính xác `Kart02:current_package_missing`;
+SHA-256 report `d575af3ade2187c6fc5512feb2168b9b20bd7c4ad0265c72e2bbca75cf38b354`.
+Authority/objective oracle vẫn thiếu (`kart_lap_completion`,
+`baseball_objective`, `result_and_reset`), nên `GE-BUG-004` giữ `NOT TESTED` và
+không mở Wine gameplay. `PYTHONPATH=tools python3 -m unittest tools.test_run_qa -q`
+đạt `74/74`; inventory vẫn 207 đăng ký, 196 recipe, 202 PASS / 1 FAIL /
+2 BLOCKED / 2 NOT TESTED; không phát hành.
 
 ### Bond/Trap `kind=225` bounded retry · `qa1225-trap-runtime-r4` · 25/12/2026
 

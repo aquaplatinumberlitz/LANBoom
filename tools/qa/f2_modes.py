@@ -65,9 +65,27 @@ def _family_maps(catalog):
     }
 
 
-def build_readiness(census, catalog, core_rules, result_rules, *, repo_root=None):
+def _package_maps(catalog):
+    """Return map rows from the exact runner package catalog, if supplied."""
+    if not isinstance(catalog, dict):
+        return {}
+    maps = catalog.get("maps", {})
+    if isinstance(maps, dict):
+        return maps
+    if isinstance(maps, list):
+        return {
+            row.get("name"): row
+            for row in maps
+            if isinstance(row, dict) and row.get("name")
+        }
+    return {}
+
+
+def build_readiness(census, catalog, core_rules, result_rules, *, repo_root=None,
+                    package_catalog=None):
     census_maps = {row.get("name"): row for row in census.get("maps", [])}
     catalog_maps = _family_maps(catalog)
+    package_maps = _package_maps(package_catalog)
     reports = {}
     for case_id, spec in CASES.items():
         representatives = []
@@ -84,6 +102,18 @@ def build_readiness(census, catalog, core_rules, result_rules, *, repo_root=None
                 missing.append(f"{name}:family_not_in_catalog")
             if not shape_ok:
                 missing.append(f"{name}:shape_or_spawn_mismatch")
+            package_row = package_maps.get(name)
+            if package_catalog is not None and package_row is None:
+                missing.append(f"{name}:current_package_missing")
+            elif package_catalog is not None:
+                package_geometry = (
+                    package_row.get("width"), package_row.get("height"),
+                    package_row.get("spawns"),
+                )
+                if package_row.get("geometry") not in (None, "PASS"):
+                    missing.append(f"{name}:current_package_geometry_not_pass")
+                if package_geometry != (15, 13, spawn_count):
+                    missing.append(f"{name}:current_package_shape_or_spawn_mismatch")
             representatives.append({
                 "name": name,
                 "family": family,
@@ -93,6 +123,11 @@ def build_readiness(census, catalog, core_rules, result_rules, *, repo_root=None
                 "catalog_member": catalog_ok,
                 "geometry": [row.get("width"), row.get("height")] if row else None,
                 "scripted": row.get("scripted") if row else None,
+                "current_package_present": package_row is not None if package_catalog is not None else None,
+                "current_package_geometry": (
+                    [package_row.get("width"), package_row.get("height"), package_row.get("spawns")]
+                    if package_row is not None else None
+                ),
             })
 
         static_ok = not missing
@@ -126,14 +161,25 @@ def build_readiness(census, catalog, core_rules, result_rules, *, repo_root=None
     }
 
 
-def build_from_paths(census_path, catalog_path, core_path, result_path):
+def build_from_paths(census_path, catalog_path, core_path, result_path, *,
+                     package_catalog_path=None):
     paths = (census_path, catalog_path, core_path, result_path)
     census, catalog, core, result = [json.loads(Path(path).read_bytes()) for path in paths]
-    report = build_readiness(census, catalog, core, result)
+    package_catalog = (
+        json.loads(Path(package_catalog_path).read_bytes())
+        if package_catalog_path is not None else None
+    )
+    report = build_readiness(census, catalog, core, result,
+                             package_catalog=package_catalog)
     report["sources"] = {
         name: {"path": str(path), "sha256": _sha(path)}
         for name, path in zip(("census", "catalog", "core_rules", "result_rules"), paths)
     }
+    if package_catalog_path is not None:
+        report["sources"]["package_catalog"] = {
+            "path": str(package_catalog_path),
+            "sha256": _sha(package_catalog_path),
+        }
     for case_id, spec in CASES.items():
         report["cases"][case_id]["historical_runtime_sources"] = [
             {"path": source, "sha256": _sha(source)} for source in spec["historical"]
@@ -147,9 +193,14 @@ def main():
     parser.add_argument("--catalog", type=Path, required=True)
     parser.add_argument("--core-rules", type=Path, required=True)
     parser.add_argument("--result-rules", type=Path, required=True)
+    parser.add_argument("--package-catalog", type=Path,
+                        help="runner catalog for the exact QA package under review")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    report = build_from_paths(args.census, args.catalog, args.core_rules, args.result_rules)
+    report = build_from_paths(
+        args.census, args.catalog, args.core_rules, args.result_rules,
+        package_catalog_path=args.package_catalog,
+    )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(args.out)

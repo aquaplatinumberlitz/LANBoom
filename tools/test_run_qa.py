@@ -431,6 +431,23 @@ class RunnerTests(unittest.TestCase):
         self.assertIn("current_qa_fixture_not_pinned",
                       report["cases"]["GE-BUG-006"]["runtime_blockers"])
 
+        package_catalog = {"maps": {
+            "Baseball03": {"geometry": "PASS", "width": 15, "height": 13, "spawns": 8},
+        }}
+        package_report = build_readiness(
+            census, catalog, {"status": "static_complete_runtime_pending"},
+            {"status": "static_complete_runtime_pending"},
+            package_catalog=package_catalog,
+        )
+        self.assertTrue(package_report["cases"]["GE-BUG-004"]["representatives"][0]
+                        ["current_package_present"])
+        self.assertFalse(package_report["cases"]["GE-BUG-004"]["representatives"][1]
+                         ["current_package_present"])
+        self.assertIn("Kart02:current_package_missing",
+                      package_report["cases"]["GE-BUG-004"]["static_errors"])
+        self.assertIn("authoritative_objective_or_settlement_oracle_missing",
+                      package_report["cases"]["GE-BUG-004"]["runtime_blockers"])
+
     def test_room_list_detection_distinguishes_lobby_shell(self):
         from qa.actions import room_list_visible
 
