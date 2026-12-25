@@ -23,6 +23,7 @@ from . import require_space
 from .actions import Client, award_xp, gift_margins, paired_frames, wait
 from .cases import AI_OPENINGS, BATTLE_DROPS, DEFEAT_MAPS, DRAW_CASES, EXIT_BOSS, FOUR_SEATS, PVP_MAPS, SIX_SEATS, STAGE_EXIT, STAGE_LOSS, UNEVEN, WAVE_HITS
 from .catalog import digest
+from .item_oracle import ACTIVE_ITEM_STATIC, active_item_runtime_readiness
 from .model import (
     advance,
     audit,
@@ -5502,6 +5503,19 @@ class Batch:
                 raise FileNotFoundError(
                     "requires " + ("Unlock All" if unlock else "standard S1") + " fixture"
                 )
+            # Nitro/Fuel are KR dedicated-arm items.  A mounted Kart and a
+            # guessed Ctrl key do not prove that either item was acquired or
+            # that the input arms its static slot.  Refuse to open a gameplay
+            # probe until the fixture carries the authoritative acquisition,
+            # activation, effect, charge, peer and reset oracles.
+            if case.recipe == "item-active-probe":
+                active_spec = self.cfg.get("active_item")
+                if isinstance(active_spec, dict) and str(active_spec.get("name", "")).lower() in ACTIVE_ITEM_STATIC:
+                    readiness = active_item_runtime_readiness(active_spec)
+                    if not readiness["runtime_ready"]:
+                        save(dest / "active-item-readiness.json", readiness)
+                        missing = ", ".join(readiness["missing_oracle"])
+                        return "BLOCKED", f"{readiness['name']} dedicated-arm fixture missing confirmed oracle: {missing}"
             # Older fixtures predate the native Monster tab. Avoid booting
             # both clients for each case when its mandatory preview is absent.
             if (case.recipe in {"bomb-collide", "bomb-hold", "boss-golem", "boss-win", "pve-boss", "boss-timeout", "boss-defeat", *EXIT_BOSS}

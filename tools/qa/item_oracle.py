@@ -35,6 +35,66 @@ ACTIVE_ITEM_KINDS = {
     "fuel": 154,
 }
 
+# These two items are not ordinary floor pickups in the KR 00967 client.  The
+# static consumer records the item slot, but it does not identify how a match
+# grants the item or which physical input arms that slot.  Keep those facts in
+# one fail-closed readiness check so a fixture cannot turn a mounted Kart and
+# a Ctrl keypress into semantic evidence by itself.
+ACTIVE_ITEM_STATIC = {
+    "nitro": {"wire_kind": 153, "use_slot": "0x3C", "pickup_outcome": "reject"},
+    "fuel": {"wire_kind": 154, "use_slot": "0x40", "pickup_outcome": "reject"},
+}
+ACTIVE_ITEM_ORACLE_FIELDS = (
+    "acquisition",
+    "activation_input",
+    "effect",
+    "charge_consumption",
+    "peer_view",
+    "round_reset",
+)
+
+
+def active_item_runtime_readiness(spec):
+    """Return a fail-closed readiness report for Nitro/Fuel runtime fixtures.
+
+    ``use_slot`` is a KR static locator, not a keyboard mapping.  A runtime
+    fixture must therefore pin an authoritative acquisition route and each
+    semantic oracle before Wine is allowed to enter the match.  Existing raw
+    runs remain valid evidence; this helper only prevents another ambiguous
+    run from being recorded as an item probe.
+    """
+    if not isinstance(spec, dict):
+        raise ValueError("active_item fixture is missing")
+    name = str(spec.get("name", "")).lower()
+    kind = int(spec.get("wire_kind", -1))
+    static = ACTIVE_ITEM_STATIC.get(name)
+    if static is None or kind != static["wire_kind"]:
+        raise ValueError(f"active item kind mismatch: {name}={kind}")
+    missing = []
+    if spec.get("setup_mode") != "vehicle_mount_use":
+        missing.append("vehicle_mount_use_setup")
+    oracle = spec.get("runtime_oracle")
+    if not isinstance(oracle, dict):
+        oracle = {}
+    for field in ACTIVE_ITEM_ORACLE_FIELDS:
+        value = oracle.get(field)
+        if not isinstance(value, dict) or value.get("status") != "confirmed":
+            missing.append(field)
+    return {
+        "schema": "qa.active-item-readiness.v1",
+        "name": name,
+        "wire_kind": kind,
+        "use_slot": static["use_slot"],
+        "pickup_outcome": static["pickup_outcome"],
+        "runtime_ready": not missing,
+        "missing_oracle": missing,
+        "limitation": (
+            "KR static identifies a dedicated use slot but does not establish "
+            "the acquisition route or keyboard mapping; mounted lifecycle and "
+            "a Ctrl press are insufficient without the listed confirmed oracles."
+        ),
+    }
+
 
 def validate_active_item_fixture(fixture, map_payload, rules_payload):
     """Fail closed when an active-item recipe names a different floor item.

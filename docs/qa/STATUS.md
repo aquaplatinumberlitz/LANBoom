@@ -186,6 +186,28 @@ khi chấm use.
 
 Archive Kart hiện hành là `local/runs/qa1225-kart-nitro-build-r2/archive-r4/kart-current-r3.tar.gz` (SHA-256 `fa04d4e30b8449ddf8cc9ae72d613120ae3562224d847c7d023db395928757aa`), catalog PASS `374` map / `8,165` stock. Nitro r2 ghi vehicle pickup và peer `165`, nhưng `0/3` request `127/sub0 kind=153`; Fuel r1 ghi cùng setup nhưng `0/1` `127/sub0 kind=154`. Các `127` quan sát được chỉ là subtype `39`/`21`, không phải active-item use. Observation hashes lần lượt `2ba66226fa96040198ee7528bd5a1c34d9006102305c3ba1a33ffd557d6c5439` và `c4f91bb5481f783a45e6722015ae5bfeab1740c4f4af2893daed9091ae0930d9`; report hashes `e6703fff38562acbbb736c279eaa1b4cf10ff9cdfd76c7b60309f332372fabaf` và `3608308cff9d4b5849a8755c9f418698d7f57dd5c0e0b9c5f5241fc8fcf37f67`. Raw giữ nguyên tại `local/runs/qa1225-kart-nitro-direct-arm-r1/`, `...-r2/` và `local/runs/qa1225-kart-fuel-direct-arm-r1/`; verdict Nitro/Fuel tiếp tục BLOCKED, không suy PASS từ mount/peer lifecycle.
 
+### Dedicated-arm readiness guard · `qa1225-kart-dedicated-arm-readiness-r1` · 25/12/2026
+
+Đối chiếu lại static KR 00967 tại `docs/evidence/content/f1-full-ida-clusters.json`
+(SHA-256 `afcde66f708d44a082077bef28ff7ff01a421f7123de243be718fcdb5ef0cdae`) và
+`docs/protocol/vehicles.md` (SHA-256 `77d9533abf44ff4fcc09d615b3dd71e2c74692c7884bad27027ca1bf81df3583`).
+Nitro `153` chỉ pin `use_slot=0x3C`, Fuel `154` pin `use_slot=0x40`; cả hai có
+`pickup_outcome=reject` và `use_outcome=dedicated_arm`. Không có nguồn authoritative
+cho đường cấp item khi cưỡi Kart hoặc ánh xạ phím vào slot này. Vì vậy một lượt
+mount `124`/peer `165` và phím Ctrl không đủ làm bằng chứng use.
+
+Đã thêm `active_item_runtime_readiness()` trong `tools/qa/item_oracle.py` và guard
+trước khi tạo client trong `tools/qa/wine.py`. Fixture Nitro/Fuel mới phải pin đủ
+acquisition, activation input, effect, charge, peer và reset oracle với trạng thái
+`confirmed`; nếu thiếu, runner ghi `active-item-readiness.json` và trả `BLOCKED`
+trước gameplay. Regression mới trong `tools/test_run_qa.py` kiểm tra cả danh sách
+oracle thiếu và đường dừng trước client. Record static ghim tại
+`docs/evidence/content/f1-kart-dedicated-arm-readiness.json`.
+
+Không mở lại Wine cho Nitro/Fuel hoặc GE-BUG-004 theo route này; cần capture KR
+acquisition/activation mới trước khi thử. Inventory giữ **207 ID, 196 recipe,
+202 PASS / 1 FAIL / 2 BLOCKED / 2 NOT TESTED**, denominator không đổi, no release.
+
 ### Kart Nitro telemetry follow-up · `qa1224-kart-nitro-r22..r27` · 25/12/2026
 
 Đã cherry-pick commit shop/L10n `fb516750` thành `7e4a4c77`; `python3

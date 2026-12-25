@@ -1,0 +1,56 @@
+{
+  "schema": "qa.item-kart-dedicated-arm-readiness.v1",
+  "source": "kr_static",
+  "status": "confirmed",
+  "build": "KR 00967",
+  "static_source": {
+    "path": "docs/evidence/content/f1-full-ida-clusters.json",
+    "sha256": "afcde66f708d44a082077bef28ff7ff01a421f7123de243be718fcdb5ef0cdae",
+    "locator": "cluster_item.transform_or_vehicle_control.members kind=153,154",
+    "protocol_path": "docs/protocol/vehicles.md",
+    "protocol_sha256": "77d9533abf44ff4fcc09d615b3dd71e2c74692c7884bad27027ca1bf81df3583"
+  },
+  "items": [
+    {
+      "name": "nitro",
+      "wire_kind": 153,
+      "use_slot": "0x3C",
+      "pickup_outcome": "reject",
+      "use_outcome": "dedicated_arm"
+    },
+    {
+      "name": "fuel",
+      "wire_kind": 154,
+      "use_slot": "0x40",
+      "pickup_outcome": "reject",
+      "use_outcome": "dedicated_arm"
+    }
+  ],
+  "runtime_status": "BLOCKED",
+  "runtime_ready": false,
+  "missing_oracle": [
+    "authoritative acquisition fixture for Nitro/Fuel while mounted",
+    "authoritative keyboard/input mapping to the dedicated use slot",
+    "boost or fuel-state effect oracle",
+    "charge consumption and exhaustion oracle",
+    "peer movement/effect oracle",
+    "round reset and relogin oracle"
+  ],
+  "attempts": [
+    {
+      "run": "qa1225-kart-nitro-direct-arm-r2",
+      "observation_sha256": "2ba66226fa96040198ee7528bd5a1c34d9006102305c3ba1a33ffd557d6c5439",
+      "report_sha256": "e6703fff38562acbbb736c279eaa1b4cf10ff9cdfd76c7b60309f332372fabaf",
+      "confirmed": ["C2S124 vehicle pickup", "S2C165 peer mount"],
+      "observed": "0/3 C2S127/sub0 kind=153"
+    },
+    {
+      "run": "qa1225-kart-fuel-direct-arm-r1",
+      "observation_sha256": "c4f91bb5481f783a45e6722015ae5bfeab1740c4f4af2893daed9091ae0930d9",
+      "report_sha256": "3608308cff9d4b5849a8755c9f418698d7f57dd5c0e0b9c5f5241fc8fcf37f67",
+      "confirmed": ["C2S124 vehicle pickup", "S2C165 peer mount"],
+      "observed": "0/1 C2S127/sub0 kind=154"
+    }
+  ],
+  "limitation": "A mounted vehicle lifecycle and a Ctrl press do not prove item acquisition, activation, boost/fuel semantics or peer synchronization. Do not rerun Wine until the missing fixture and oracle fields are pinned."
+}

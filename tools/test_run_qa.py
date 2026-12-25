@@ -554,6 +554,47 @@ class RunnerTests(unittest.TestCase):
         self.assertIn('checks["dedicated_arm_setup_ok"] = bool(pickup_124)', source)
         self.assertIn('dedicated-arm emitted {matched_uses}/{charges}', source)
 
+    def test_kart_dedicated_arm_readiness_requires_acquisition_and_semantic_oracles(self):
+        from qa.item_oracle import active_item_runtime_readiness
+
+        spec = {
+            "name": "nitro",
+            "wire_kind": 153,
+            "setup_mode": "vehicle_mount_use",
+        }
+        report = active_item_runtime_readiness(spec)
+        self.assertFalse(report["runtime_ready"])
+        self.assertEqual(report["use_slot"], "0x3C")
+        self.assertEqual(
+            report["missing_oracle"],
+            [
+                "acquisition",
+                "activation_input",
+                "effect",
+                "charge_consumption",
+                "peer_view",
+                "round_reset",
+            ],
+        )
+        spec["runtime_oracle"] = {
+            field: {"status": "confirmed"}
+            for field in (
+                "acquisition",
+                "activation_input",
+                "effect",
+                "charge_consumption",
+                "peer_view",
+                "round_reset",
+            )
+        }
+        self.assertTrue(active_item_runtime_readiness(spec)["runtime_ready"])
+
+    def test_kart_dedicated_arm_runner_stops_before_clients_without_oracle(self):
+        source = (Path(__file__).resolve().parent / "qa" / "wine.py").read_text()
+        self.assertIn("active_item_runtime_readiness(active_spec)", source)
+        self.assertIn('save(dest / "active-item-readiness.json", readiness)', source)
+        self.assertIn('return "BLOCKED", f"{readiness[\'name\']} dedicated-arm fixture missing confirmed oracle:', source)
+
     def test_kart_active_item_fixture_rejects_nitro_fuel_mismatch(self):
         from qa.item_oracle import validate_active_item_fixture
 
