@@ -10,7 +10,7 @@
 | **Tổng** | **207** | **196** | **203** | **202** | **1** | **2** | **0** | **2** |
 
 Invariant kiểm tra từ `tools/qa/inventory.py`: `103+93+11=207`,
-`202+1+2+0+2=207` và `203=202+1` (`reports=2219`, `recipe=196`). Toàn bộ
+`202+1+2+0+2=207` và `203=202+1` (`reports=2236`, `recipe=196`). Toàn bộ
 **103/103 P0** và **11/11 P2** đều `PASS`; registry hiện còn **1 FAIL**.
 Theo chỉ đạo chủ dự án về ROI, `PVE-HERO` và `VISUAL` được loại khỏi registry
 QA hiện hành; raw evidence và lịch sử Git vẫn giữ nguyên. Có **5 ID mở**:
