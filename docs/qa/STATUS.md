@@ -22,9 +22,10 @@ QA hiện hành; raw evidence và lịch sử Git vẫn giữ nguyên. Có **5 I
 - `ITEM-FUEL-RUNTIME` (`P1`, **BLOCKED**, `154`; direct-arm cùng route chứng minh
   mount nhưng không phát `C→S127/sub0 kind=154`).
 - `GE-BUG-004` (`P1`, `NOT TESTED`, `Baseball`/`Kart` fail-closed tại `f2_special.rs:78`,
-  chưa có authority wire KR). Gói Wine hiện hành có `Baseball03` (code `21`,
-  hình học `15×13`, `8` spawn) nhưng thiếu `Kart02` (code `426`, `4` spawn),
-  nên chưa thể tạo fixture đại diện đủ hai nhánh; chưa capture codec lap/baseball.
+  chưa có authority wire KR). Readiness gate với archive Kart hiện hành xác nhận
+  đủ `Baseball03` (code `21`, `15×13`, `8` spawn) và `Kart02` (code `426`,
+  `15×13`, `4` spawn); vẫn thiếu recipe tương tác lap/baseball và oracle
+  authoritative cho completion/result/reset, chưa capture codec lap/baseball.
 - `GE-BUG-005` giữ `NOT TESTED`: lượt `qa1224-f2-wriggle-objective-sweep-r4`
   chạy được bounded movement/bomb nhưng chỉ phát bomb tick `S2C 159`; fixture
   pin objective authoritative `C2S 262`/`S2C 93`, cả hai đều vắng. Chưa có
@@ -43,16 +44,17 @@ QA hiện hành; raw evidence và lịch sử Git vẫn giữ nguyên. Có **5 I
 Đã bổ sung gate `--package-catalog` cho `tools/qa/f2_modes.py` và regression
 `test_f2_mode_readiness_pins_representatives_without_runtime_pass`. Gate đối
 chiếu catalog của đúng archive Wine với census/catalog KR tĩnh, tránh coi
-`Baseball03`/`Kart02` có trong nguồn là đã có trong gói chạy. Với catalog từ
-`local/runs/qa1225-f2-wriggle01-objective-r2/catalog.json` (SHA-256
-`a05ef0dd555a0118f366b7720d0b892be1133269adec2207978b1d089231757a`), report
-ghi `Baseball03` hiện diện và lỗi chính xác `Kart02:current_package_missing`;
-SHA-256 report `d575af3ade2187c6fc5512feb2168b9b20bd7c4ad0265c72e2bbca75cf38b354`.
+map nguồn là đã có trong gói chạy. Với catalog Kart hiện hành
+`local/runs/qa1225-kart-nitro-r52/catalog.json` (SHA-256
+`1786da50d4f0b69129552455a158cffb6e6d1024d5a2664431b56282da284069`), report
+`local/runs/qa1225-f2-gebug004-readiness-r2/report-current.json` ghi
+`static_catalog_status=PASS`, cả hai representative đều hiện diện đúng hình học;
+SHA-256 report `9590c664eb7b6b6ded3c358d5fc937723275506dc939697827f9eb71112f7071`.
 Authority/objective oracle vẫn thiếu (`kart_lap_completion`,
 `baseball_objective`, `result_and_reset`), nên `GE-BUG-004` giữ `NOT TESTED` và
-không mở Wine gameplay. `PYTHONPATH=tools python3 -m unittest tools.test_run_qa -q`
-đạt `74/74`; inventory vẫn 207 đăng ký, 196 recipe, 202 PASS / 1 FAIL /
-2 BLOCKED / 2 NOT TESTED; không phát hành.
+không mở Wine gameplay cho tới khi pin được recipe tương tác có oracle. `PYTHONPATH=tools
+python3 -m unittest tools.test_run_qa -q` đạt `79/79`; inventory vẫn 207 đăng ký,
+196 recipe, 202 PASS / 1 FAIL / 2 BLOCKED / 2 NOT TESTED; không phát hành.
 
 ### Bond/Trap `kind=225` bounded retry · `qa1225-trap-runtime-r4` · 25/12/2026
 
