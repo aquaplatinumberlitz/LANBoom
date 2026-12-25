@@ -21,6 +21,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import struct
 import sys
@@ -142,6 +143,25 @@ def serialize_records(recs: list[dict]) -> bytes:
     return bytes(out)
 
 
+def target_tab_for_recovered(item_type: int, field_68: int, cate1: str) -> tuple[int, int] | None:
+    if item_type == 14:
+        return (2, 2)
+    if item_type == 3:
+        return (2, 8)
+    if item_type == 10:
+        return {1: (3, 2), 4: (3, 3), 6: (3, 4), 7: (3, 5)}.get(field_68)
+    if item_type == 19:
+        # 11=hat (Nón), 10=outfit (Áo), 1=face (Mặt), 5=eyewear/glasses (Mặt)
+        return {11: (2, 4), 10: (2, 5), 1: (2, 6), 5: (2, 6)}.get(field_68)
+    if item_type == 12:
+        if cate1 in ('특수효과', '샤샤샥') or field_68 in (6, 8):
+            return (2, 9)
+        if field_68 in (3, 4) or cate1 == '액세서리':
+            return (2, 7)
+        return (2, 4)
+    return None
+
+
 def target_tab_for_hidden(item_type: int, icon: str) -> tuple[int, int] | None:
     if item_type == 59:
         return (1, 7)
@@ -204,6 +224,11 @@ def main() -> int:
     args = ap.parse_args()
 
     pack_entries = {k.lower() for k in sa.load_pack_entries(args.kr)}
+    rec_map_path = TOOLS / 'kr_sysitem_recovered_map.json'
+    recovered_map: dict[tuple[int, int], dict] = {}
+    if rec_map_path.is_file():
+        for e in json.loads(rec_map_path.read_text(encoding='utf-8')).get('entries', []):
+            recovered_map[(e['item_type'], e['item_id'])] = e
     parts = []
     for i in range(4):
         p = args.srv / f'fxstock{i}.ini'
@@ -211,12 +236,13 @@ def main() -> int:
         raw = t949.ssi_read(orig)
         parts.append((i, p, orig, parse_records(raw)))
 
-    vis_ids = {
-        r['item_id']
+    vis_type_ids = {
+        (r['item_type'], r['item_id'])
         for _, _, _, recs in parts
         for r in recs
         if r['tail'][15] < 10 and r['item_id'] != 0
     }
+    vis_ids = {iid for _, iid in vis_type_ids}
     all_keys = {r['key'] for _, _, _, recs in parts for r in recs}
 
     # Pick clean template records from fxstock for Golden additions
@@ -281,16 +307,16 @@ def main() -> int:
 
     enabled = []
     enabled_by_type: dict[int, int] = {}
+    enabled_by_tab: dict[tuple[int, int], int] = {}
+    enabled_via_recovered = 0
     revived_expired = 0
     END_9999 = struct.pack('<8H', 9999, 12, 0, 31, 0, 0, 0, 0)
     START_1999 = struct.pack('<8H', 1999, 1, 0, 1, 0, 0, 0, 0)
 
+    # First pass: revive expired already-visible rows.
     for i, _, _, recs in parts:
         for r in recs:
             if r['tail'][15] < 10:
-                # Revive expired sale-end dates (`tail[67..75]`, SYSTEMTIME) on
-                # already-listed, already-audited visible Shop rows so tabs like
-                # Trang trí / Nón / Áo / Mặt / Boom / H.ứng actually show them.
                 end_yr = struct.unpack_from('<H', r['tail'], 67)[0]
                 if end_yr < 2027 and r['price'] > 0 and r['bundle'] > 0:
                     r['tail'][51:67] = START_1999
@@ -300,35 +326,55 @@ def main() -> int:
                     r['tail'][14] = 1
                     revived_expired += 1
                     changed_parts.add(i)
-                continue
-            iid = r['item_id']
-            if iid == 0 or iid in vis_ids:
-                continue
-            if r['price'] == 0 or r['bundle'] == 0:
-                continue
-            icon = r['icon'].decode('ascii', 'ignore')
-            if icon in GENERIC_ICONS:
-                continue
-            tab = target_tab_for_hidden(r['item_type'], icon)
-            if tab is None:
-                continue
-            if not icon_exists(r['item_type'], iid, icon, pack_entries):
-                continue
-            nm = t949.decode(r['name'])
-            if HANGUL_RE.search(nm) or '??' in nm or not nm.strip():
-                continue
-            # Enable! Clear any draw/limited restriction, mark listed, set active window.
-            r['mid'][7:11] = b'\x00\x00\x00\x00'
-            r['tail'][6:10] = b'\x00\x00\x00\x00'
-            r['tail'][14] = 1
-            r['tail'][15] = tab[0]
-            r['tail'][16] = tab[1]
-            r['tail'][51:67] = START_1999
-            r['tail'][67:83] = END_9999
-            vis_ids.add(iid)
-            enabled.append((i, r['key'], r['item_type'], iid, tab, icon, nm))
-            enabled_by_type[r['item_type']] = enabled_by_type.get(r['item_type'], 0) + 1
-            changed_parts.add(i)
+
+    # Second pass: unlock priced, Hangul-free hidden items (prefer permanent SKU first).
+    hidden_candidates = []
+    for i, _, _, recs in parts:
+        for r in recs:
+            if r['tail'][15] >= 10:
+                rental = struct.unpack_from('<H', r['mid'], 5)[0]
+                hidden_candidates.append((0 if rental == 0 else 1, r['key'], i, r))
+    hidden_candidates.sort(key=lambda x: (x[0], x[1]))
+
+    for _pref, _key, i, r in hidden_candidates:
+        tp = r['item_type']
+        iid = r['item_id']
+        if iid == 0 or (tp, iid) in vis_type_ids:
+            continue
+        if r['price'] == 0 or r['bundle'] == 0:
+            continue
+        icon = r['icon'].decode('ascii', 'ignore')
+        via_rec = False
+        tab = None
+        if icon not in GENERIC_ICONS:
+            tab = target_tab_for_hidden(tp, icon)
+            if tab is not None and not icon_exists(tp, iid, icon, pack_entries):
+                tab = None
+        if tab is None and (tp, iid) in recovered_map:
+            rec_e = recovered_map[(tp, iid)]
+            tab = target_tab_for_recovered(tp, rec_e['field_68'], rec_e.get('cate1', ''))
+            via_rec = tab is not None
+        if tab is None:
+            continue
+        nm = t949.decode(r['name'])
+        if HANGUL_RE.search(nm) or '??' in nm or not nm.strip():
+            continue
+        # Enable! Clear any draw/limited restriction, mark listed, set active window.
+        r['mid'][7:11] = b'\x00\x00\x00\x00'
+        r['tail'][6:10] = b'\x00\x00\x00\x00'
+        r['tail'][14] = 1
+        r['tail'][15] = tab[0]
+        r['tail'][16] = tab[1]
+        r['tail'][51:67] = START_1999
+        r['tail'][67:83] = END_9999
+        vis_type_ids.add((tp, iid))
+        vis_ids.add(iid)
+        enabled.append((i, r['key'], tp, iid, tab, icon, nm))
+        enabled_by_type[tp] = enabled_by_type.get(tp, 0) + 1
+        enabled_by_tab[tab] = enabled_by_tab.get(tab, 0) + 1
+        if via_rec:
+            enabled_via_recovered += 1
+        changed_parts.add(i)
 
     # 2. Append Golden hot items to fxstock3.ini (idempotent by key/item_id)
     added = []
@@ -370,7 +416,8 @@ def main() -> int:
     print(f'Moved tabs:      {moved_tab}')
     print(f'Deduped visible: {deduped}')
     print(f'Revived expired: {revived_expired}')
-    print(f'Hidden enabled:  {len(enabled)}  by_type={dict(sorted(enabled_by_type.items()))}')
+    print(f'Hidden enabled:  {len(enabled)} (via_recovered={enabled_via_recovered}) by_type={dict(sorted(enabled_by_type.items()))}')
+    print(f'  by_tab={dict(sorted(enabled_by_tab.items()))}')
     print(f'Golden added:    {len(added)}')
     for row in added:
         print('  +', row)

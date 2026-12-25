@@ -155,6 +155,8 @@ def main() -> int:
     ap.add_argument('--out-json', type=Path, default=DEFAULT_JSON)
     ap.add_argument('--out-rs', type=Path, default=DEFAULT_RS)
     ap.add_argument('--workers', type=int, default=12)
+    ap.add_argument('--include-hidden', action='store_true',
+                    help='Also recover priced (price>0, bundle>0) hidden tab>=10 generic items')
     args = ap.parse_args()
 
     args.cache.mkdir(parents=True, exist_ok=True)
@@ -177,43 +179,52 @@ def main() -> int:
         for r in sa.parse_fxstock_ssi1(args.kr / f'fxstock{i}.ini'):
             kr_by_key[r['key']] = r
 
-    targets_by_type: dict[int, dict[int, tuple[str, tuple[int, int], str]]] = {
+    all_srv_rows = [
+        r for i in range(4) for r in sa.parse_fxstock_ssi1(args.srv / f'fxstock{i}.ini')
+    ]
+    # Process visible rows first so their authoritative tab takes precedence over hidden aliases.
+    all_srv_rows.sort(key=lambda r: (0 if r['tab'][0] < 10 else 1, r['key']))
+
+    targets_by_type: dict[int, dict[int, tuple[str, tuple[int, int], str, str, bool]]] = {
         14: {}, 12: {}, 19: {}, 10: {}, 3: {},
     }
-    for i in range(4):
-        for r in sa.parse_fxstock_ssi1(args.srv / f'fxstock{i}.ini'):
-            tp = r['item_type']
-            if tp not in targets_by_type or r['tab'][0] >= 10:
-                continue
-            iid = r['item_id']
-            if iid == 0 or iid in targets_by_type[tp]:
-                continue
-            krow = kr_by_key.get(r['key'])
-            if not krow:
-                continue
-            # Skip already-numbered authoritative icons for Bomb & CharDeco
-            if tp == 14 and re.match(r'^(?:Item|Icon)/Bomb\d+$', krow['icon']):
-                continue
-            if tp == 12 and 'CharDeco_' in krow['icon']:
-                continue
-            nm_kr = krow['name_bytes'].decode('cp949', 'ignore').strip()
-            cands = sql_by_exact.get(nm_kr) or sql_by_ns.get(nm_kr.replace(' ', '')) or []
-            if not cands:
-                continue
-            # Filter by compatible category first; fallback to all exact-name hits if none
-            allowed = TYPE_TO_CATE01[tp]
-            filt = [c for c in cands if (c[0], c[1]) in allowed]
-            chosen = filt[0] if filt else cands[0]
-            # For SlotDeco tab (3,2..5), prefer exact matching cate1
-            if tp == 10 and r['tab'][0] == 3 and 2 <= r['tab'][1] <= 5:
-                want = {2: '배경', 3: '깃발', 4: '소품', 5: '효과'}[r['tab'][1]]
-                exact_c = [c for c in filt if c[1] == want]
-                if exact_c:
-                    chosen = exact_c[0]
-            targets_by_type[tp][iid] = (nm_kr, r['tab'], chosen[3], chosen[1])
+    for r in all_srv_rows:
+        tp = r['item_type']
+        if tp not in targets_by_type:
+            continue
+        is_hidden = r['tab'][0] >= 10
+        if is_hidden and (not args.include_hidden or r['price'] == 0 or r['bundle'] == 0):
+            continue
+        iid = r['item_id']
+        if iid == 0 or iid in targets_by_type[tp]:
+            continue
+        krow = kr_by_key.get(r['key'])
+        if not krow:
+            continue
+        # Skip already-numbered authoritative icons for Bomb & CharDeco
+        if tp == 14 and re.match(r'^(?:Item|Icon)/Bomb\d+$', krow['icon']):
+            continue
+        if tp == 12 and 'CharDeco_' in krow['icon']:
+            continue
+        nm_kr = krow['name_bytes'].decode('cp949', 'ignore').strip()
+        cands = sql_by_exact.get(nm_kr) or sql_by_ns.get(nm_kr.replace(' ', '')) or []
+        if not cands:
+            continue
+        # Filter by compatible category first; fallback to all exact-name hits if none
+        allowed = TYPE_TO_CATE01[tp]
+        filt = [c for c in cands if (c[0], c[1]) in allowed]
+        chosen = filt[0] if filt else cands[0]
+        # For SlotDeco tab (3,2..5), prefer exact matching cate1
+        if tp == 10 and r['tab'][0] == 3 and 2 <= r['tab'][1] <= 5:
+            want = {2: '배경', 3: '깃발', 4: '소품', 5: '효과'}[r['tab'][1]]
+            exact_c = [c for c in filt if c[1] == want]
+            if exact_c:
+                chosen = exact_c[0]
+        targets_by_type[tp][iid] = (nm_kr, r['tab'], chosen[3], chosen[1], is_hidden)
 
     total_targets = sum(len(v) for v in targets_by_type.values())
-    print(f'Matched visible generic targets: {total_targets} -> '
+    hidden_targets = sum(1 for v in targets_by_type.values() for val in v.values() if val[4])
+    print(f'Matched generic targets: {total_targets} (hidden_priced={hidden_targets}) -> '
           + ', '.join(f't{t}:{len(v)}' for t, v in targets_by_type.items()), flush=True)
 
     # Pre-download all unique URLs concurrently
@@ -313,7 +324,7 @@ def main() -> int:
         sample_vis = []
         # Strict thresholds — tighten so we never emit bogus mismatches
         min_iou, max_mae = (0.72, 12.0) if tp in (14, 12, 10) else (0.75, 11.0)
-        for iid, (nm_kr, tab, url, cate1) in sorted(tmap.items()):
+        for iid, (nm_kr, tab, url, cate1, is_hidden) in sorted(tmap.items()):
             pim = imgs_by_url.get(url)
             if pim is None:
                 continue
@@ -350,9 +361,9 @@ def main() -> int:
             if hit is None:
                 continue
             _sc, mae, iou, (f56, f68, f80), entry = hit
-            recovered.append((iid, tp, f56, f68, f80, entry, mae, iou))
+            recovered.append((iid, tp, f56, f68, f80, entry, mae, iou, cate1, is_hidden))
             matched += 1
-            if len(sample_vis) < 16:
+            if len(sample_vis) < 16 and (not args.include_hidden or is_hidden):
                 sample_vis.append((iid, f56, f68, f80, mae, iou, pim, img_map.get(entry)))
 
         stats[tp] = {'targets': len(tmap), 'matched': matched,
@@ -387,8 +398,9 @@ def main() -> int:
         'total_matched': len(recovered),
         'entries': [
             {'item_id': iid, 'item_type': tp, 'field_56': f56, 'field_68': f68, 'field_80': f80,
-             'icon': entry, 'mae': round(mae, 2), 'iou': round(iou, 3)}
-            for iid, tp, f56, f68, f80, entry, mae, iou in recovered
+             'icon': entry, 'mae': round(mae, 2), 'iou': round(iou, 3),
+             'cate1': cate1, 'hidden': is_hidden}
+            for iid, tp, f56, f68, f80, entry, mae, iou, cate1, is_hidden in recovered
         ],
     }, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     print(f'Wrote {args.out_json} ({len(recovered)} entries)', flush=True)
@@ -403,7 +415,7 @@ def main() -> int:
         '/// `(item_type, item_id, field_56, field_68, field_80)` sorted by `(item_type, item_id)`.',
         'pub const RECOVERED_SYSITEM_MAP: &[(u8, u32, u32, u32, u32)] = &[',
     ]
-    for iid, tp, f56, f68, f80, _entry, _mae, _iou in recovered:
+    for iid, tp, f56, f68, f80, _entry, _mae, _iou, _cate1, _hid in recovered:
         rs_lines.append(f'    ({tp}, {iid}, {f56}, {f68}, {f80}),')
     rs_lines.extend([
         '];',
