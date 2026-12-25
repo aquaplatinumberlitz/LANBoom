@@ -49,6 +49,28 @@ round reset/relogin oracle. `pickup_outcome=reject` của Nitro `153` và Fuel
 `154` vẫn giữ nguyên; không mở Wine hoặc nâng verdict cho đến khi một trong
 những map này có route cấp item và oracle authoritative được capture/đối chiếu.
 
+### Kart14 Nitro QA-only package census · `qa1225-kart14-nitro-build-r1`, `qa1225-kart14-nitro-catalog-r1` · 25/12/2026
+
+Đã đóng một archive QA-only S1 theo floor ứng viên Kart14 (Kart `40` tại
+`(x=1,y=0)`, Nitro `153` tại `(x=0,y=1)`) bằng cache custom có identity
+`89badd40d2c3133f76928e2340a7fd922483cc9e116f4cf77249eae0d5aa1fa5` và pin
+pack thực tế của nguồn local. Bản S1 `Kart14-Forest07-full-game-subset-s1-r1.tar.gz`
+verify PASS; archive SHA-256
+`ea04a507d279837fd30b09aabcd7f31d7220d159e93291fb33da1644fb6a4f03`, manifest
+SHA-256 `6ba7b78e32fd24934800c81f566a34a54ccacf5b7d9de59191013f573f4ffe57`.
+`prepare-s1` cũng PASS và tạo runtime riêng dưới
+`local/runs/qa1225-kart14-nitro-build-r1/state-s1/`.
+
+Lô catalog bounded `qa1225-kart14-nitro-catalog-r1` đọc đúng archive này và
+PASS với `2` map geometry (`Kart14` code `430`, `Forest07` code `328`) và
+`8,165` stock rows; catalog SHA-256
+`a09885b0aeacf0dc560dd12e49944d5dd37a67d3262a160a3556cd2ed5b26bff`.
+Đây chỉ là bằng chứng package/catalog (`kr_static`); `ITEM-NITRO-RUNTIME` và
+`ITEM-FUEL-RUNTIME` vẫn không được mở Wine gameplay vì custom floor chưa có
+authoritative acquisition, activation input, effect, charge consumption, peer
+view hoặc round reset/relogin oracle. Inventory giữ nguyên `207` đăng ký,
+`196` recipe, `202 PASS / 1 FAIL / 2 BLOCKED / 2 NOT TESTED`; không release.
+
 ### GE-BUG-005 bounded full-game map-subset fixture and objective probe · `qa1225-f2-wriggle01-build-r11`, `qa1225-f2-wriggle01-objective-r11..r13` · 25/12/2026
 
 Đã tháo blocker đóng gói cụ thể bằng mở rộng QA-only cho `tools/kr_pack_export.py`,
