@@ -16,9 +16,11 @@ Theo chỉ đạo chủ dự án về ROI, `PVE-HERO` và `VISUAL` được lo�
 QA hiện hành; raw evidence và lịch sử Git vẫn giữ nguyên. Có **5 ID mở**:
 - `ITEM-BOND-TRAP-RUNTIME` bị hạ về `BLOCKED` vì run chỉ phủ Bond `224`, chưa
   có Trap `225`.
-- `ITEM-NITRO-RUNTIME` (`P1`, **FAIL** lịch sử; lượt r40 mới nhất **BLOCKED**, `153`;
-  Kart vào active nhưng chưa có `C→S124`, nên chưa chứng minh mount/use; `Wave/Itm_KartNitro` chỉ áp dụng xe Kart).
-- `ITEM-FUEL-RUNTIME` (`P1`, `BLOCKED`, `154`, nhiên liệu xe Kart).
+- `ITEM-NITRO-RUNTIME` (`P1`, **FAIL** lịch sử; lượt mới nhất **BLOCKED**, `153`;
+  direct-arm đã chứng minh mount `C→S124` + peer `S→C165`, nhưng 3 lần Ctrl
+  không phát `C→S127/sub0 kind=153`; chỉ còn các subtype xe/dismount).
+- `ITEM-FUEL-RUNTIME` (`P1`, **BLOCKED**, `154`; direct-arm cùng route chứng minh
+  mount nhưng không phát `C→S127/sub0 kind=154`).
 - `GE-BUG-004` (`P1`, `NOT TESTED`, `Baseball`/`Kart` fail-closed tại `f2_special.rs:78`,
   chưa có authority wire KR). Gói Wine hiện hành có `Baseball03` (code `21`,
   hình học `15×13`, `8` spawn) nhưng thiếu `Kart02` (code `426`, `4` spawn),
@@ -120,6 +122,18 @@ floor Nitro trực tiếp chưa phải fixture pickup authoritative. `ITEM-NITRO
 giữ **BLOCKED** (không nâng PASS/FAIL), `ITEM-FUEL-RUNTIME` và `GE-BUG-004` chưa
 chạy theo phụ thuộc Kart. Bước tiếp theo cần capture KR Nitro/Oil acquisition
 hoặc fixture mode có cơ chế cấp Nitro; không retry cùng floor route.
+
+### Dedicated-arm Nitro/Fuel route after Kart mount · `qa1225-kart-nitro-direct-arm-r1..r2`, `qa1225-kart-fuel-direct-arm-r1` · 25/12/2026
+
+Đã sửa harness `tools/qa/wine.py` để phân biệt item floor pickup với item
+`pickup_outcome=reject`/`use_outcome=dedicated_arm` theo nguồn KR tĩnh
+`docs/evidence/content/f1-full-ida-clusters.json`. Route mới `vehicle_mount_use`
+chỉ nhặt Kart, ghi setup từ `C→S124` và peer `S→C165`, rồi thử Ctrl theo số
+charge; không bịa `C→S124` cho Nitro/Fuel. Regression trong
+`tools/test_run_qa.py` pin marker trước pickup và yêu cầu setup vehicle trước
+khi chấm use.
+
+Archive Kart hiện hành là `local/runs/qa1225-kart-nitro-build-r2/archive-r4/kart-current-r3.tar.gz` (SHA-256 `fa04d4e30b8449ddf8cc9ae72d613120ae3562224d847c7d023db395928757aa`), catalog PASS `374` map / `8,165` stock. Nitro r2 ghi vehicle pickup và peer `165`, nhưng `0/3` request `127/sub0 kind=153`; Fuel r1 ghi cùng setup nhưng `0/1` `127/sub0 kind=154`. Các `127` quan sát được chỉ là subtype `39`/`21`, không phải active-item use. Observation hashes lần lượt `2ba66226fa96040198ee7528bd5a1c34d9006102305c3ba1a33ffd557d6c5439` và `c4f91bb5481f783a45e6722015ae5bfeab1740c4f4af2893daed9091ae0930d9`; report hashes `e6703fff38562acbbb736c279eaa1b4cf10ff9cdfd76c7b60309f332372fabaf` và `3608308cff9d4b5849a8755c9f418698d7f57dd5c0e0b9c5f5241fc8fcf37f67`. Raw giữ nguyên tại `local/runs/qa1225-kart-nitro-direct-arm-r1/`, `...-r2/` và `local/runs/qa1225-kart-fuel-direct-arm-r1/`; verdict Nitro/Fuel tiếp tục BLOCKED, không suy PASS từ mount/peer lifecycle.
 
 ### Kart Nitro telemetry follow-up · `qa1224-kart-nitro-r22..r27` · 25/12/2026
 

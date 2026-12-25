@@ -521,6 +521,24 @@ class RunnerTests(unittest.TestCase):
         self.assertIn('route=vehicle_route', branch)
         self.assertIn('item_route if item_route is not None', branch)
 
+    def test_kart_dedicated_arm_route_does_not_require_floor_pickup(self):
+        source = (Path(__file__).resolve().parent / "qa" / "wine.py").read_text()
+        branch = source.split('elif setup_mode == "vehicle_mount_use":', 1)[1].split(
+            'else:\n                pickup_mark = self._item_pickup', 1
+        )[0]
+        self.assertIn('dedicated-arm', branch)
+        self.assertNotIn('self._item_pickup(\n                    guest,\n                    name', branch)
+        self.assertIn('vehicle pickup as setup', branch)
+
+    def test_kart_dedicated_arm_route_requires_vehicle_setup_and_use_packets(self):
+        source = (Path(__file__).resolve().parent / "qa" / "wine.py").read_text()
+        branch = source.split('elif setup_mode == "vehicle_mount_use":', 1)[1].split(
+            'else:\n                pickup_mark = self._item_pickup', 1
+        )[0]
+        self.assertLess(branch.index('pickup_mark = self.mark'), branch.index('self._item_pickup'))
+        self.assertIn('checks["dedicated_arm_setup_ok"] = bool(pickup_124)', source)
+        self.assertIn('dedicated-arm emitted {matched_uses}/{charges}', source)
+
     def test_kart_active_item_fixture_rejects_nitro_fuel_mismatch(self):
         from qa.item_oracle import validate_active_item_fixture
 

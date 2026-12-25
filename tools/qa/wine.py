@@ -1842,6 +1842,23 @@ class Batch:
                 )
                 debuff_126 = []
                 debuff_frame = None
+            elif setup_mode == "vehicle_mount_use":
+                # KR 00967 classifies Nitro/Fuel as dedicated-arm items:
+                # generic floor pickup is rejected, while the mounted vehicle
+                # arms the Ctrl slot.  Do not invent a floor pickup fixture;
+                # use the authoritative vehicle pickup as setup and probe the
+                # dedicated use path directly.
+                vehicle_route = spec.get("vehicle_route")
+                pickup_mark = self.mark(guest.name, f"{name}-dedicated-arm-setup")
+                self._item_pickup(
+                    guest,
+                    f"{name}-vehicle",
+                    seconds=0.45,
+                    route=vehicle_route,
+                )
+                guest.snap(f"{name}-mounted")
+                debuff_126 = []
+                debuff_frame = None
             else:
                 pickup_mark = self._item_pickup(guest, name)
                 debuff_126 = []
@@ -1972,6 +1989,31 @@ class Batch:
             if not all(checks.values()):
                 return "FAIL", f"{name} kind={kind}: debuff cure checks failed {checks}"
             return "PASS", f"{name} kind={kind}: Bond debuff (126, {purple_before}px) cured immediately (127/sub0, {purple_after}px) with no healthy waste"
+        if setup_mode == "vehicle_mount_use":
+            # The vehicle pickup is the setup oracle for a dedicated-arm item;
+            # there is intentionally no Nitro/Fuel floor pickup assertion.
+            checks["dedicated_arm_setup_ok"] = bool(pickup_124)
+            save(self.dest / f"{name}-observation.json", {
+                "name": name,
+                "wire_kind": kind,
+                "setup_mode": setup_mode,
+                "vehicle_pickup_124": pickup_124,
+                "uses": uses,
+                "extra_127": extra_127,
+                "checks": checks,
+                "kr_reference": "docs/evidence/content/f1-full-ida-clusters.json:cluster_item.transform_or_vehicle_control",
+            })
+            self._item_quit_if_match_visible(guest, name)
+            self._item_quit_if_match_visible(host, name)
+            self._item_recover_lobby(guest, name)
+            self._item_recover_lobby(host, name)
+            if not checks["dedicated_arm_setup_ok"]:
+                return "BLOCKED", f"{name} dedicated-arm setup missing vehicle pickup 124"
+            if not checks["all_charges_ok"]:
+                return "BLOCKED", f"{name} dedicated-arm emitted {matched_uses}/{charges} matching 127/sub0 uses"
+            if not checks["exhausted_ok"]:
+                return "FAIL", f"{name} dedicated-arm extra press emitted {extra_127}"
+            return "PASS", f"{name} dedicated-arm mount, {matched_uses}/{charges} 127/sub0 uses and exhaustion verified"
         if not checks["all_charges_ok"]:
             return "BLOCKED", f"{name} kind={kind}: observed {matched_uses}/{charges} matching 127/sub0 uses (inspect {name}-observation.json)"
         if not checks["exhausted_ok"]:
