@@ -1,5 +1,17 @@
 # LANBoom · QA trước Open Beta · 21/12/2026
 
+### Hợp nhất nhánh & bàn giao 29/12 cho Codex · 26/12/2026
+
+- **Merge hoàn tất trên `qa/f6-festa-runtime-1220` (`4ebccf59`):** đã gộp toàn bộ `fix/shop-icons-and-l10n-audit` (`81e14c8b` — shop/Nexon 1-1/Golden, túi đồ 4×4 `ItemBagX3`, banner kết quả PvP + sprite Boom VN, đồng hồ PvP chuẩn `3:00` `pvp-clock198`), giải sạch 4 conflict trùng bản cũ `7e4a4c77`/`fb516750`, đồng bộ `tools/qa/pvp_draw.py`, `tools/qa/cases.py` và `docs/qa/runner.md` sang mốc `3:00` (`180_000 ms`, DB `180–186s`).
+- **`ITEM-BOND-TRAP-RUNTIME` (sửa lỗi gốc Trap `225`, còn bước cuối `x01→0`):** nguyên nhân `qa1225-trap-runtime-r4` bị ngắt kết nối `errorcode=10` khi đặt `C→S 139` là do `tools/kr_pack_config.py` đặt `{146, 224, 225}` ở `_EXTENDED` thay vì `_AUX` (trong khi `room_io.rs` yêu cầu `f1b_aux()` cho `126/138/139`), và gói `trap-forest07-qa-r4` đặt `item_policy = report_derived_basic`. Đã sửa `kr_pack_config.py` (`test_kr_pack_config` 35/35 PASS). Live Wine 2P (`qa1226-trap225-live-r2`, `qa1226-trap225-exhaust-r6` trên gói `trap-forest07-qa-r5.tar.gz` SHA-256 `b63c79d1784cdd1d53e60730277b1d66283b9ad23d15c7edd59decb6cac62745`) đã xác nhận: nhặt `x02` (`124→165`), đặt #1 (`139`, `127/sub0 kind=225`, `x02→x01`, không ngắt kết nối), chặn lặp (`dup=[]`), hiển thị bẫy trên cả 2 máy, kích hoạt (`126→168` → bong bóng `HELP!` trên cả 2 máy → nổ `127/17→127/19→127/21×3` → `rank175`). Giữ `BLOCKED` trung thực vì `place_2` tại `(0,11)` không gửi `139` (chưa xác nhận riêng `x01→0` và trigger bởi peer).
+- **`GE-BUG-005` (`Wriggle01`, phát hiện tĩnh từ `CA.exe`):** disassemble `0x67B920` chứng minh `0x5d (93)` là **event nội bộ client** (`0xd1d790(0x5d, 0)`), không phải gói `S→C 93` trên mạng. `0x67BC90` gửi **`C→S 262`** (`0x106`, `[u8 kind (11|3), u8 slot]`), hiện `room_io.rs` chưa có handler. Giữ `NOT TESTED`.
+- **Tạm hoãn chờ 29/12 Codex tiếp tục (giữ nguyên verdict thật & artifact thô, không chặn bản release thử):**
+  - `ITEM-NITRO-RUNTIME` (`153`, `FAIL` lịch sử / `BLOCKED` mới nhất)
+  - `ITEM-FUEL-RUNTIME` (`154`, `BLOCKED`)
+  - `GE-BUG-004` (`NOT TESTED`, `Baseball`/`Kart` fail-closed tại `f2_special.rs:78`)
+  - Kèm hoàn thiện nốt `ITEM-BOND-TRAP-RUNTIME` (kiểm `Trap` lượt `x01→0` / peer trigger) và `GE-BUG-005` (handler `C→S 262`).
+  - Artifact Kart giữ nguyên tại `docs/evidence/content/f1-kart-dedicated-arm-candidates.json`, `f1-kart-dedicated-arm-readiness.json`, và `local/runs/qa1225-kart14-nitro-build-r1/`.
+
 ### Bảng tổng hiện hành · audit bàn giao agy · 25/12/2026
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |

@@ -16,8 +16,8 @@ from server import probe_codec as codec
 # come from kr-wire's battle.rs. Both F1-d policies inherit F1-b extended only.
 _BASIC = frozenset({0, 1, 2, 5})
 _SHOE_PUNCH = _BASIC | {3, 4}
-_EXTENDED = _SHOE_PUNCH | {*range(67, 73), 77, 143, 146, 224, 225}
-_AUX = _EXTENDED | {148, 226, 227, 228, 229, 230}
+_EXTENDED = _SHOE_PUNCH | {*range(67, 73), 77, 143}
+_AUX = _EXTENDED | {146, 148, 224, 225, 226, 227, 228, 229, 230}
 _REMOTE_SENSOR = _AUX | {151, 152}
 _REMOTE_DRILL = _REMOTE_SENSOR | {149, 150}
 _VEHICLES = _EXTENDED | set(range(40, 45))

@@ -3,14 +3,14 @@
     "id": "GE-BUG-005",
     "status": "NOT TESTED",
     "scope": "qa1224-f2-rabbit01-r3, qa1224-f2-hamster01-r3, qa1224-f2-cajj-wriggle07-r3, qa1224-f2-wriggle-objective-sweep-r4, qa1225-f2-wriggle01-objective-r1, qa1225-f2-wriggle01-objective-r2, qa1225-f2-wriggle01-objective-r7, qa1225-f2-wriggle01-objective-r8, qa1225-f2-cajj-wriggle07-objective-r1, qa1225-f2-wriggle01-objective-r11, qa1225-f2-wriggle01-objective-r12, qa1225-f2-wriggle01-objective-r13",
-    "reason": "The QA-only full-game packaging extension now pins Wriggle01 at map index 0 with Clover01 as the second catalog choice. r11 stopped at catalog preflight because its archive root was package/; r12 stopped before Wine because an outer flock conflicted with Batch's own lock; both are preserved harness blockers. r13 reached the authoritative Wriggle01 selection, match start, movement/bomb sweep and clean reset, but emitted no C2S 262 or S2C 93 objective event. No objective completion, score, winner, timeout or reset oracle was exercised, so the case remains NOT TESTED.",
+    "reason": "The QA-only full-game packaging extension now pins Wriggle01 at map index 0 with Clover01 as the second catalog choice. r13 reached Wriggle01 selection, match start, movement/bomb sweep and clean reset with 0 C2S 262 events. CA.exe disassembly (26/12/2026) proves 0x67B920 dispatches local client event 0x5d (93) via 0xd1d790 rather than an S2C 93 wire packet, while 0x67BC90 sends C2S 262 ([u8 kind (11|3), u8 slot]) which room_io.rs does not handle yet. Case remains NOT TESTED pending C2S 262 handler/objective capture (deferred to Dec 29).",
     "evidence": "local/runs/qa1225-f2-wriggle01-objective-r13/GE-BUG-005/1/f2-Wriggle01-observation.json"
   },
   {
     "id": "ITEM-BOND-TRAP-RUNTIME",
     "status": "BLOCKED",
-    "scope": "qa1224-item-bond-pass-r4, qa1225-trap-runtime-r4",
-    "reason": "The retained semantic run covers Bond kind=224 only. The bounded Trap kind=225 retry reached the match and pickup, but the client's placement request was rejected before an authoritative 139/173 placement, trigger, effect, expiry, charge or peer oracle; the registered Bond/Trap family acceptance is incomplete.",
-    "evidence": "local/runs/qa1225-trap-runtime-r4/ITEM-BOND-TRAP-RUNTIME/1/bond-trap-observation.json"
+    "scope": "qa1224-item-bond-pass-r4, qa1225-trap-runtime-r4, qa1226-trap225-live-r2, qa1226-trap225-exhaust-r6",
+    "reason": "Root cause of Trap 225 C2S 139 disconnect (errorcode=10) fixed in tools/kr_pack_config.py (moved 146, 224, 225 from _EXTENDED to _AUX so packs enable report_derived_f1b_aux). Live 2P Wine qa1226-trap225-live-r2 and qa1226-trap225-exhaust-r6 verified Trap 225 pickup (124->165, x02), charge #1 placement (139, 127/sub0 kind=225, x02->x01), duplicate block, both-client visibility, trigger (126->168 -> HELP! bubble -> 127/17 -> 127/19 -> 127/21x3 -> rank175). Retained BLOCKED strictly because Trap charge #2 (x01->0) and peer-triggered Trap remain unverified (place_2 on (0,11) emitted 0 packets; deferred to Dec 29).",
+    "evidence": "local/runs/qa1226-trap225-exhaust-r6/case/actions.jsonl"
   }
 ]

@@ -69,8 +69,8 @@ class FullFloorTests(unittest.TestCase):
         cases = (
             ('basic', (0, 1, 2, 5)),
             ('shoe_punch', (3, 4)),
-            ('f1b_extended', (67, 68, 69, 70, 71, 72, 77, 143, 146, 224, 225)),
-            ('f1b_aux', (148, 226, 227, 228, 229, 230)),
+            ('f1b_extended', (67, 68, 69, 70, 71, 72, 77, 143)),
+            ('f1b_aux', (146, 148, 224, 225, 226, 227, 228, 229, 230)),
             ('f1b_remote_sensor', (151, 152)),
             ('f1b_remote_drill', (149, 150)),
             ('f1d_vehicles', tuple(range(40, 45))),
