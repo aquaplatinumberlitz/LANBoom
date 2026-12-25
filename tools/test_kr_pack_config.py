@@ -777,6 +777,41 @@ class ConfigureTests(unittest.TestCase):
             self.assertEqual(f2, b'\x00\x01')
             self.assertEqual(mid[4:6], b'\x00\x00')
 
+    def test_fxdynmapinfo_localizes_s1_only_without_lockout_metadata(self):
+        from l10n_949x import decode
+        ssd = Path(__file__).resolve().parents[1] / 'server' / 'map-names' / 'fxdynmapinfo.vi.ssd'
+        self.assertTrue(ssd.is_file())
+        maps = ['Village10', 'Factory07', 'Mine00', 'CaJJ_Camp08', 'MonPen01', 'Clover01', 'RetroFactoryN01']
+        for i, name in enumerate(maps):
+            self.write_map(name, code=100 + i)
+        room, _ = self.configure(maps, 'full-game', fxdynmapinfo=ssd, map_lang='vi')
+        table, _, _ = blob(self.read_packet(room['packets']['table']))
+        at = 2
+        got = {}
+        for _ in range(struct.unpack_from('<H', table, 0)[0]):
+            at += 5
+            n0 = struct.unpack_from('<I', table, at)[0]; s0 = table[at + 4:at + 4 + n0].decode('ascii'); at += 4 + n0
+            n1 = struct.unpack_from('<I', table, at)[0]; s1 = decode(table[at + 4:at + 4 + n1]); at += 4 + n1
+            gt = table[at:at + 2]; at += 2
+            n2 = struct.unpack_from('<I', table, at)[0]; at += 4 + n2
+            n3 = struct.unpack_from('<I', table, at)[0]; at += 4 + n3
+            f2 = table[at:at + 2]; at += 2
+            mid = table[at:at + 7]; at += 7
+            at += 7
+            got[s0] = (s1, gt, f2, mid)
+        self.assertEqual(got['Village10'][0], 'Làng 10')
+        self.assertEqual(got['Factory07'][0], 'Nhà máy 07')
+        self.assertEqual(got['Mine00'][0], 'Mỏ 00')
+        self.assertEqual(got['CaJJ_Camp08'][0], 'Trại 08')
+        self.assertEqual(got['Clover01'][0], 'Cỏ bốn lá 01')
+        # Keep non-truncated _COOP_LABELS and fallback ASCII for maps absent from KR fxdynmapinfo.ssd
+        self.assertEqual(got['MonPen01'][0], 'Cánh cụt 1-1')
+        self.assertEqual(got['RetroFactoryN01'][0], 'RetroFactoryN01')
+        # No lockout f2=0100 or mid[5]=01 leaked from fxdynmapinfo.ssd
+        for name in maps:
+            self.assertEqual(got[name][2], b'\x00\x01', f'{name} f2')
+            self.assertEqual(got[name][3][4:6], b'\x00\x00', f'{name} mid[4:6]')
+
 
 if __name__ == '__main__':
     unittest.main()

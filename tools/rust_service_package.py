@@ -20,6 +20,7 @@ DEPLOY_FILES = ('Dockerfile', 'compose.yaml', 'install.sh', 'boom-server.service
 PACK_DATA = ROOT / 'server' / 'pack-data' / 'g1'
 FULL_GAME_DATA = ROOT / 'server' / 'pack-data' / 'full-game'
 SHOP_SSI1 = ROOT / 'server' / 'shop-ssi1'
+MAP_NAMES = ROOT / 'server' / 'map-names'
 OPT_IN_CATALOGS = {'f2-optin': 'f2-mode-catalog.json', 'f3-optin': 'f3-pve-catalog.json'}
 PACK_SCOPES = ('g1', 'f1', 'f1-a', *OPT_IN_CATALOGS, 'full-game')
 
@@ -253,6 +254,12 @@ def build(config, binaries, out, target, source_root=None, *, pack_scope=None,
             if source.is_file() and re.fullmatch(r'fxstock[0-9]\.ini', source.name):
                 save(source, 'shop-ssi1/' + source.name)
         manifest.update(shop_ssi1='shop-ssi1', files=[rows[key] for key in sorted(rows)])
+    if self_host and pack_scope == 'full-game' and (MAP_NAMES / 'fxdynmapinfo.vi.ssd').is_file():
+        (out / 'map-names').mkdir(mode=0o700)
+        for source in sorted(MAP_NAMES.iterdir()):
+            if source.is_file() and re.fullmatch(r'fxdynmapinfo\.(vi|en)\.ssd', source.name):
+                save(source, 'map-names/' + source.name)
+        manifest.update(map_names='map-names', files=[rows[key] for key in sorted(rows)])
     if self_host:
         if windows:
             (out / 'python').mkdir(mode=0o700)

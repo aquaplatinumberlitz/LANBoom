@@ -612,15 +612,15 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
             raise ValueError('Tên map không khớp cache')
         if scope == 'full-game':
             meta = fxdyn_by_name.get(name.lower())
-            if meta is not None:
-                s1 = meta['s1']
-                gt, theme, img, f2, tail = meta['gt'], meta['theme'], meta['img'], meta['f2'], meta['tail']
-                mid = meta['mid']
-            else:
-                theme, img, gt, tail = _infer_family_meta(name)
+            theme, img, gt, tail = _infer_family_meta(name)
+            f2 = b'\x01\x01'
+            mid = b'\xff\xff\xff\x00\x00\x00\x0b' if name in _PVE_MONSTER_COOP_MAPS else b'\xff\xff\xff\x00\x00\x00\x00'
+            if name in _COOP_LABELS:
                 s1 = _coop_label(name, short, map_lang)
-                f2 = b'\x01\x01'
-                mid = b'\xff\xff\xff\x00\x00\x00\x0b' if name in _PVE_MONSTER_COOP_MAPS else b'\xff\xff\xff\x00\x00\x00\x00'
+            elif meta is not None and meta['s1']:
+                s1 = meta['s1']
+            else:
+                s1 = short
             if 10 <= mid[4] <= 19:
                 # In Free channel (IsBeginnerChannel() == 0, IsNoviceChannel() == 0),
                 # cMapTable::RebuildFilteredRows (0x00DFEF20..0x00DFEFD8) drops rows with
@@ -643,10 +643,11 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
                 # `CZombieComponent`, `CCAPongComponent`, `CGumihoComponent`, `CBulaComponent`)
                 # directly from `FxMap.idd` (`0xE79988..0xE79A4B`), while `0xE06860` hides
                 # event-gated `gt[1]` (`0x95`, `0xF3`, `0x6E`) when `[CPlayerMgr + 0x2A8]` is
-                # unset. Normalize `s1 = short`, `f2 = b'\x00\x01'`, `mid[4:6] = b'\x00\x00'`,
-                # and `gt = b'\x01\x02'` (keeping `SuperFighter16` `0x016d`) so all 17 B2 maps
-                # are selectable in `CÀI ĐẶT MAP` (`CHỌN MAP`).
-                s1 = short
+                # unset. Normalize `f2 = b'\x00\x01'`, `mid[4:6] = b'\x00\x00'`, and
+                # `gt = b'\x00\xa0'` so all 17 B2 maps stay selectable in `CÀI ĐẶT MAP`
+                # (`CHỌN MAP`), while preserving localized `s1` when available.
+                if meta is None or not meta['s1']:
+                    s1 = short
                 f2 = b'\x00\x01'
                 mid = mid[:4] + b'\x00\x00' + mid[6:7]
                 gt = b'\x00\xa0'

@@ -865,6 +865,15 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
                 cand_shop = member(root, 'shop-ssi1')
                 if (cand_shop / 'fxstock0.ini').is_file():
                     s1_shop_dir = cand_shop
+            s1_map_lang = os.environ.get('BOOM_SHOP_LANG', args.shop_lang)
+            if s1_fxdyn is None and manifest.get('map_names') == 'map-names':
+                cand_map_dir = member(root, 'map-names')
+                for lang_try in (s1_map_lang, 'vi'):
+                    cand_map_ssd = cand_map_dir / f'fxdynmapinfo.{lang_try}.ssd'
+                    if (os.path.lexists(cand_map_ssd) and not link_or_reparse(cand_map_ssd)
+                            and cand_map_ssd.is_file()):
+                        s1_fxdyn = cand_map_ssd
+                        break
             runtime, out, _ = prepare(root, state, cache, scope, s1=True, opt_in_maps=opt_in_maps,
                                       full_game_maps=full_game_map_selection,
                                       economy_profile=args.economy_profile,
@@ -880,7 +889,7 @@ def main(emit_f4_profile_23: bool = False, *, allow_coop_single_team_start: bool
                                       f5_social_policy=args.f5_social_policy,
                                       f7_custom_map_policy=args.f7_custom_map_policy,
                                       s1_shop_ssi1_dir=s1_shop_dir,
-                                      fxdynmapinfo=s1_fxdyn, map_lang=os.environ.get('BOOM_SHOP_LANG', args.shop_lang),
+                                      fxdynmapinfo=s1_fxdyn, map_lang=s1_map_lang,
                                       bot_mode=args.bot_mode,
                                       initial_bots=args.initial_bots,
                                       bot_difficulty=args.bot_difficulty)
