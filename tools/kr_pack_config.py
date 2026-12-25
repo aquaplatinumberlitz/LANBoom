@@ -63,6 +63,42 @@ _COOP_LABELS = {
 }
 
 
+# Official KR 00967 `b4=0, gt[0]=1, code=0xFFFF` theme group header rows from
+# `fxdynmapinfo.ssd`. `cMapTable::BuildMapGroups` (`0x00E04490` -> `0x1389850`)
+# only populates `[cMapTable + 0x5E48]` theme folders when these rows are present
+# in `Table238`. Keyed by `gt[1]`: (s0, theme, img, vi_label, en_label, mid_56, tail).
+_THEME_RANDOM_GROUPS = (
+    (0x00, (b'Random', b'Random', b'none', 'Ngẫu nhiên', 'Random', b'\x01\x00', b'\x01\x00\x00\x00\x00')),
+    (0x0b, (b'BookMarkRandom', b'BookMarkRandom', b'none', 'Yêu thích', 'Favorites', b'\x01\x11', b'\x01\x00\x00\x00\x00')),
+    (0xf0, (b'VillageRandom', b'Village', b'none', 'Làng', 'Village', b'\x01\x00', b'\x01\x00\x00\x00\x00')),
+    (0xa0, (b'ForestRandom', b'Forest', b'none', 'Rừng', 'Forest', b'\x01\x00', b'\x01\x00\x00\x00\x00')),
+    (0x78, (b'CampRandom', b'Camp', b'none', 'Trại', 'Camp', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0xaa, (b'IceRandom', b'Ice', b'none', 'Băng', 'Ice', b'\x01\x00', b'\x01\x00\x00\x00\x00')),
+    (0xdc, (b'PatritRandom', b'Patrit', b'none', 'Pháo đài', 'Patrit', b'\x01\x00', b'\x01\x00\x00\x00\x00')),
+    (0x8c, (b'DesertRandom', b'Desert', b'none', 'Sa mạc', 'Desert', b'\x01\x00', b'\x01\x00\x00\x00\x00')),
+    (0x96, (b'FactoryRandom', b'Factory', b'none', 'Nhà máy', 'Factory', b'\x01\x00', b'\x01\x00\x00\x00\x00')),
+    (0xc8, (b'MineRandom', b'Mine', b'none', 'Hầm mỏ', 'Mine', b'\x01\x00', b'\x01\x00\x00\x00\x00')),
+    (0xd2, (b'OceanRandom', b'Ocean', b'none', 'Biển', 'Ocean', b'\x01\x00', b'\x01\x00\x00\x00\x00')),
+    (0xe6, (b'TombRandom', b'Tomb', b'none', 'Lăng mộ', 'Tomb', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0x94, (b'SpaceRandom', b'space', b'space', 'Vũ trụ', 'Space', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0xee, (b'AquaRandom', b'Aqua', b'Aqua', 'Thủy cung', 'Aqua', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0x87, (b'CookieRandom', b'Cookie', b'none', 'Bánh quy', 'Cookie', b'\x01\x00', b'\x01\x00\x00\x00\x00')),
+    (0x82, (b'CemeteryRandom', b'Cemetery', b'none', 'Nghĩa địa', 'Cemetery', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0xbe, (b'KfgRandom', b'KFG', b'none', 'Tiệm gà', 'KFG', b'\x01\x00', b'\x01\x00\x00\x00\x00')),
+    (0x64, (b'PangLandRandom', b'PangLand', b'none', 'PangLand', 'PangLand', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0xf2, (b'WriggleRandom', b'Wriggle', b'none', 'Sâu', 'Wriggle', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0x67, (b'CloverRandom', b'Clover', b'none', 'Cỏ 4 lá', 'Clover', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0x6e, (b'BulaRandom', b'Bula', b'none', 'Bula', 'Bula', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0x95, (b'ColoringRandom', b'Coloring', b'Coloring', 'Tô màu', 'Coloring', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0x97, (b'Fm_BigBattleRandom', b'BigBattle', b'none', 'Kho báu', 'BigBattle', b'\x00\x1b', b'\x05\x00\x00\x00\x00')),
+)
+
+
+def _theme_group_label(vi_lbl, en_lbl, language):
+    from l10n_949x import encode as encode_label
+    return encode_label(vi_lbl if language == 'vi' else en_lbl)
+
+
 def _coop_label(name, short, language):
     if name not in _COOP_LABELS:
         return short
@@ -553,6 +589,8 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
 
     fxdyn_by_name = _load_fxdynmapinfo(fxdynmapinfo) if scope == 'full-game' else {}
     rows, alias_rows, choices, floor_kinds = [], [], [], set()
+    concrete_meta = []
+    present_gt1 = set()
     scripted = False
     for index, name in enumerate(maps):
         if opt_in:
@@ -623,6 +661,7 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
             rows.append(_pack_table238_row(
                 index, code, short, s1, gt, theme, img, f2, mid, tail
             ))
+            present_gt1.add(gt[1])
             if name == 'HiddenCatchTest00':
                 # HiddenCatch channel (`0xC8`) filters `[cMapTable + 0x2c]` on `b4 == 9`
                 # (`0xDFEFB2`, matching `fxdynmapinfo.ssd` idx 1010). Append a `b4 = 9`
@@ -692,6 +731,8 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
             if not full or 'terrain' in applied:
                 choice['terrain']['fixtures'] = {k: new[k]['fixture']['sha256'] for k in ('map', 'start')}
         choices.append(choice)
+        if scope == 'full-game':
+            concrete_meta.append((index, name, code, short, s1, gt, theme, img, f2, mid, tail, bytes(adjusted)))
 
     if scope == 'full-game' and unlock_all and not alias_rows:
         hc_short = b'HiddenCatchTest00'
@@ -701,7 +742,83 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
             399, hc_short, hc_short, hc_gt, hc_theme, hc_img,
             b'\x00\x01', b'\xff\xff\xff\x00\x00\x00\x00', hc_tail, b4=9,
         ))
-    all_rows = rows + alias_rows
+    if scope == 'full-game' and len(maps) >= 32:
+        # Interleave official KR `b4=0, gt[0]=1, code=0xFFFF` theme group header rows
+        # immediately before each theme's concrete maps (matching KR 00967
+        # `fxdynmapinfo.ssd` wire order, because `cMapTable::PopulateList` renders
+        # `[cMapTable + 0x2c]` strictly in wire order). Keep `choices` order intact
+        # and rewrite each choice's `Map117` / `Start121` `dynamic_index` (and any
+        # `b4=9` alias `row.id`) to its exact `Table238` wire index.
+        theme_map = {gt1: spec for gt1, spec in _THEME_RANDOM_GROUPS}
+        grouped = {}
+        ungrouped = []
+        for item in concrete_meta:
+            gt1 = item[5][1]
+            if gt1 in theme_map and gt1 not in (0x00, 0x0b):
+                grouped.setdefault(gt1, []).append(item)
+            else:
+                ungrouped.append(item)
+        all_rows = []
+        table_idx_by_choice = {}
+        def emit_header(gt1):
+            g_s0, g_theme, g_img, g_vi, g_en, g_mid56, g_tail = theme_map[gt1]
+            g_s1 = _theme_group_label(g_vi, g_en, map_lang)
+            g_mid = b'\xff\xff\xff\x00\x00' + g_mid56
+            all_rows.append(_pack_table238_row(
+                len(all_rows), 0xFFFF, g_s0, g_s1, bytes((0x01, gt1)),
+                g_theme, g_img, b'\x00\x01', g_mid, g_tail, b4=0,
+            ))
+        def emit_concrete(item):
+            choice_idx, _name, code, short, s1, gt, theme, img, f2, mid, tail, adjusted = item
+            table_idx = len(all_rows)
+            all_rows.append(_pack_table238_row(
+                table_idx, code, short, s1, gt, theme, img, f2, mid, tail
+            ))
+            table_idx_by_choice[choice_idx] = table_idx
+            adj = bytearray(adjusted)
+            adj[26 + len(short):30 + len(short)] = struct.pack('<I', table_idx)
+            start_blob, _ = raw_blob(adj)
+            ch = choices[choice_idx]
+            new_map = save(packets['map'], codec.pack_fields([0, code, table_idx], [2, 2, 4]),
+                           f'map-{choice_idx}-map')
+            new_start = save(packets['start'], body[:1] + start_blob + body[end:],
+                             f'map-{choice_idx}-start')
+            ch['packets']['map'] = new_map
+            ch['packets']['start'] = new_start
+            if 'terrain' in ch and 'fixtures' in ch['terrain']:
+                ch['terrain']['fixtures'] = {k: ch['packets'][k]['fixture']['sha256']
+                                             for k in ('map', 'start')}
+        emit_header(0x00)
+        emit_header(0x0b)
+        for gt1, _spec in _THEME_RANDOM_GROUPS[2:]:
+            bucket = grouped.get(gt1)
+            if not bucket:
+                continue
+            emit_header(gt1)
+            for item in sorted(bucket, key=lambda it: it[1].lower()):
+                emit_concrete(item)
+        for item in ungrouped:
+            emit_concrete(item)
+        # Re-bind any `b4=9` alias rows (e.g. `HiddenCatchTest00`) to the new `table_idx`
+        # of their matching concrete `b4=0` row and append them at the end.
+        code_to_table_idx = {item[2]: table_idx_by_choice[item[0]] for item in concrete_meta}
+        for alias in alias_rows:
+            # Parse alias fields cleanly to update only `id` (first 4 bytes).
+            p = 5
+            n0 = struct.unpack_from('<I', alias, p)[0]; p += 4 + n0
+            n1 = struct.unpack_from('<I', alias, p)[0]; p += 4 + n1
+            p += 2
+            n2 = struct.unpack_from('<I', alias, p)[0]; p += 4 + n2
+            n3 = struct.unpack_from('<I', alias, p)[0]; p += 4 + n3
+            p += 2 + 7
+            alias_code = struct.unpack_from('<H', alias, p)[0]
+            base_idx = code_to_table_idx.get(alias_code)
+            patched = bytearray(alias)
+            if base_idx is not None:
+                patched[:4] = struct.pack('<I', base_idx)
+            all_rows.append(bytes(patched))
+    else:
+        all_rows = rows + alias_rows
     table, crc = raw_blob(struct.pack('<H', len(all_rows)) + b''.join(all_rows))
     for i, actor in enumerate(two['actors']):
         ready = actor['profile']['packets']['ready']

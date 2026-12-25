@@ -294,9 +294,11 @@ impl Profile {
             ..
         } = wire::start121_map_context(start)?;
         let selection = packets["map"].payload.get(..8).ok_or_else(error)?;
+        let (map_code, map_idx) = wire::map117_selection(selection)?;
         if code != self.map_code
             || name != self.name.as_bytes()
-            || wire::map117_selection(selection)? != (code, selected as u32)
+            || map_code != code
+            || map_idx != dynamic_index
             || number(&packets["play"].payload[5..7], Width::U16)? != u64::from(code)
         {
             return Err(error());
@@ -305,8 +307,7 @@ impl Profile {
         // replace pack coordinates with fixture coordinates from another map.
         let (start_stream, _) = stream(&start[1..])?;
         let rows = 43 + name.len();
-        if usize::from(start_stream[rows - 5]) != expected_count || dynamic_index != selected as u32
-        {
+        if usize::from(start_stream[rows - 5]) != expected_count {
             return Err(error());
         }
         if start_stream[rows..]
@@ -324,7 +325,30 @@ impl Profile {
         if table[5] == 0 {
             let inner = &table[6..];
             let rows = table_rows(inner)?;
-            if rows.len() < count
+            let has_group_headers = rows.iter().any(|r| r.code == u16::MAX);
+            if has_group_headers {
+                if rows.len() < count
+                    || rows.get(dynamic_index as usize).is_none_or(|row| {
+                        row.code != code
+                            || (row.name != self.name.as_bytes()
+                                && row.internal_name != self.name.as_bytes())
+                            || row.id != dynamic_index
+                    })
+                    || rows.iter().enumerate().any(|(idx, row)| {
+                        if row.code == u16::MAX {
+                            row.id != idx as u32 || row.internal_name.is_empty()
+                        } else if row.id as usize != idx {
+                            rows.get(row.id as usize)
+                                .is_none_or(|base| base.code != row.code)
+                        } else {
+                            false
+                        }
+                    })
+                {
+                    return Err(error());
+                }
+            } else if dynamic_index != selected as u32
+                || rows.len() < count
                 || rows.get(selected).is_none_or(|row| {
                     row.code != code
                         || (row.name != self.name.as_bytes()
@@ -651,9 +675,13 @@ impl Catalog {
             {
                 return Err(error());
             }
+            let dynamic_index = wire::map117_selection(
+                packets["map"].payload.get(..8).ok_or_else(error)?,
+            )?
+            .1;
             choices.push(Choice {
                 code: profile.map_code,
-                index: index as u32,
+                index: dynamic_index,
                 spawn_count: profile.spawns.len(),
                 spawns: profile.spawns.clone(),
                 bodies,

@@ -5944,23 +5944,28 @@ impl Session {
                     }
                     return Ok(Observation::default());
                 }
-                let chosen = match catalog.select(code, index) {
-                    Ok(chosen) => chosen,
-                    Err(error) => {
-                        if next.hidden_catch.is_some()
-                            || matches!(r.room_mode(), Some(28 | 29 | 31))
-                        {
-                            let Some(hc_idx) = catalog
-                                .choices
-                                .iter()
-                                .position(|c| c.code == 399)
-                                .or_else(|| catalog.choices.iter().position(|c| c.code == 384))
-                            else {
-                                return Ok(Observation::default());
-                            };
-                            hc_idx
-                        } else {
-                            return Err(error);
+                let is_random_group = code == u16::MAX;
+                let chosen = if is_random_group {
+                    r.random_waiting_map(next.members.len())?
+                } else {
+                    match catalog.select(code, index) {
+                        Ok(chosen) => chosen,
+                        Err(error) => {
+                            if next.hidden_catch.is_some()
+                                || matches!(r.room_mode(), Some(28 | 29 | 31))
+                            {
+                                let Some(hc_idx) = catalog
+                                    .choices
+                                    .iter()
+                                    .position(|c| c.code == 399)
+                                    .or_else(|| catalog.choices.iter().position(|c| c.code == 384))
+                                else {
+                                    return Ok(Observation::default());
+                                };
+                                hc_idx
+                            } else {
+                                return Err(error);
+                            }
                         }
                     }
                 };
@@ -5984,7 +5989,7 @@ impl Session {
                 }
                 map_choice =
                     Some(r.select_waiting_map(&mut next, member.key, chosen, &mut effects)?);
-                next.waiting.random_map = false;
+                next.waiting.random_map = is_random_group;
             }
             96 | 266 => {
                 r.member(self.identity, self.connection)?;
