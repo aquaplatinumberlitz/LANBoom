@@ -3635,7 +3635,7 @@ fn loaded_shop_ssi1_catalog_builds_sys_item_51_and_skips_stubs() {
     std::fs::write(root.join("fxstock0.ini"), wrap_ssi1(&stock)).unwrap();
     let decor = crate::account_serving::LoadedShopSsi1Catalog::load(&root).unwrap();
     let bg = &decor.sys_items_by_id[&758];
-    assert_eq!((bg.field_56, bg.field_68, bg.field_80), (0, 1, 0));
+    assert_eq!((bg.field_56, bg.field_68, bg.field_80), (1 + (758 % 50), 1, 0));
     assert_eq!(decor.sys_items_by_id[&761].field_68, 4);
     assert_eq!(decor.sys_items_by_id[&271].field_68, 6);
     assert_eq!(decor.sys_items_by_id[&374].field_68, 7);

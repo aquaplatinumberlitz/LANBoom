@@ -153,7 +153,7 @@ fn infer_sysitem_fields(
                 && let Ok(s) = std::str::from_utf8(suffix)
                 && let Ok(raw_idx) = s.parse::<u32>()
             {
-                if (0..=11).contains(&raw_idx) {
+                if (0..=11).contains(&raw_idx) || matches!(raw_idx, 150 | 151) {
                     raw_idx
                 } else if (20..=31).contains(&raw_idx) {
                     100 + raw_idx
@@ -495,4 +495,20 @@ fn reviewed_bag_expansion_rows_are_the_only_page_increments() {
     assert_eq!(bag_page_increment(152_689), 10);
     assert_eq!(bag_page_increment(160_377), 0);
     assert_eq!(MAX_BAG_PAGES, 40);
+}
+
+#[test]
+fn bomber_150_and_151_map_to_their_native_character_ids() {
+    assert_eq!(
+        infer_sysitem_fields(16, 990_150, b"Item/Bomber150", b"", 0, [2, 3]),
+        (150, 0, 0)
+    );
+    assert_eq!(
+        infer_sysitem_fields(16, 990_151, b"Item/Bomber151", b"", 0, [2, 3]),
+        (151, 0, 0)
+    );
+    assert_eq!(
+        infer_sysitem_fields(16, 990_011, b"Item/Bomber11", b"", 0, [2, 3]),
+        (11, 11, 3)
+    );
 }
