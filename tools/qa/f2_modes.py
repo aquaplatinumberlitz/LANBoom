@@ -131,16 +131,23 @@ def build_readiness(census, catalog, core_rules, result_rules, *, repo_root=None
             })
 
         static_ok = not missing
+        runtime_blockers = [
+            "current_qa_fixture_not_pinned",
+            "authoritative_objective_or_settlement_oracle_missing",
+        ]
+        if package_catalog is not None and static_ok:
+            # A package catalog proves the map bytes are present, but it does
+            # not provide the bounded interaction route or semantic oracle.
+            # Keep that distinction explicit so a missing map is not reported
+            # after the package gate has already passed.
+            runtime_blockers[0] = "bounded_interaction_fixture_not_pinned"
         reports[case_id] = {
             "static_catalog_status": "PASS" if static_ok else "BLOCKED",
             "runtime_ready": False,
             "representatives": representatives,
             "required_oracle": list(spec["oracle"]),
             "historical_runtime_sources": list(spec["historical"]),
-            "runtime_blockers": [
-                "current_qa_fixture_not_pinned",
-                "authoritative_objective_or_settlement_oracle_missing",
-            ],
+            "runtime_blockers": runtime_blockers,
             "static_errors": missing,
         }
 

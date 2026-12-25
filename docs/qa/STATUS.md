@@ -47,11 +47,12 @@ chiếu catalog của đúng archive Wine với census/catalog KR tĩnh, tránh 
 map nguồn là đã có trong gói chạy. Với catalog Kart hiện hành
 `local/runs/qa1225-kart-nitro-r52/catalog.json` (SHA-256
 `1786da50d4f0b69129552455a158cffb6e6d1024d5a2664431b56282da284069`), report
-`local/runs/qa1225-f2-gebug004-readiness-r2/report-current.json` ghi
+`local/runs/qa1225-f2-gebug004-readiness-r2/report-current-v2.json` ghi
 `static_catalog_status=PASS`, cả hai representative đều hiện diện đúng hình học;
-SHA-256 report `9590c664eb7b6b6ded3c358d5fc937723275506dc939697827f9eb71112f7071`.
+SHA-256 report `81e24a6c1350cb4ccfbfaa2e5bde69ca3eeb6e50b8886cdbf722a81e6ba6cc5c`.
 Authority/objective oracle vẫn thiếu (`kart_lap_completion`,
-`baseball_objective`, `result_and_reset`), nên `GE-BUG-004` giữ `NOT TESTED` và
+`baseball_objective`, `result_and_reset`); gate mới phân biệt blocker còn lại là
+`bounded_interaction_fixture_not_pinned`. Vì vậy `GE-BUG-004` giữ `NOT TESTED` và
 không mở Wine gameplay cho tới khi pin được recipe tương tác có oracle. `PYTHONPATH=tools
 python3 -m unittest tools.test_run_qa -q` đạt `79/79`; inventory vẫn 207 đăng ký,
 196 recipe, 202 PASS / 1 FAIL / 2 BLOCKED / 2 NOT TESTED; không phát hành.
