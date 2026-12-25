@@ -63,7 +63,7 @@ def verify_ca_exe_bytes(data: bytes, label: str = 'CA.exe') -> list[str]:
     off_map = _pe_va_to_raw(data, 0x005B723E)
     if data[off_map:off_map + 2] != b'\x90\x90':
         errors.append(f'{label}: missing offline_map_thumbnails nop at 0x005B723E (got {data[off_map:off_map + 2].hex()})')
-    # 3. Two-dropdown Lobby UI patches + strings
+    # 3. Two-dropdown Lobby UI patches + strings + Dropdown #2 swap hook + tooltip dashes
     for s in REQUIRED_F6_MENU:
         if s.encode('ascii') + b'\x00' not in data:
             errors.append(f'{label}: missing 2-dropdown string {s}')
@@ -78,6 +78,27 @@ def verify_ca_exe_bytes(data: bytes, label: str = 'CA.exe') -> list[str]:
         cur = data[off:off + len(expected)]
         if cur != expected:
             errors.append(f'{label}: missing 2-dropdown patch at {hex(va)} (got {cur.hex()}, expected {expected.hex()})')
+    off_swap = _pe_va_to_raw(data, 0x00BF397D)
+    if data[off_swap:off_swap + 2] != b'\x0f\x87':
+        errors.append(f'{label}: missing Dropdown #2 swap hook at 0x00BF397D')
+    else:
+        rel = struct.unpack_from('<i', data, off_swap + 2)[0]
+        target = 0x00BF397D + 6 + rel
+        if not (0x0225D200 <= target < 0x0225D4C0):
+            errors.append(f'{label}: Dropdown #2 swap hook target out of cave: {hex(target)}')
+    for va, expected in (
+        (0x00BF4D3F, bytes.fromhex('909090')),
+        (0x00BF5359, bytes.fromhex('83c11a')),
+    ):
+        off = _pe_va_to_raw(data, va)
+        cur = data[off:off + len(expected)]
+        if cur != expected:
+            errors.append(f'{label}: missing Dropdown #1 border fix patch at {hex(va)} (got {cur.hex()}, expected {expected.hex()})')
+    for va, old_len, new_len in ((0x01729BB8, 50, 40), (0x01729BEC, 40, 34), (0x01729C18, 34, 30)):
+        off = _pe_va_to_raw(data, va)
+        expected = b'-' * new_len + b'\x00' * (old_len - new_len + 1)
+        if data[off:off + len(expected)] != expected:
+            errors.append(f'{label}: missing tooltip dash trim at {hex(va)}')
     return errors
 
 

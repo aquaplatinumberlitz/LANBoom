@@ -78,6 +78,12 @@ CSYSSTR_FIXES = {
         "DTT_SeasonPointCategory_03": "Thú cưng",
         "DTT_SeasonPointCategory_04": "Đặc biệt",
         "stock:8000281": "Vé BingBing",
+        "MPCharSlot09": "Bóng mờ",
+        "RPGDecoSlot09": "Bóng mờ",
+        "PremiumSlotAdvMotionBlur": "Bóng mờ Plus",
+        "statov_motioneffect": "Hiệu ứng Bóng mờ",
+        "NeedMotionBlur": "Bóng mờ Plus phải xài chung với Bóng mờ.\r\nBạn muốn mua Bóng mờ hông?",
+        "SureToDelMotionBlur": "Xóa Bóng mờ rồi thì Bóng mờ Plus cũng hết xài được.\r\nBạn vẫn muốn xóa hả?",
         "CAPass_Shop_Price": "Giá",
         "CAPass_Shop_TitlePrice": "Cần:",
         "CAPass_Shop_TitleRemainCoin": "Còn:",
@@ -960,9 +966,9 @@ def patch_ca_exe_two_dropdowns(ca_exe: Path) -> str:
         return struct.pack("<i", to_va - (from_va + 5))
 
     cave_va = 0x0225D200
-    str_va = 0x0225D340
+    str_va = 0x0225D4C0
 
-    # 1. Build null-terminated sprite path strings at `str_va`
+    # 1. Build null-terminated sprite path + control label strings at `str_va`
     s_blob = bytearray()
     str_addrs: dict[str, int] = {}
     for key, text in (
@@ -970,9 +976,24 @@ def patch_ca_exe_two_dropdowns(ca_exe: Path) -> str:
         ("cp", b"F6Menu/CAPass\x00"),
         ("mb", b"F6Menu/MagicBook\x00"),
         ("cm", b"F6Menu/CAMarble\x00"),
+        ("mm_lbl", b"MagicMarket Button\x00"),
+        ("cp_lbl", b"CAPass Button\x00"),
+        ("mb_lbl", b"MagicBook Button\x00"),
+        ("cm_lbl", b"CAMarble Button\x00"),
     ):
         str_addrs[key] = str_va + len(s_blob)
         s_blob.extend(text)
+
+    # Folded Dropdown #2 items:
+    # - `gate_kind`: checked by `sub_491940(gate_kind)` (`S->C 719` group 1)
+    # - `swap_kind`: unique ID (`>= 0x10`) stored in `[ecx+0xBE24]` by `sub_BF38A0`
+    #   so we never collide with native `kind 7..10` (`Vote/Bt_Vote_Quest2`).
+    folded_items = (
+        (11, 0x10, 6006, "mm", "mm_lbl"),
+        (12, 0x11, 6046, "cp", "cp_lbl"),
+        (13, 0x12, 6023, "mb", "mb_lbl"),
+        (10, 0x13, 6037, "cm", "cm_lbl"),
+    )
 
     # 2. Build x86 code cave at `cave_va`
     code = bytearray()
@@ -994,29 +1015,67 @@ def patch_ca_exe_two_dropdowns(ca_exe: Path) -> str:
     hook_va = cur_va()
     code += b"\xe8" + rel32(cur_va(), 0x00BFA690)          # call original sub_BFA690 (ecx preserved!)
     code += bytes.fromhex("5657538b75ec")                  # push esi; push edi; push ebx; mov esi, [ebp-0x14]
-    for kind, cmd_id, skey in (
-        (11, 6006, "mm"),
-        (12, 6046, "cp"),
-        (13, 6023, "mb"),
-        (10, 6037, "cm"),
-    ):
+    for gate_kind, swap_kind, cmd_id, skey, _lkey in folded_items:
         code += b"\xe8" + rel32(cur_va(), 0x00BFAFE0)      # call sub_BFAFE0
-        code += bytes.fromhex("8bc86a") + bytes([kind])    # mov ecx, eax; push imm8(kind)
+        code += bytes.fromhex("8bc86a") + bytes([gate_kind])  # mov ecx, eax; push imm8(gate_kind)
         code += b"\xe8" + rel32(cur_va(), 0x00491940)      # call sub_491940
-        code += bytes.fromhex("84c0740f")                  # test al, al; jz +15
+        code += bytes.fromhex("84c0")                      # test al, al
+        jz_skip = len(code)
+        code += b"\x74\x00"                                # jz next (patched dynamically)
+        code += bytes.fromhex("81be24be0000") + struct.pack("<I", swap_kind)  # cmp [esi+0xBE24], swap_kind
+        je_skip = len(code)
+        code += b"\x74\x00"                                # je next (skip currently active bar button)
         code += b"\xbf" + struct.pack("<I", cmd_id)        # mov edi, cmd_id (5B)
         code += b"\xbb" + struct.pack("<I", str_addrs[skey])  # mov ebx, str_va (5B)
         code += b"\xe8" + rel32(cur_va(), add_btn_va)      # call add_btn (5B)
+        code[jz_skip + 1] = len(code) - (jz_skip + 2)
+        code[je_skip + 1] = len(code) - (je_skip + 2)
     code += bytes.fromhex("5b5f5ec3")                      # pop ebx; pop edi; pop esi; ret
 
-    # Entry 2: `f6_dropdown2_dispatch` (default branch of `sub_BF3D10`)
+    # Entry 2: `f6_dropdown2_swap_ext` (hooked at `sub_BF38A0` `0x00BF397D` `ja`)
+    # Handles `swap_kind` `0x10..0x13` using Nexon's native button-swap tail at `0x00BF3B3D`.
+    swap_ext_va = cur_va()
+    code += bytes.fromhex("8b4b08")                        # mov ecx, [ebx+8] (kind arg)
+    for _gate_kind, swap_kind, cmd_id, skey, lkey in folded_items:
+        code += b"\x83\xf9" + bytes([swap_kind])           # cmp ecx, swap_kind (3B)
+        jne_pos = len(code)
+        code += b"\x75\x00"                                # jne next (patched below)
+        code += b"\xc7\x85\x44\xff\xff\xff" + struct.pack("<I", cmd_id)  # mov [ebp-0xBC], cmd_id
+        code += b"\x68" + struct.pack("<I", str_addrs[skey])             # push sprite_cstr
+        code += bytes.fromhex("8d8d08ffffff")                            # lea ecx, [ebp-0xF8]
+        code += b"\xe8" + rel32(cur_va(), 0x00455630)                    # call std::string::assign(cstr)
+        code += b"\x68" + struct.pack("<I", str_addrs[lkey])             # push label_cstr
+        code += bytes.fromhex("8d8df0feffff")                            # lea ecx, [ebp-0x110]
+        code += b"\xe8" + rel32(cur_va(), 0x00455630)                    # call std::string::assign(cstr)
+        code += b"\xe9" + rel32(cur_va(), 0x00BF3B3D)                    # jmp sub_BF38A0 swap tail
+        code[jne_pos + 1] = len(code) - (jne_pos + 2)
+    code += b"\xe9" + rel32(cur_va(), 0x00BF3B13)          # jmp sub_BF38A0 return-false path
+
+    # Entry 3: `f6_dropdown2_dispatch` (default branch of `sub_BF3D10`)
+    # First swaps the Dropdown #2 active button via `sub_BF38A0(swap_kind)` for our 4 folded commands,
+    # then forwards the command to `CGlobalUI::OnCommand` (`sub_BE5940`).
     dispatch_va = cur_va()
+    code += bytes.fromhex("8b4508")                        # mov eax, [ebp+8] (cmd_id)
+    jmp_done_positions: list[int] = []
+    for _gate_kind, swap_kind, cmd_id, _skey, _lkey in folded_items:
+        code += b"\x3d" + struct.pack("<I", cmd_id)        # cmp eax, cmd_id
+        jne_pos = len(code)
+        code += b"\x75\x00"                                # jne next
+        code += b"\x6a" + bytes([swap_kind])               # push swap_kind
+        code += bytes.fromhex("8b4df0")                    # mov ecx, [ebp-0x10]
+        code += b"\xe8" + rel32(cur_va(), 0x00BF38A0)      # call sub_BF38A0 (swap active button!)
+        jmp_done_positions.append(len(code))
+        code += b"\xeb\x00"                                # jmp forward
+        code[jne_pos + 1] = len(code) - (jne_pos + 2)
+    forward_off = len(code)
+    for jp in jmp_done_positions:
+        code[jp + 1] = forward_off - (jp + 2)
     code += bytes.fromhex("8b4df081c1ac000000ff7508")      # mov ecx, [ebp-0x10]; add ecx, 172; push [ebp+8]
     code += b"\xe8" + rel32(cur_va(), 0x00BE5940)          # call sub_BE5940 (CGlobalUI::OnCommand)
     code += b"\xe9" + rel32(cur_va(), 0x00BF3FEE)          # jmp sub_BF3D10 epilogue
 
-    assert cave_va + len(code) <= str_va, f"Cave overflow: {len(code)} bytes"
-
+    # Code cave complete (fits cleanly before `str_va`)
+    assert cave_va + len(code) <= str_va, f"Cave overflow: {len(code)} bytes (max {str_va - cave_va})"
     patches: list[tuple[int, bytes, bytes]] = [
         # Allow Dropdown #2 whenever >=1 Group 1 button is active
         (0x00BF3C91, bytes.fromhex("837de001"), bytes.fromhex("837de000")),
@@ -1031,9 +1090,16 @@ def patch_ca_exe_two_dropdowns(ca_exe: Path) -> str:
         (0x00BE9ECE, bytes.fromhex("0f84c0010000"), bytes.fromhex("e9c101000090")),
         # Hook Dropdown #2 populator (`sub_BF3500`)
         (0x00BF387A, bytes.fromhex("e8116e0000"), b"\xe8" + rel32(0x00BF387A, hook_va)),
+        # Hook Dropdown #2 active button swapper (`sub_BF38A0` default `ja 0xbf3b13`)
+        (0x00BF397D, bytes.fromhex("0f8790010000"), b"\x0f\x87" + struct.pack("<i", swap_ext_va - (0x00BF397D + 6))),
         # Hook Dropdown #2 click dispatcher (`sub_BF3D10` default branch)
         (0x00BF3D48, bytes.fromhex("0f87a0020000"), b"\x0f\x87" + struct.pack("<i", dispatch_va - (0x00BF3D48 + 6))),
         (0x00BF4010, struct.pack("<I", 0x00BF3FEE), struct.pack("<I", dispatch_va)),
+        # Expand Dropdown #1 frame height by +23px (`sub_BF4C60`: skip `sub eax, 1`) and shift
+        # button y by +23px (`sub_BF4EA0`: `add ecx, 3` -> `add ecx, 26`) so all 6 rows including
+        # `THẢ ITEM` sit seamlessly inside the native white-bordered `MenuDlg_MMarbleBack` frame!
+        (0x00BF4D3F, bytes.fromhex("83e801"), bytes.fromhex("909090")),
+        (0x00BF5359, bytes.fromhex("83c103"), bytes.fromhex("83c11a")),
         # Shift `CUserTitleUpdateNotifier` ("! CẬP NHẬT DANH HIỆU") from x=556 -> x=626 so it sits
         # cleanly over `CÁ NHÂN` (`626..696`) and NEVER overlaps Dropdown #2 (`545..615`)!
         (0x009080A2, bytes.fromhex("c745f42c020000"), bytes.fromhex("c745f472020000")),
@@ -1059,6 +1125,32 @@ def patch_ca_exe_two_dropdowns(ca_exe: Path) -> str:
     return "patched"
 
 
+def patch_shop_tooltip_dashes(ca_exe: Path) -> str:
+    """Shorten Shop tooltip dashed separator strings in-place so they never overflow the box edge."""
+    data = bytearray(ca_exe.read_bytes())
+    specs = (
+        (0x01729BB8, 50, 40),
+        (0x01729BEC, 40, 34),
+        (0x01729C18, 34, 30),
+    )
+    already = True
+    for va, old_len, new_len in specs:
+        off = _pe_va_to_raw(data, va)
+        orig = b"-" * old_len + b"\x00"
+        new = b"-" * new_len + b"\x00" * (old_len - new_len + 1)
+        cur = bytes(data[off : off + len(orig)])
+        if cur != new:
+            already = False
+            assert cur == orig, f"Unexpected tooltip dash buffer at {hex(va)}: got {cur!r}"
+    if already:
+        return "already-patched"
+    for va, old_len, new_len in specs:
+        off = _pe_va_to_raw(data, va)
+        data[off : off + old_len + 1] = b"-" * new_len + b"\x00" * (old_len - new_len + 1)
+    ca_exe.write_bytes(data)
+    return "patched"
+
+
 def patch_ca_exe_all_f6(ca_exe: Path) -> dict[str, str]:
     """Apply all mandatory F6 binary patches to `CA.exe` (fail loudly if missing)."""
     if not ca_exe.is_file():
@@ -1068,11 +1160,13 @@ def patch_ca_exe_all_f6(ca_exe: Path) -> dict[str, str]:
         "dtt_season_shop": patch_ca_exe_unlock_dtt_season_shop(ca_exe),
         "offline_map_thumbnails": patch_offline_map_thumbnails(ca_exe),
         "two_dropdowns": patch_ca_exe_two_dropdowns(ca_exe),
+        "shop_tooltip_dashes": patch_shop_tooltip_dashes(ca_exe),
     }
     print(f"CA.exe DailyMission unlock (0x00496107): {statuses['dailymission']}")
     print(f"CA.exe DTT SeasonShop unlock (0x005cc037): {statuses['dtt_season_shop']}")
     print(f"CA.exe offline map cards: {statuses['offline_map_thumbnails']}")
     print(f"CA.exe 2-Dropdown Lobby UI (0x0225D200): {statuses['two_dropdowns']}")
+    print(f"CA.exe Shop tooltip dashes (0x01729BB8): {statuses['shop_tooltip_dashes']}")
     return statuses
 
 
@@ -1289,7 +1383,9 @@ def build_f6_gacha_dropdown_sprites(
         im = Image.new("RGBA", (w, h), (11, 59, 132, 255))
         for st in range(nfr):
             row_state = 3 if ("ani" in entry.lower() and st >= 1) else min(st, 3)
-            _render_vn_sparkle_row(im, st * 22, w, 22, lbl, row_state, c_top, c_bot, sp_cols, sparkle_phase=st)
+            # Keep sparkles static on BtDropTheTem so there is zero top-border flicker.
+            sp = 0 if "btdropthetem" in entry.lower() else st
+            _render_vn_sparkle_row(im, st * 22, w, 22, lbl, row_state, c_top, c_bot, sp_cols, sparkle_phase=sp)
         desktop_out[entry] = encode_single_frame(orig, im)
 
     # 3) Dropdown #2 (all 6 buttons in unified Mẫu 2 VN Classic Sparkle style!)
@@ -1343,18 +1439,20 @@ def build_f6_gacha_dropdown_sprites(
         fx_out[entry] = encode_single_frame(orig, im)
 
     # Unify `DailyMission/BtDailyCa` & `_Global` (`BONG BÓNG`) in Mẫu 2 style!
+    # Both KR sprites have EXACTLY 4 vertical frames (`69x76` = 4x19px, `69x96` = 4x24px);
+    # frame[3] reuses frame[0] in the i16 metadata. Using static `sparkle_phase=0` avoids flicker.
     daily_lbl = "BONG BÓNG" if lang == "vi" else "DAILY"
     for entry in ("DailyMission/BtDailyCa", "DailyMission/BtDailyCa_Global"):
         orig = fba.extract_pack_entry(kr_dir / "FxContents.idx", kr_dir / "FxContents.idd", entry)
         w, h = decode_first_frame(orig).size
-        nfr = 5
+        nfr = 4
         row_h = h // nfr
         im = Image.new("RGBA", (w, h), (11, 59, 132, 255))
         for st in range(nfr):
             _render_vn_sparkle_row(
-                im, st * row_h, w, row_h, daily_lbl, min(st, 3),
+                im, st * row_h, w, row_h, daily_lbl, min(st, 2),
                 (152, 234, 255), (62, 168, 255), ((255, 232, 110), (150, 240, 255)),
-                sparkle_phase=st,
+                sparkle_phase=0,
             )
         contents_out[entry] = encode_single_frame(orig, im)
 
@@ -1499,6 +1597,28 @@ def patch_fxstock_names(game_dir: Path, lang: str) -> list[str]:
         "vi": {
             "VQMM_Glory": "Vé BingBing",
             "Thẻ xúc xắc": "Thẻ xí ngầu",
+            # Rename Vút vút / Shashashak -> Bóng mờ
+            "Vút vút": "Bóng mờ",
+            "Vút vút cộng": "Bóng mờ Plus",
+            "Bộ Vút vút cộng": "Bộ Bóng mờ Plus",
+            "Vút qua vũ trụ": "Bóng mờ vũ trụ",
+            "Tui yêu Shashashak": "Tui yêu Bóng mờ",
+            "Shashashak thủy cu..": "Bóng mờ thủy cung",
+            "Cony vút vút": "Cony bóng mờ",
+            "Quýt vút vút": "Quýt bóng mờ",
+            # Shorten clipped shop card titles
+            "Nhân vật Ánh Sao": "NV Ánh Sao",
+            "Nhân vật Thiên Sứ": "NV Thiên Sứ",
+            "Nhân vật Tí Điệu": "NV Tí Điệu",
+            "Hộp quà lớn thiếu nhi": "Hộp thiếu nhi",
+            "Hộp quà thiếu nhi": "Hộp thiếu nhi",
+            "Hộp quà lớn Trung t..": "Hộp Trung thu",
+            "Hộp quà Trung thu": "Hộp Trung thu",
+            "Túi vật phẩm ×10": "Túi đồ x10",
+            "Túi vật phẩm X5": "Túi đồ X5",
+            "Túi vật phẩm X3": "Túi đồ X3",
+            "Túi vật phẩm": "Túi đồ",
+            "Gói túi vật phẩm": "Gói túi đồ",
         },
         "en": {"VQMM_Glory": "BingBing Ticket"},
     }.get(lang, {})
