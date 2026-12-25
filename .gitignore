@@ -39,3 +39,4 @@ __pycache__/
 !/assets/screenshots/*.jpg
 !/tools/assets/f6_cleanplates/*.jpg
 !/tools/assets/f6_cleanplates/*.png
+!/tools/assets/season2/*.png
