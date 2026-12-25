@@ -529,8 +529,8 @@ impl LoadedShopSsi1Catalog {
                     && matches!(tab, [3, 2..=5])
                     && matches!(rec.icon.as_slice(), b"Icon/SlotDeco" | b"Item/SlotDeco")
                 {
-                    rec.field_68 = [1, 4, 6, 7][usize::from(tab[1] - 2)];
                     if rec.field_56 == 0 {
+                        rec.field_68 = [1, 4, 6, 7][usize::from(tab[1] - 2)];
                         rec.field_56 = 1 + (rec.item_id % 50);
                     }
                     sys_items_by_id.insert(rec.item_id, rec);

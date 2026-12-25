@@ -329,8 +329,11 @@ def check_rust_stock_items_parity(
         issues.append('stock_items.rs does not handle cat=20 (MotionBlur plus) alongside cat=12')
     if 'b"bc "' not in src:
         issues.append('stock_items.rs infer_avatar_slot_kind missing Vietnamese "bc " face prefix')
-    if '3 => (0, 7, item_id % 68)' not in src:
-        issues.append('stock_items.rs type=3 Emotion must use % 68 (Emotion_H068..079 missing in EmoTE.idx)')
+    if 'unwrap_or((0, 7, item_id % 68))' not in src and '3 => (0, 7, item_id % 68)' not in src:
+        issues.append('stock_items.rs type=3 Emotion must use % 68 fallback (Emotion_H068..079 missing in EmoTE.idx)')
+    for t_check in ('lookup_recovered_sysitem(10, item_id)', 'lookup_recovered_sysitem(14, item_id)', 'lookup_recovered_sysitem(19, item_id)', 'lookup_recovered_sysitem(item_type, item_id)', 'lookup_recovered_sysitem(3, item_id)'):
+        if t_check not in src:
+            issues.append(f'stock_items.rs missing {t_check}')
     if 'if letter_idx == 8' not in src or '2 + (item_id % 5)' not in src:
         issues.append('stock_items.rs type=12/20 CharDeco_I must skip missing I0001 (use 2 + item_id % 5)')
     return issues
@@ -407,7 +410,39 @@ def audit_indirect_icons(
         if stock_items_file and stock_items_file.is_file()
         else []
     )
-    # 6. Informational count for type=10 SlotDeco rows lacking authoritative field_80
+    # 6. Validate recovered Nexon 1-to-1 map (`tools/kr_sysitem_recovered_map.json`)
+    recovered_map_path = TOOLS / 'kr_sysitem_recovered_map.json'
+    recovered_count = 0
+    if recovered_map_path.is_file():
+        rec_data = json.loads(recovered_map_path.read_text(encoding='utf-8'))
+        slot_codes_19 = {1: 10, 5: 50, 10: 21, 11: 41}
+        for e in rec_data.get('entries', []):
+            recovered_count += 1
+            t = e['item_type']
+            f56, f68, f80 = e['field_56'], e['field_68'], e['field_80']
+            if t == 14:
+                p = f'icon/bomb{f80:03d}icon'
+            elif t == 12:
+                p = f'icon/chardeco_{chr(65 + f68)}{f80:04d}icon'.lower()
+            elif t == 10:
+                if f68 not in (1, 4, 6, 7) or f56 == 0:
+                    broken_indirect.append(f"recovered_slotdeco:{e['item_id']}:{f56}:{f68}")
+                    continue
+                p = f'icon/slot{f68:02d}_{f56:04d}icon'
+            elif t == 3:
+                p = f'icon/emotion_{chr(65 + f68)}{f80:03d}icon'.lower()
+            elif t == 19:
+                code = bomber_attr.get(f56)
+                sc = slot_codes_19.get(f68)
+                if not code or not sc:
+                    broken_indirect.append(f"recovered_avatar:{e['item_id']}:{f56}:{f68}:{f80}")
+                    continue
+                p = f'icon/a{code[1:]}_{sc:02d}_{f80:04d}icon'.lower()
+            else:
+                continue
+            if p not in entries_lower:
+                broken_indirect.append(f"recovered:{t}:{e['item_id']}:{p}")
+    # 7. Informational count for type=10 SlotDeco rows lacking authoritative field_80
     slot_deco_unmapped = sum(
         1
         for r in srv_rows
@@ -419,6 +454,7 @@ def audit_indirect_icons(
     return {
         'broken_indirect_icons': sorted(set(broken_indirect)),
         'stock_items_issues': stock_issues,
+        'recovered_sysitem_entries': recovered_count,
         'slot_deco_unmapped_rows': slot_deco_unmapped,
     }
 

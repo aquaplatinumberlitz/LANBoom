@@ -2044,6 +2044,8 @@ pub fn rewrite_fxstock_stream(
     })
 }
 
+pub mod kr_sysitem_map;
+pub use kr_sysitem_map::lookup_recovered_sysitem;
 mod stock_items;
 pub use stock_items::{
     MAX_BAG_PAGES, bag_page_increment, parse_fxstock_sysitems, parse_fxstock_sysitems_with_tabs,
