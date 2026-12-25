@@ -60,7 +60,7 @@ GOLDEN_HOT_ITEMS = [
     (1690003, 16, 990129, 'Item/Bomber29', 'Siêu Tí Điệu', 9900, 9900, 0, (2, 3)),
     (1690004, 16, 990130, 'Item/Bomber30', 'Siêu Ánh Sao', 9900, 9900, 0, (2, 3)),
     (1690005, 16, 990131, 'Item/Bomber31', 'Siêu Kiêu Sa', 9900, 9900, 0, (2, 3)),
-    (1690006, 16, 990150, 'Item/Bomber150', 'Siêu Khò Khò', 9900, 9900, 0, (2, 3)),
+    (1690006, 16, 990150, 'Item/Bomber150', 'Siêu Mắt Biếc', 9900, 9900, 0, (2, 3)),
     # Newest Water Balloons (type=14, tab 2/2) — all verified in CharTE.idx
     (1690007, 14, 20730, 'Item/Bomb730', 'Bom Cáo Bạc', 9900, 9900, 0, (2, 2)),
     (1690008, 14, 20732, 'Item/Bomb732', 'Bom Nữ Chính', 9900, 9900, 0, (2, 2)),
@@ -241,21 +241,33 @@ def main() -> int:
         'Siêu HooU': 'Siêu Tí Điệu',
         'Siêu Lei': 'Siêu Ánh Sao',
         'Siêu Lucy': 'Siêu Kiêu Sa',
-        'Siêu Sang Trọng': 'Siêu Khò Khò',
+        'Siêu Sang Trọng': 'Siêu Mắt Biếc',
+        'Siêu Khò Khò': 'Siêu Mắt Biếc',
     }
     renamed = 0
     deduped = 0
+    moved_tab = 0
     seen_visible_tuples: set[tuple] = set()
     # Keep canonical (lowest key) row per (tab, item_id, rental, currency, bundle)
     for i, _, _, recs in parts:
         for r in recs:
+            # Move stray dash effect (`1600028`, type=12) out of NV tab (2,3) into H.ứng (2,9).
+            if r['key'] == 1600028 and r['item_type'] == 12 and (r['tail'][15], r['tail'][16]) == (2, 3):
+                r['tail'][15] = 2
+                r['tail'][16] = 9
+                moved_tab += 1
+                changed_parts.add(i)
             nm = t949.decode(r['name'])
             if r['item_type'] == 16 and nm in char_renames:
-                new_b = t949.encode(char_renames[nm])
-                if new_b != r['name']:
-                    r['name'] = new_b
-                    renamed += 1
-                    changed_parts.add(i)
+                # Only rename Bomber150 (`990150`), never Bomber24 (`150871` = Siêu Khò Khò)!
+                if nm == 'Siêu Khò Khò' and r['item_id'] != 990150:
+                    pass
+                else:
+                    new_b = t949.encode(char_renames[nm])
+                    if new_b != r['name']:
+                        r['name'] = new_b
+                        renamed += 1
+                        changed_parts.add(i)
             if r['tail'][15] < 10 and r['item_id'] != 0:
                 rental = struct.unpack_from('<H', r['mid'], 5)[0]
                 sig = (r['tail'][15], r['tail'][16], r['item_id'], rental, r['currency'], r['bundle'])
@@ -355,6 +367,7 @@ def main() -> int:
         changed_parts.add(3)
 
     print(f'Renamed chars:   {renamed}')
+    print(f'Moved tabs:      {moved_tab}')
     print(f'Deduped visible: {deduped}')
     print(f'Revived expired: {revived_expired}')
     print(f'Hidden enabled:  {len(enabled)}  by_type={dict(sorted(enabled_by_type.items()))}')
