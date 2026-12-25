@@ -124,9 +124,23 @@ pub(crate) fn is_any_vehicle_kind(kind: u16) -> bool {
     is_vehicle_kind(kind) || is_extra_ship_kind(kind)
 }
 
+/// Exact KR `FxContents/Attr/ItemAttr` Lucci values for coin and bag pickups.
+pub(crate) fn lucci_value(kind: u16) -> Option<u32> {
+    Some(match kind {
+        67 => 10,  // LucciBronze
+        68 => 20,  // LucciSilver
+        69 => 50,  // LucciGold
+        70 => 100, // LucciPocketBronze
+        71 => 200, // LucciPocketSilver
+        72 => 500, // LucciPocketGold
+        77 => 500, // LucciPocketGoldEx
+        _ => return None,
+    })
+}
+
 pub(crate) fn f1b_pickup_amount(kind: u16) -> Option<u16> {
     Some(match kind {
-        // Count each Lucci pickup once. Its currency value is unknown.
+        // Count each Lucci pickup once; actual currency value is tracked via `lucci_value`.
         67..=72 | 77 | SCANNER_KIND => 1,
         DART_KIND | BOND_KIND => 3,
         TRAP_KIND => 2,
@@ -539,6 +553,7 @@ pub(crate) struct Round {
     action_charges: BTreeMap<(Membership, u16), u16>,
     placed_cells: BTreeMap<(u8, u8), u8>,
     mounted_vehicles: BTreeMap<Membership, u16>,
+    lucci_by_slot: BTreeMap<u8, u32>,
 }
 #[derive(Clone, Debug, Default)]
 struct InventoryCredit {
@@ -563,6 +578,7 @@ impl Round {
         self.action_charges.clear();
         self.placed_cells.clear();
         self.mounted_vehicles.clear();
+        self.lucci_by_slot.clear();
     }
     /// p97b/o8: Keep the active mount across claims, except KR 1370710 (`MonS2Tank 53 -> 54`).
     pub(crate) fn mount_vehicle(&mut self, member: Membership, kind: u16) {
@@ -595,6 +611,13 @@ impl Round {
             .action_charges
             .entry((member, request.kind()))
             .or_default() += amount;
+        if let Some(value) = lucci_value(request.kind()) {
+            let total = self.lucci_by_slot.entry(request.slot).or_default();
+            *total = total.saturating_add(value).min(999_999);
+        }
+    }
+    pub(crate) fn lucci_by_slot(&self) -> &BTreeMap<u8, u32> {
+        &self.lucci_by_slot
     }
     pub(crate) fn consume_item(
         &mut self,
@@ -1101,5 +1124,33 @@ pub(crate) mod tests {
         assert!(full.charges_item_use(ItemUseKind::HollowBomb));
         assert!(full.charges_item_use(ItemUseKind::CookieRoller));
         assert!(!full.charges_item_use(ItemUseKind::Needle));
+    }
+
+    #[test]
+    fn lucci_pickups_accumulate_item_attr_values_per_slot_and_reset_on_finish() {
+        assert_eq!(lucci_value(67), Some(10));
+        assert_eq!(lucci_value(68), Some(20));
+        assert_eq!(lucci_value(69), Some(50));
+        assert_eq!(lucci_value(70), Some(100));
+        assert_eq!(lucci_value(71), Some(200));
+        assert_eq!(lucci_value(72), Some(500));
+        assert_eq!(lucci_value(77), Some(500));
+        assert_eq!(lucci_value(SCANNER_KIND), None);
+
+        let mut round = Round::begin(1, &catalog()).unwrap();
+        let member = Membership {
+            identity: 1,
+            connection: 1,
+            visit: 1,
+        };
+        for kind in [67u16, 70, 72, 146] {
+            let mut req = request();
+            req.slot = 2;
+            req.item.kind = kind;
+            round.credit(member, &req, 1);
+        }
+        assert_eq!(round.lucci_by_slot().get(&2), Some(&610));
+        round.finish();
+        assert!(round.lucci_by_slot().is_empty());
     }
 }

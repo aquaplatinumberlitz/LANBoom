@@ -42,7 +42,7 @@ def _play(batch, guest, host, before, *, timed, captain, attempt, map_name):
             who.screen("captain_hud" if captain else "normal_hud", 2)
             who.snap("clock-start")
         try:
-            batch.event(start, "native_tls_room_s2c", 175, 105)
+            batch.event(start, "native_tls_room_s2c", 175, 165)
         except TimeoutError:
             for who in pair:
                 who.snap("clock-final")
@@ -116,7 +116,7 @@ def _play(batch, guest, host, before, *, timed, captain, attempt, map_name):
         raise AssertionError("wrong draw reward")
     if info[0][3] != ("timeout" if timed else "all_dead"):
         raise AssertionError(f"wrong reason for draw: {info[0][3]}")
-    if timed and not 120 <= info[0][4] <= 126:
+    if timed and not 180 <= info[0][4] <= 186:
         raise AssertionError("unexpected stalemate duration")
     # Score only a confirmed draw. A missed simultaneous death can legitimately
     # show winner/loser rows and is classified above before looking at labels.
@@ -152,7 +152,7 @@ def draw_label(refs, name, frame):
 def check_clocks(dest):
     from .role_clock import seconds
 
-    for label, low, high in (("clock-start", 108, 120), ("clock-final", 1, 15), ("draw", 0, 0)):
+    for label, low, high in (("clock-start", 168, 180), ("clock-final", 1, 15), ("draw", 0, 0)):
         shots = [next(dest.glob(f"*-{seat}-{label}.png"), None) for seat in "AB"]
         if None in shots:
             raise FileNotFoundError(f"missing {label} pair")
@@ -160,7 +160,7 @@ def check_clocks(dest):
         if None in values:
             raise FileNotFoundError(f"unreadable {label} pair")
         if not all(low <= n <= high for n in values) or abs(values[0] - values[1]) > 2:
-            raise AssertionError(f"expected synchronized 2-minute HUD, {label}: {values}")
+            raise AssertionError(f"expected synchronized 3-minute HUD, {label}: {values}")
 
 
 def balances(state):

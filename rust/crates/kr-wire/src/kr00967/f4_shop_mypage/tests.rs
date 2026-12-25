@@ -531,7 +531,7 @@ fn parse_fxstock_sysitems_and_encode_51_packets() {
 
 #[test]
 fn encode_profile_23_single_player_matches_13e4100_layout() {
-    let body = encode_profile_23_single_player(7, 100_030, DEFAULT_PROFILE_23_BAG_PAGES)
+    let body = encode_profile_23_single_player(7, 100_030, DEFAULT_PROFILE_23_BAG_PAGES, 3)
         .expect("encode S->C 23 single player");
     let mut r = Reader::new(&body).unwrap();
     assert_eq!(r.u8().unwrap(), 0); // v34
@@ -549,7 +549,7 @@ fn encode_profile_23_single_player_matches_13e4100_layout() {
     assert_eq!(r.u32().unwrap(), 0);
     assert_eq!(r.u8().unwrap(), 0);
     assert_eq!(r.u16().unwrap(), DEFAULT_PROFILE_23_BAG_PAGES);
-    assert_eq!(r.u8().unwrap(), 0);
+    assert_eq!(r.u8().unwrap(), 3); // sub_13E5020 ext_slots
     assert!(r.string().unwrap().is_empty());
     assert_eq!(r.u8().unwrap(), 0);
     assert_eq!(r.u8().unwrap(), 0);
@@ -577,8 +577,8 @@ fn encode_profile_23_single_player_matches_13e4100_layout() {
 #[test]
 fn encode_profile_23_local_players_two_player_matches_13e4100_layout() {
     let body = encode_profile_23_local_players(&[
-        (3, 50_000, DEFAULT_PROFILE_23_BAG_PAGES),
-        (5, 75_000, DEFAULT_PROFILE_23_BAG_PAGES),
+        (3, 50_000, DEFAULT_PROFILE_23_BAG_PAGES, 0),
+        (5, 75_000, DEFAULT_PROFILE_23_BAG_PAGES, 0),
     ])
     .expect("encode S->C 23 two local players");
     let mut r = Reader::new(&body).unwrap();

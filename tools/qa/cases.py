@@ -96,10 +96,10 @@ RC2-EXIT|P0|A|login logout login|Login exit and relaunch without restart|login-e
 ROOM-TEAM-EARLY|P0|C|create team ready play result return_room leave|585 then 97 before setup; both clients show accepted color, play and return|early
 ROOM-BADGE-EXIT|P0|C|profile close_profile create leave profile close_profile|Badge 1600033 and captain equipped, three room exits and reopen profile|badge
 PVP-DRAW|P0|C|create team start result return_room leave|Forest07 both eliminated: two draws, all_dead, one payment each and four HÒA labels|pvp-draw
-PVP-STALEMATE|P1|C|create team start result return_room leave|Forest07 120s HUD on both seats, timeout, two draws, one payment each and four HÒA labels|pvp-stalemate
-PVP-TIME-FOREST12|P1|C|create map team start result return_room leave|Forest12 two-minute HUD and draw on both clients, one reward per player|pvp-time-forest12
-CAPTAIN-TIME-FOREST12|P1|C|create map team start result return_room leave|Captain Forest12 two-minute HUD and draw on both clients, one reward per player|captain-time-forest12
-CAPTAIN-STALEMATE|P1|C|create team start result return_room leave|Captain Forest07 120s HUD on both seats, timeout, two draws, one payment each and four HÒA labels|captain-stalemate
+PVP-STALEMATE|P1|C|create team start result return_room leave|Forest07 180s HUD on both seats, timeout, two draws, one payment each and four HÒA labels|pvp-stalemate
+PVP-TIME-FOREST12|P1|C|create map team start result return_room leave|Forest12 three-minute HUD and draw on both clients, one reward per player|pvp-time-forest12
+CAPTAIN-TIME-FOREST12|P1|C|create map team start result return_room leave|Captain Forest12 three-minute HUD and draw on both clients, one reward per player|captain-time-forest12
+CAPTAIN-STALEMATE|P1|C|create team start result return_room leave|Captain Forest07 180s HUD on both seats, timeout, two draws, one payment each and four HÒA labels|captain-stalemate
 CAPTAIN-START|P0|C|create team ready play quit_match|Captain Forest07: both clients reach a playable arena and see both leaders|captain-start
 CAPTAIN-TRANSFER-DROP|P0|C|create team start result return_room start drop_battle login join ready leave_ready|Forest07 Captain 2v2: after D pops A, losing host B must not end the rematch while D survives|captain-transfer-four-drop
 CAPTAIN-FOUR-DROP|P0|C|create team start drop_battle login join ready leave_ready|Forest07 Captain 2v2: captain disconnect ends the round despite a teammate, three results and same-room rejoin|captain-four-drop
@@ -278,7 +278,7 @@ NET-M8|P0|A|login logout|Required release connectivity gates and reconnect
                               recipe))
             recipe = f"{mode}-time-{name.lower()}"
             cases.append(Case(recipe.upper(), "P1", "C", "create map team start result return_room leave",
-                              f"{mode} {name}: two-minute HUD and on-time draw with two matching awards", recipe))
+                              f"{mode} {name}: three-minute HUD and on-time draw with two matching awards", recipe))
     return cases
 
 

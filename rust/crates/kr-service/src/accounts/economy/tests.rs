@@ -139,6 +139,7 @@ fn finished(
                 slot: i as u8,
                 outcome: *outcome,
                 exit: *exit,
+                pickup_lucci: 0,
             })
             .collect(),
     };
@@ -1200,4 +1201,63 @@ fn lookup_peer_profile_projects_stats_guild_and_equipped_items_case_insensitivel
     let exp_u64 = found.exp.max(0) as u64;
     assert!(pol.next_level_exp_for(exp_u64) >= exp_u64);
     assert!(store.lookup_peer_profile("NoSuchPlayer").unwrap().is_none());
+}
+
+#[test]
+fn settle_match_rewards_adds_collected_pickup_lucci_for_present_players() {
+    let _serial = TEST_SERIAL.lock().unwrap();
+    let (_temp, mut store, alice) = fresh();
+    let bob = player(&mut store, "BobCoin");
+    let at = now(&store);
+    let start = MatchStart {
+        key: MatchKey {
+            boot_epoch: 1,
+            room_session: 1,
+            room_id: 1,
+            room_generation: 1,
+            round: 99,
+        },
+        map_code: 278,
+        started_at: at,
+        map_name: "Forest07".into(),
+        players: vec![participant(&alice, 0), participant(&bob, 1)],
+    };
+    let record = store.begin_match(&start, at).unwrap();
+    let finish = MatchFinish {
+        ended_at: at + 5,
+        reason: MatchEndReason::Elimination,
+        players: vec![
+            MatchPlayerFinish {
+                slot: 0,
+                outcome: MatchOutcome::Win,
+                exit: MatchExit::Present,
+                pickup_lucci: 100,
+            },
+            MatchPlayerFinish {
+                slot: 1,
+                outcome: MatchOutcome::Loss,
+                exit: MatchExit::Present,
+                pickup_lucci: 500,
+            },
+        ],
+    };
+    store.finish_match(&start.key, &finish, at + 5).unwrap();
+    let pol = policy();
+    let receipt = store.settle_match_rewards(record.id, &pol, at + 6).unwrap();
+    assert_eq!(
+        receipt.players[0].lucci_delta,
+        (pol.win.lucci + 100) as i64
+    );
+    assert_eq!(
+        receipt.players[1].lucci_delta,
+        (pol.loss.lucci + 500) as i64
+    );
+    assert_eq!(
+        store.get_profile(alice.player_id).unwrap().lucci,
+        (pol.win.lucci + 100) as i64
+    );
+    assert_eq!(
+        store.get_profile(bob.player_id).unwrap().lucci,
+        (pol.loss.lucci + 500) as i64
+    );
 }

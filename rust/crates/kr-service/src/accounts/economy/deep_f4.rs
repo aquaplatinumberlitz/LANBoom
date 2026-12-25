@@ -473,7 +473,9 @@ pub(super) fn read_profile_ext_db(db: &Connection, player_id: i64) -> Result<Pla
 }
 
 pub(crate) const STANDARD_BAG_PAGES: u16 = 20;
-use kr_wire::kr00967::f4_shop_mypage::{MAX_BAG_PAGES, bag_page_increment};
+use kr_wire::kr00967::f4_shop_mypage::{
+    MAX_BAG_PAGES, MAX_EXT_SLOTS, bag_page_increment, ext_slot_increment,
+};
 
 // The ledger stores stock keys, not SysItem IDs. Include sale and gift aliases
 // from 00967 so an earlier purchase remains effective after a sale ends.
@@ -481,8 +483,18 @@ pub(crate) fn bag_pages_for_key(key: u32) -> u16 {
     bag_page_increment(match key {
         1211 | 1_501_511 | 1_501_783 | 1_600_017 | 1_600_519 | 1_601_416 | 1_601_820
         | 1_601_823 => 10_016,
+        1_700_008 => 153_448,
         1_601_690 | 1_601_821 | 1_601_824 | 1_601_844 | 1_601_846 | 1_700_026 => 152_703,
         1_601_684 | 1_601_822 | 1_601_825 | 1_601_845 | 1_601_847 => 152_689,
+        _ => return 0,
+    })
+}
+
+// `10_006` (확장 슬롯 / Ô mở rộng, Item/ItemBag) unlocks the 4 corner 2x2 equip clusters
+// (`sub_13E5020`, `0..=4`). Exclude coupon dummy `1_601_415` (사용못함).
+pub(crate) fn ext_slots_for_key(key: u32) -> u8 {
+    ext_slot_increment(match key {
+        80_224 | 1_600_280 => 10_006,
         _ => return 0,
     })
 }
@@ -499,6 +511,20 @@ fn read_bag_pages(db: &Connection, player: i64, now: i64) -> Result<u16> {
         }
     }
     Ok(pages.min(MAX_BAG_PAGES))
+}
+
+fn read_ext_slots(db: &Connection, player: i64, now: i64) -> Result<u8> {
+    let mut query=db.prepare("SELECT sku_id,quantity FROM player_inventory WHERE player_id=?1 AND (expires_at IS NULL OR expires_at>?2)")?;
+    let mut rows = query.query(params![player, now])?;
+    let mut slots = 0u8;
+    while let Some(row) = rows.next()? {
+        let sku: String = row.get(0)?;
+        if let Some(key) = sku.strip_prefix("kr-item-").and_then(|s| s.parse().ok()) {
+            let qty = u8::try_from(row.get::<_, u32>(1)?).unwrap_or(u8::MAX);
+            slots = slots.saturating_add(ext_slots_for_key(key).saturating_mul(qty));
+        }
+    }
+    Ok(slots.min(MAX_EXT_SLOTS))
 }
 
 // Preserve existing non-expiring grants from older builds. Never charge for
@@ -540,12 +566,22 @@ fn check_bag_grant(db: &Connection, player: i64, key: u32, qty: u32, now: i64) -
     {
         return Err(Error::InvalidInput);
     }
+    let ext_delta = ext_slots_for_key(key);
+    if ext_delta != 0
+        && u32::from(ext_delta).saturating_mul(qty)
+            > u32::from(MAX_EXT_SLOTS - read_ext_slots(db, player, now)?)
+    {
+        return Err(Error::InvalidInput);
+    }
     Ok(())
 }
 
 impl Store {
     pub(crate) fn native_bag_pages(&self, player: i64, now: i64) -> Result<u16> {
         read_bag_pages(&self.db, player, now)
+    }
+    pub(crate) fn native_ext_slots(&self, player: i64, now: i64) -> Result<u8> {
+        read_ext_slots(&self.db, player, now)
     }
     /// Atomic single/multi-item cart purchase (`C->S 506`, `535`, `749`). Validates
     /// total Lucci and Cash (`XU`), grants all items in one SQLite transaction, and
@@ -5411,13 +5447,28 @@ mod tests {
             Err(Error::InvalidInput)
         );
         assert_eq!(store.native_bag_pages(id, 121).unwrap(), 35);
+        assert_eq!(bag_pages_for_key(1_700_008), 3);
+        buy(&[line(1_700_008, 1)], "x3").unwrap();
+        assert_eq!(store.native_bag_pages(id, 121).unwrap(), 38);
         assert_eq!(
-            buy(&[line(1_600_017, 5)], "fill").unwrap().profile.lucci,
-            9700
+            buy(&[line(1_600_017, 2)], "fill").unwrap().profile.lucci,
+            9600
         );
-        assert_eq!(buy(&first, "initial").unwrap().profile.lucci, 9700);
+        assert_eq!(buy(&first, "initial").unwrap().profile.lucci, 9600);
         assert_eq!(store.native_bag_pages(id, 122).unwrap(), 40);
         assert_eq!(buy(&[line(1_601_823, 1)], "full"), Err(Error::InvalidInput));
+        // Slot expansion (10_006 / 1_600_280 / 80_224) uses its own 0..=4 corner cap; coupon dummy stays disabled.
+        assert_eq!(bag_pages_for_key(1_600_280), 0);
+        assert_eq!(bag_pages_for_key(80_224), 0);
+        assert_eq!(ext_slots_for_key(1_600_280), 1);
+        assert_eq!(ext_slots_for_key(80_224), 1);
+        assert_eq!(ext_slots_for_key(1_601_415), 0);
+        assert_eq!(store.native_ext_slots(id, 122).unwrap(), 0);
+        buy(&[line(1_600_280, 1)], "ext-1").unwrap();
+        assert_eq!(store.native_ext_slots(id, 122).unwrap(), 1);
+        buy(&[line(80_224, 3)], "ext-2-4").unwrap();
+        assert_eq!(store.native_ext_slots(id, 122).unwrap(), 4);
+        assert_eq!(buy(&[line(1_600_280, 1)], "ext-full"), Err(Error::InvalidInput));
     }
 
     #[test]

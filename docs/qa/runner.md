@@ -618,7 +618,7 @@ rồi D và C tự loại. `CAPTAIN-COLORS-LAST`: B rời sau khi D và C
 bị loại. Cả ba ca kiểm A thắng, B nhận 0, D/C mỗi người 30.
 
 `PVP-TIME-FOREST12` và `CAPTAIN-TIME-FOREST12`: hai máy không loại nhau
-đến hết giờ. Kiểm HUD, thời gian ghi DB 120–126 giây, bốn nhãn HÒA và
+đến hết giờ. Kiểm HUD, thời gian ghi DB 180–186 giây, bốn nhãn HÒA và
 thưởng 50 EXP + 50 vàng mỗi người. Khi trễ, giữ ảnh late-clock và chờ
 thêm tối đa 70 giây để lưu kết quả thực, không nới ngưỡng đạt.
 
@@ -698,12 +698,12 @@ S1 thường, hai tài khoản fixture `four606.json` (từ `qa1129-shared378.js
 `--case PVP-DRAW --case PVP-STALEMATE --case CAPTAIN-STALEMATE` cùng phiên. Ở PVP-DRAW cả hai tự
 đặt boom, đủ hai lần chết và lý do `all_dead`. Ở PVP-STALEMATE chờ đúng
 một trận hết giờ, không ai đặt boom hoặc bị loại, lý do `timeout`.
-Ca CAPTAIN-STALEMATE làm tương tự với Bắt trùm. KR 00967 trên Forest07
-thực tế đếm từ hai phút ở cả hai mode, khác mốc ba phút trong tài liệu
-tham khảo. Đọc đồng thời hai HUD khi bắt đầu, sau 105 giây và khi hiện
-kết quả: còn 108–120, 1–15 rồi 0 giây, lệch tối đa 2 giây giữa hai máy.
-Kiểm thêm DB: từ bắt đầu đến khi xử hòa 120–126 giây. Không dùng ảnh đã
-về 0 để bỏ qua một phút chờ như trên gói CP461.
+Ca CAPTAIN-STALEMATE làm tương tự với Bắt trùm. Server hiện dùng
+`pvp-clock198` `180_000 ms` (3:00 theo `namu.wiki` cho cả PvP thường
+và Săn thủ lĩnh, thay cho mặc định `Go197` 2:00 cũ thời CP461). Đọc
+đồng thời hai HUD khi bắt đầu, sau 165 giây và khi hiện kết quả: còn
+168–180, 1–15 rồi 0 giây, lệch tối đa 2 giây giữa hai máy. Kiểm thêm
+DB: từ bắt đầu đến khi xử hòa 180–186 giây.
 Khi hai người đã đặt mà chỉ một người chết, kiểm cả biên lai thắng/thua
 rồi mới thử lại, tối đa ba ván. Giữ `miss-*.json`; không thử lại lỗi dữ liệu.
 Kiểm hai luồng 196 → 175 → 180, cả hai `draw/present`, một giao dịch

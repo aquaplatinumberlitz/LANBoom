@@ -1977,6 +1977,115 @@ def make_s_cha_banner(reader: PackReader, name: str, title: str, subtitle: str) 
     return Image.merge('RGBA', (r, g, b, a))
 
 
+def make_chainfo_banner(
+    kr_im: Image.Image,
+    name: str,
+    title: str,
+    subtitle: str,
+) -> Image.Image:
+    """Rebuild 279x84 `FxDesktop:Etc/ChaInfo_CharXX` from `S_CHA_SPECS` (single source of truth).
+
+    Preserves the left-side unscaled KR character portrait while replacing the
+    right-hand Korean text region with the matching `s_cha_cleanplates` ray
+    background strip and standardized gradient title/subtitle typography.
+    """
+    clean_path = S_CHA_CLEANPLATE_DIR / f'{name}.png'
+    clean = Image.open(clean_path).convert('RGBA') if clean_path.is_file() else None
+    xc_top = 132 if name in ('S_Cha10', 'S_Cha16', 'S_Cha17', 'S_Cha18', 'S_Cha20', 'S_Cha24', 'S_Cha27', 'S_Cha28') else 140
+    xc_bot_map = {
+        'S_Cha07': 110,
+        'S_Cha14': 112,
+        'S_Cha16': 108,
+        'S_Cha18': 76,
+        'S_Cha24': 114,
+        'S_Cha27': 98,
+        'S_Cha28': 58,
+    }
+    xc_bot = xc_bot_map.get(name, xc_top)
+    base = kr_im.convert('RGBA').copy()
+    if clean is not None:
+        bg_top = clean.crop((xc_top, 0, clean.width, clean.height)).resize(
+            (base.width - xc_top, base.height), Image.BICUBIC
+        )
+        mt = Image.new('L', bg_top.size, 255)
+        for x in range(12):
+            a = int(round(255 * x / 11))
+            for y in range(mt.height):
+                mt.putpixel((x, y), a)
+        base.paste(bg_top, (xc_top, 0), mt)
+        if xc_bot < xc_top:
+            y_bot = 52 if name == 'S_Cha16' else 56
+            src_x = 145 if name in ('S_Cha07', 'S_Cha14', 'S_Cha16', 'S_Cha18', 'S_Cha27', 'S_Cha28') else xc_bot
+            bg_bot = clean.crop((src_x, 22, clean.width if src_x == 145 else xc_top + 10, clean.height)).resize(
+                (xc_top - xc_bot + 12, base.height - y_bot), Image.BICUBIC
+            )
+            mb = Image.new('L', bg_bot.size, 255)
+            for x in range(12):
+                a = int(round(255 * x / 11))
+                for y in range(mb.height):
+                    mb.putpixel((x, y), a)
+            for y in range(14):
+                ay = int(round(255 * y / 13))
+                for x in range(mb.width):
+                    mb.putpixel((x, y), min(mb.getpixel((x, y)), ay))
+            base.paste(bg_bot, (xc_bot, y_bot), mb)
+
+    t_top, t_bot, t_st, s_fill, s_st = S_CHA_PALETTE.get(
+        name,
+        ((255, 248, 92), (255, 206, 12), (24, 32, 64), (255, 255, 255), (18, 24, 48)),
+    )
+    probe = ImageDraw.Draw(Image.new('RGBA', (1, 1)))
+    x_right = 268
+    t_size = 13
+    for sz in (20, 18, 17, 16, 15, 14, 13):
+        f_cand = get_font(FONT_BLACK, sz)
+        bb = probe.textbbox((0, 0), title, font=f_cand, stroke_width=2)
+        if (bb[2] - bb[0]) <= 132:
+            t_size = sz
+            break
+    f_t = get_font(FONT_BLACK, t_size)
+    ov = Image.new('RGBA', base.size, (0, 0, 0, 0))
+    dr = ImageDraw.Draw(ov)
+    bb_ref = dr.textbbox((0, 0), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', font=f_t, stroke_width=2)
+    bb_t = dr.textbbox((0, 0), title, font=f_t, stroke_width=2)
+    tx = x_right - (bb_t[2] - bb_t[0]) - bb_t[0]
+    ty = 48 - bb_ref[3]
+    dr.text((tx + 1, ty + 2), title, font=f_t, fill=(8, 10, 18, 180), stroke_width=2, stroke_fill=(8, 10, 18, 180))
+    dr.text((tx, ty), title, font=f_t, fill=t_top, stroke_width=2, stroke_fill=t_st)
+    tmask = Image.new('L', base.size, 0)
+    ImageDraw.Draw(tmask).text((tx, ty), title, font=f_t, fill=255)
+    mbb = tmask.getbbox()
+    if mbb:
+        grad = Image.new('RGBA', base.size, (0, 0, 0, 0))
+        gpx, tpx = grad.load(), tmask.load()
+        span = max(1, mbb[3] - mbb[1] - 1)
+        for y in range(mbb[1], mbb[3]):
+            frac = (y - mbb[1]) / span
+            rgb = tuple(int(round(t_top[i] * (1 - frac) + t_bot[i] * frac)) for i in range(3))
+            for x in range(mbb[0], mbb[2]):
+                if tpx[x, y]:
+                    gpx[x, y] = (*rgb, tpx[x, y])
+        ov = Image.alpha_composite(ov, grad)
+
+    s_fp, s_sz = FONT_CONDENSED, 9
+    for fp, sz in ((FONT_BOLD, 12), (FONT_BOLD, 11), (FONT_BOLD, 10), (FONT_CONDENSED, 10), (FONT_CONDENSED, 9)):
+        f_cand = get_font(fp, sz)
+        bb = probe.textbbox((0, 0), subtitle, font=f_cand, stroke_width=1)
+        if (bb[2] - bb[0]) <= 136:
+            s_fp, s_sz = fp, sz
+            break
+    f_s = get_font(s_fp, s_sz)
+    drs = ImageDraw.Draw(ov)
+    bb_s = drs.textbbox((0, 0), subtitle, font=f_s, stroke_width=1)
+    sx = x_right - (bb_s[2] - bb_s[0]) - bb_s[0]
+    sy = 57
+    drs.text((sx + 1, sy + 1), subtitle, font=f_s, fill=(6, 8, 16, 175), stroke_width=1, stroke_fill=(6, 8, 16, 175))
+    drs.text((sx, sy), subtitle, font=f_s, fill=s_fill, stroke_width=1, stroke_fill=s_st)
+    merged = Image.alpha_composite(base, ov)
+    r, g, b, _ = merged.split()
+    return Image.merge('RGBA', (r, g, b, kr_im.convert('RGBA').split()[3]))
+
+
 # ==============================================================================
 # GROUP C — Wave 1B V7 Deep Sub-Tab, Locker, Empty-Slot & Stage 13 HUD Polish
 # ==============================================================================
@@ -2022,16 +2131,23 @@ def make_custommap_listbg_empty(reader: PackReader, lang: str) -> Image.Image:
 
 def make_shop_empty_item(reader: PackReader, entry: str, lang: str) -> Image.Image:
     im = reader.load_i16('kr', 'FxStage', entry)[0].copy()
+    stem = entry.split('/')[-1]
+    asset = Path(__file__).resolve().parent / 'assets' / 'shop_empty' / f'{stem}_{lang}.png'
+    if asset.is_file():
+        curated = Image.open(asset).convert('RGBA')
+        if curated.size != im.size:
+            curated = curated.resize(im.size, Image.LANCZOS)
+        curated.putalpha(im.getchannel('A'))
+        return curated
     orig = im.copy()
     opx = orig.load()
     px = im.load()
     bg = opx[20, 20][:3]
-    # 1. Wipe top '상품준비중' text cleanly using exact flat shop panel background
+    # Fallback only if curated asset is missing
     fill_solid_keep_alpha(im, (140, 100, 345, 152), bg)
     top_lbl = 'ĐANG CẬP NHẬT' if lang == 'vi' else 'COMING SOON'
     draw_centered_rgb(im, (120, 106, 360, 146), top_lbl,
                       fill=(108, 178, 252), max_size=16, min_size=11, font_path=FONT_BLACK)
-    # 2. Wipe cart plaque '신나는 비엔비 탐험!' cleanly inside the flat (137, 179, 242) plaque box!
     plaque_ys = [y for y in range(236, 268) if opx[245, y][:3] == (137, 179, 242) or (opx[245, y][2] >= 200 and opx[245, y][1] >= 110)]
     if plaque_ys:
         py0, py1 = min(plaque_ys) + 1, max(plaque_ys)
@@ -3054,15 +3170,63 @@ def make_cc_dlg_propose_day(reader: PackReader, lang: str) -> Image.Image:
     return im
 
 
-# --- D11: FxStage:Game/ResultInfoBar[0..5] (Consistent VÀNG+ across ALL subimages!) ---
+# --- D11: FxStage:Game/ResultInfoBar[0..5] (Clean halftone alpha + crisp VÀNG+/TỎI/ĐỒ/NHẠC) ---
+def _fill_halftone_alpha(im: Image.Image, box, rgb, phase: int):
+    """Restore exact KR 1-px checkerboard halftone alpha without divider/slot smear."""
+    x0, y0, x1, y1 = box
+    px = im.load()
+    on = (rgb[0], rgb[1], rgb[2], 255)
+    off = (0, 0, 0, 0)
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            px[x, y] = on if ((x + y) & 1) == phase else off
+
+
+def _draw_label_alpha(im: Image.Image, box, text: str, fill, stroke_fill=(8, 28, 48),
+                      stroke_width=1, max_size=9, min_size=6, font_path=FONT_CONDENSED, dy=0):
+    """Composite crisp opaque text+stroke directly onto RGBA so halftone holes never clip glyphs."""
+    x0, y0, x1, y1 = box
+    w, h = x1 - x0, y1 - y0
+    sw = stroke_width if stroke_fill else 0
+    f = fit_font(text, max(4, w - 2), max(4, h - 1), max_size, min_size, font_path, stroke_width=sw)
+    ov = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    dr = ImageDraw.Draw(ov)
+    bb = dr.textbbox((0, 0), text, font=f, stroke_width=sw)
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    tx = x0 + (w - tw) // 2 - bb[0]
+    ty = y0 + (h - th) // 2 - bb[1] + dy
+    if stroke_fill and stroke_width > 0:
+        dr.text((tx, ty), text, font=f, fill=(*fill[:3], 255),
+                stroke_width=stroke_width, stroke_fill=(*stroke_fill[:3], 255))
+    else:
+        dr.text((tx, ty), text, font=f, fill=(*fill[:3], 255))
+    # KR ResultInfoBar has 1-bit alpha (no alpha stream): snap soft edge pixels to 0 or 255
+    # and composite RGB against the stroke/base color so glyphs stay crisp.
+    ov_px = ov.load()
+    base = im.convert('RGBA')
+    b_px = base.load()
+    sc = (stroke_fill[:3] if stroke_fill else (0, 0, 0))
+    for y in range(max(0, y0), min(im.height, y1)):
+        for x in range(max(0, x0), min(im.width, x1)):
+            r, g, b, a = ov_px[x, y]
+            if a >= 96:
+                if a < 255:
+                    t = a / 255.0
+                    r = int(round(r * t + sc[0] * (1.0 - t)))
+                    g = int(round(g * t + sc[1] * (1.0 - t)))
+                    b = int(round(b * t + sc[2] * (1.0 - t)))
+                b_px[x, y] = (r, g, b, 255)
+    im.paste(base)
+
+
 def make_result_info_bar(reader: PackReader, lang: str):
     imgs = [im.copy() for im in reader.load_i16('kr', 'FxStage', 'Game/ResultInfoBar')]
     cur_lbl = 'VÀNG+' if lang == 'vi' else 'LUCCI+'
-    # Sub 0: 356x288 = 16 rows x 18px
+    # Sub 0: 356x288 = 16 rows x 18px; halftone (24,24,24) at parity 1.
+    # Row 7 is the clover icon row; row 8 is 물개 (Seal).
     im0 = imgs[0]
     row_ko_cols = {
         6: ((82, 122, 'NGƯỜI', 'HUMAN'), (132, 172, 'ZOMBIE', 'ZOMBIE'), (182, 224, 'TỔNG', 'TOTAL')),
-        7: ((82, 122, 'NGƯỜI', 'HUMAN'), (132, 172, 'HẢI CẨU', 'SEAL'), (182, 224, 'TỔNG', 'TOTAL')),
         8: ((82, 122, 'NGƯỜI', 'HUMAN'), (132, 172, 'HẢI CẨU', 'SEAL'), (182, 224, 'TỔNG', 'TOTAL')),
         12: ((82, 122, 'NGƯỜI', 'HUMAN'), (128, 176, 'SÂU NHỎ', 'WRIGGLE'), (182, 224, 'TỔNG', 'TOTAL')),
         14: ((82, 122, 'NGƯỜI', 'HUMAN'), (128, 176, 'HỒ LY', 'GUMIHO'), (182, 224, 'TỔNG', 'TOTAL')),
@@ -3070,66 +3234,65 @@ def make_result_info_bar(reader: PackReader, lang: str):
     for r in range(16):
         y0 = r * 18
         if r != 13:  # Row 13 ends with POWER instead of LUCCI+
-            fill_hgrad_from_col(im0, (308, y0 + 2, 353, y0 + 16), 306)
-            draw_centered_rgb(im0, (308, y0 + 2, 353, y0 + 16), cur_lbl,
+            _fill_halftone_alpha(im0, (306, y0 + 2, 353, y0 + 16), (24, 24, 24), phase=1)
+            _draw_label_alpha(im0, (306, y0 + 2, 353, y0 + 16), cur_lbl,
                               fill=(235, 248, 255), stroke_fill=(8, 28, 48), stroke_width=1,
                               max_size=9, min_size=7, font_path=FONT_CONDENSED)
         if r in row_ko_cols:
             for cx0, cx1, vi_c, en_c in row_ko_cols[r]:
-                fill_hgrad_from_col(im0, (cx0, y0 + 2, cx1, y0 + 16), 76)
-                draw_centered_rgb(im0, (cx0 - 2, y0 + 2, cx1 + 2, y0 + 16), vi_c if lang == 'vi' else en_c,
+                _fill_halftone_alpha(im0, (cx0, y0 + 2, cx1, y0 + 16), (24, 24, 24), phase=1)
+                _draw_label_alpha(im0, (cx0 - 2, y0 + 2, cx1 + 2, y0 + 16), vi_c if lang == 'vi' else en_c,
                                   fill=(195, 255, 120), stroke_fill=(12, 36, 18), stroke_width=1,
                                   max_size=8, min_size=6, font_path=FONT_CONDENSED)
-    # Sub 1: 327x23 ('EXP+' | 'LUCCI+')
+    # Sub 1: 327x23 ('EXP+' | 'VÀNG+'); blue halftone (47,150,228) parity 1; divider at x=163.
     im1 = imgs[1]
-    fill_hgrad_from_col(im1, (156, 3, 234, 20), 152)
-    draw_centered_rgb(im1, (158, 3, 226, 20), cur_lbl,
-                      fill=(235, 248, 255), stroke_fill=(8, 34, 68), stroke_width=1,
-                      max_size=9, min_size=7, font_path=FONT_CONDENSED)
-    # Sub 2: 165x70 = 2 frames x 35px ('EXP+' | 'LUCCI+')
+    _fill_halftone_alpha(im1, (166, 2, 260, 21), (47, 150, 228), phase=1)
+    _draw_label_alpha(im1, (168, 2, 246, 21), cur_lbl,
+                      fill=(255, 255, 255), stroke_fill=(8, 34, 68), stroke_width=1,
+                      max_size=10, min_size=7, font_path=FONT_CONDENSED)
+    # Sub 2: 165x70 = 2 bars x 35px ('EXP+' | 'VÀNG+'); divider at x=82.
     im2 = imgs[2]
-    for f_i in range(2):
+    for f_i, (rgb, phase, stroke_c) in enumerate((
+        ((47, 150, 228), 0, (8, 34, 68)),
+        ((64, 183, 1), 1, (8, 42, 18)),
+    )):
         y0 = f_i * 35
-        fill_hgrad_from_col(im2, (95, y0 + 3, 154, y0 + 17), 92)
-        draw_centered_rgb(im2, (95, y0 + 3, 154, y0 + 17), cur_lbl,
-                          fill=(235, 248, 255), stroke_fill=(8, 38, 24), stroke_width=1,
-                          max_size=9, min_size=7, font_path=FONT_CONDENSED)
-    # Sub 3: 155x63 = 3 rows x 21px ('마늘', '아이템', '음표')
+        _fill_halftone_alpha(im2, (86, y0 + 2, 160, y0 + 19), rgb, phase=phase)
+        _draw_label_alpha(im2, (86, y0 + 2, 160, y0 + 19), cur_lbl,
+                          fill=(255, 255, 255), stroke_fill=stroke_c, stroke_width=1,
+                          max_size=10, min_size=7, font_path=FONT_CONDENSED)
+    # Sub 3: 155x63 = 3 bars x 21px ('마늘', '아이템', '음표'); blue halftone (41,150,231) parity 0.
+    # Black value boxes start at x=33 on rows 0 and 2 (keep intact!).
     im3 = imgs[3]
     s3_specs = (
-        (3, 44, 'TỎI', 'GARLIC'),
-        (20, 82, 'ĐỒ', 'ITEMS'),
-        (3, 44, 'NHẠC', 'NOTES'),
+        (2, 32, 'TỎI', 'GARLIC'),
+        (16, 80, 'ĐỒ', 'ITEMS'),
+        (2, 32, 'NHẠC', 'NOTES'),
     )
     for r, (lx0, lx1, vi_l, en_l) in enumerate(s3_specs):
         y0 = r * 21
-        px3 = im3.load()
-        for dy in range(2, 19):
-            yy = y0 + dy
-            tile = [px3[112 + k, yy][:3] for k in range(4)]
-            for xx in range(lx0, lx1):
-                px3[xx, yy] = (*tile[xx % 4], px3[xx, yy][3])
-        draw_centered_rgb(im3, (lx0 + 1, y0 + 2, lx1, y0 + 19), vi_l if lang == 'vi' else en_l,
+        _fill_halftone_alpha(im3, (lx0, y0 + 1, lx1, y0 + 20), (41, 150, 231), phase=0)
+        _draw_label_alpha(im3, (lx0, y0 + 1, lx1, y0 + 20), vi_l if lang == 'vi' else en_l,
                           fill=(255, 255, 255), stroke_fill=(8, 32, 68), stroke_width=1,
-                          max_size=10, min_size=7, font_path=FONT_BLACK)
-    # Sub 4: 199x84 = 4 rows x 21px ('마늘', '마늘', '음표', '음표')
+                          max_size=10, min_size=6, font_path=FONT_BLACK)
+    # Sub 4: 199x84 = 4 bars x 21px ('마늘', '마늘', '음표', '음표'); blue parity 0, green parity 1.
+    # Black value boxes start at x=56 on all 4 rows (keep intact!).
     im4 = imgs[4]
-    px4 = im4.load()
     for r in range(4):
         y0 = r * 21
+        is_blue = (r % 2 == 0)
+        rgb = (47, 150, 228) if is_blue else (64, 183, 1)
+        phase = 0 if is_blue else 1
+        stroke_c = (8, 32, 68) if is_blue else (8, 42, 18)
         lbl4 = ('TỎI' if r < 2 else 'NHẠC') if lang == 'vi' else ('GARLIC' if r < 2 else 'NOTES')
-        for dy in range(2, 19):
-            yy = y0 + dy
-            tile = [px4[150 + k, yy][:3] for k in range(4)]
-            for xx in range(8, 68):
-                px4[xx, yy] = (*tile[xx % 4], px4[xx, yy][3])
-        draw_centered_rgb(im4, (10, y0 + 2, 66, y0 + 19), lbl4,
-                          fill=(255, 255, 255), stroke_fill=(8, 38, 18), stroke_width=1,
-                          max_size=9, min_size=7, font_path=FONT_BLACK)
-    # Sub 5: 355x18
+        _fill_halftone_alpha(im4, (14, y0 + 1, 55, y0 + 20), rgb, phase=phase)
+        _draw_label_alpha(im4, (14, y0 + 1, 55, y0 + 20), lbl4,
+                          fill=(255, 255, 255), stroke_fill=stroke_c, stroke_width=1,
+                          max_size=10, min_size=6, font_path=FONT_BLACK)
+    # Sub 5: 355x18; halftone (24,24,24) parity 1.
     im5 = imgs[5]
-    fill_hgrad_from_col(im5, (304, 2, 352, 16), 300)
-    draw_centered_rgb(im5, (304, 2, 352, 16), cur_lbl,
+    _fill_halftone_alpha(im5, (302, 2, 352, 16), (24, 24, 24), phase=1)
+    _draw_label_alpha(im5, (302, 2, 352, 16), cur_lbl,
                       fill=(235, 248, 255), stroke_fill=(18, 22, 28), stroke_width=1,
                       max_size=9, min_size=7, font_path=FONT_CONDENSED)
     return imgs
@@ -5087,6 +5250,13 @@ def build_all(kr_root: Path, out_root: Path, idf_mod, i16_mod, image_dirs=None, 
                           [make_s_cha_banner(reader, ch_name,
                                              vi_t if lang == 'vi' else en_t,
                                              vi_s if lang == 'vi' else en_s)])
+            if ch_name != 'S_ChaRandom':
+                ci_entry = 'Etc/ChaInfo_Char' + ch_name[len('S_Cha'):]
+                kr_ci = reader.load_i16('kr', 'FxDesktop', ci_entry)[0]
+                save_i16_imgs(out_root, lang, 'FxDesktop', ci_entry,
+                              [make_chainfo_banner(kr_ci, ch_name,
+                                                   vi_t if lang == 'vi' else en_t,
+                                                   vi_s if lang == 'vi' else en_s)])
 
         # --- GROUP C: Wave 1B V7 Deep Sub-Tab, Locker, Empty-Slot & Stage 13 HUD Polish ---
         for empty_ent in ('MyInfo/MP_Back_CharDeco', 'MyInfo/MP_Back_Emotion'):

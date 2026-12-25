@@ -47,16 +47,23 @@ from .model import (
 from .report import save
 
 
-# Shop stock aliases used by the KR 00967 client for the three page-expansion
-# SysItems.  The displayed item IDs (10016/152703/152689) are not the stock
+# Shop stock aliases used by the KR 00967 client for the page-expansion
+# (counter=1: 10016/153448/152703/152689) and equip-extension corner
+# (counter=0: 10006) SysItems.  The displayed item IDs are not the stock
 # keys carried by C->S 506.
+EXT_SLOT_STOCK = {
+    1600280: (10006, 1, 100000),
+}
+EXT_SLOT_KEYS = {80224: 1, 1600280: 1}
 BAG_EXPANSION_STOCK = {
     1600017: (10016, 1, 900),
+    1700008: (153448, 3, 1620),
     1601690: (152703, 5, 4050),
     1601684: (152689, 10, 8100),
 }
 BAG_PAGE_KEYS = {
     **{key: 1 for key in (1211, 1501511, 1501783, 1600017, 1600519, 1601416, 1601820, 1601823)},
+    1700008: 3,
     **{key: 5 for key in (1601690, 1601821, 1601824, 1601844, 1601846, 1700026)},
     **{key: 10 for key in (1601684, 1601822, 1601825, 1601845, 1601847)},
 }

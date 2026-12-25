@@ -5,8 +5,11 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Fallback for PvP rounds without a measured client clock.
-pub(crate) const PVP_ROUND_TIMEOUT_DRAW: Duration = Duration::from_secs(185);
+/// Standard PvP round clock (`3:00`) per namu.wiki (`일반모드` / `대장잡기` / `고슴도치` / `래더`).
+pub(crate) const PVP_ROUND_CLOCK_MS: u32 = 180_000;
+
+/// Draw deadline matching `pvp-clock198` (`1s` delayed start + `180_000ms` HUD clock).
+pub(crate) const PVP_ROUND_TIMEOUT_DRAW: Duration = Duration::from_secs(181);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Outcome {

@@ -519,14 +519,20 @@ impl LoadedShopSsi1Catalog {
                 )
                 .unwrap_or_default()
             {
-                // KR 00967 My Page: SlotDeco selector 0 lands outside the panel
-                // (219). The four clickable tiles are not contiguous. Prefer
-                // the listed row over a hidden alias; art remains unknown.
+                // KR 00967 CSysItem case 10 (`0x011DFF23 -> 0x01169440 -> 0x00B98CF0`):
+                // `field_68` is the slot layer (`01`=Nền, `04`=Cờ, `06`=Sàn, `07`=H.ứng)
+                // and `field_56` is the 1-based deco ID (`Icon/Slot%02d_%04dIcon`).
+                // KR 00967 My Page also uses `field_68` for the four clickable tiles.
+                // `fxstock` omits the per-item deco ID, so keep `field_56` inside the
+                // verified contiguous `EmoTE` `1..=50` range rather than invalid `0`.
                 if rec.item_type == 10
                     && matches!(tab, [3, 2..=5])
                     && matches!(rec.icon.as_slice(), b"Icon/SlotDeco" | b"Item/SlotDeco")
                 {
-                    rec.field_68 = [1, 4, 6, 7][usize::from(tab[1] - 2)];
+                    if rec.field_56 == 0 {
+                        rec.field_68 = [1, 4, 6, 7][usize::from(tab[1] - 2)];
+                        rec.field_56 = 1 + (rec.item_id % 50);
+                    }
                     sys_items_by_id.insert(rec.item_id, rec);
                     continue;
                 }

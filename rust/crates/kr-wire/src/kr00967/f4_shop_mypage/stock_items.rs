@@ -31,7 +31,8 @@ fn infer_avatar_slot_kind(name: &[u8]) -> u32 {
     {
         return 5;
     }
-    if contains_bytes(&lower, b"glass")
+    if lower.starts_with(b"bc ")
+        || contains_bytes(&lower, b"glass")
         || contains_bytes(&lower, b"face")
         || contains_bytes(&lower, b"eye")
         || contains_bytes(&lower, b"mask")
@@ -60,11 +61,24 @@ fn infer_avatar_slot_kind(name: &[u8]) -> u32 {
     11
 }
 
-/// LANBoom page limit. Native type 13 also includes unrelated currency bags.
+/// LANBoom limits for native `type == 13` expansion items (`sub_11A95F0`).
+/// - `counter == 0` (`sub_13E5020` / `sub_13E5000`): character equip-extension corners (`0..=4`,
+///   each corner unlocks a 2x2 cluster of 4 slots around the character; `4 * ext_slots + 8`).
+/// - `counter == 1` (`sub_13E4FD0` / `sub_13E4FB0`): inventory bag pages (`20..=40`, 8 slots/page).
+/// Native type 13 also includes unrelated currency bags.
+pub const MAX_EXT_SLOTS: u8 = 4;
+pub fn ext_slot_increment(sys_id: u32) -> u8 {
+    match sys_id {
+        10_006 => 1,
+        _ => 0,
+    }
+}
+
 pub const MAX_BAG_PAGES: u16 = 40;
 pub fn bag_page_increment(sys_id: u32) -> u16 {
     match sys_id {
         10_016 => 1,
+        153_448 => 3, // Túi vật phẩm X3 (fxstock2.ini key 1700008, Item/ItemBagX3)
         152_703 => 5,
         152_689 => 10,
         _ => 0,
@@ -152,7 +166,7 @@ fn infer_sysitem_fields(
                 && let Ok(s) = std::str::from_utf8(suffix)
                 && let Ok(raw_idx) = s.parse::<u32>()
             {
-                if (0..=11).contains(&raw_idx) {
+                if (0..=11).contains(&raw_idx) || matches!(raw_idx, 150 | 151) {
                     raw_idx
                 } else if (20..=31).contains(&raw_idx) {
                     100 + raw_idx
@@ -168,33 +182,48 @@ fn infer_sysitem_fields(
                 (char_id, 0, 0)
             }
         }
-        // 0x11A95F0: limit, increment, counter (1 = inventory pages).
+        // 0x11A95F0: limit, increment, counter (0 = equip extension corners, 1 = inventory pages).
+        13 if ext_slot_increment(item_id) != 0 => (
+            u32::from(MAX_EXT_SLOTS),
+            u32::from(ext_slot_increment(item_id)),
+            0,
+        ),
         13 if bag_page_increment(item_id) != 0 => (
             u32::from(MAX_BAG_PAGES),
             u32::from(bag_page_increment(item_id)),
             1,
         ),
+        // Slot decorations (`cat = 10`): `sub_1169440 -> 0x00B98CF0` formats
+        // `"Icon/Slot%02d_%04dIcon"` with `(field_68=slot_code, field_56=deco_id)`.
+        10 => super::kr_sysitem_map::lookup_recovered_sysitem(10, item_id).unwrap_or((0, 0, 0)),
         // Bomb skins (`cat = 14`): `sub_1168A90(field_80)` formats `"Icon/Bomb%03dIcon"`.
-        // `CharTE` has numbered bomb art through `Bomb737icon`; generic
-        // `Item/Bomb` aliases still use the legacy fallback below.
+        // Prefer explicit `fxstock` art, then exact recovered Nexon CDN mapping,
+        // then the legacy item-id fallback for still-unmapped generic aliases.
         14 => {
-            let bomb_idx = stock_bomb_index(icon)
-                .or_else(|| {
-                    (20_001..=20_060)
-                        .contains(&item_id)
-                        .then(|| item_id - 20_000)
-                })
-                .unwrap_or_else(|| 1 + (item_id % 60));
-            (0, 0, bomb_idx)
+            if let Some(bomb_idx) = stock_bomb_index(icon) {
+                (0, 0, bomb_idx)
+            } else if let Some(fields) = super::kr_sysitem_map::lookup_recovered_sysitem(14, item_id)
+            {
+                fields
+            } else {
+                let bomb_idx = (20_001..=20_060)
+                    .contains(&item_id)
+                    .then(|| item_id - 20_000)
+                    .unwrap_or_else(|| 1 + (item_id % 60));
+                (0, 0, bomb_idx)
+            }
         }
         // Avatar cosmetics (`cat = 19`): `sub_1168F80(dst, field_68, field_80, field_56)`
         // -> `sub_1168FF0` permutes to `sub_B340B0(dst, char_id=field_56, slot=field_68, seq=field_80)`
         // -> `"Icon/A%02d_%2d_%04dIcon"`.
         19 => {
             // KR 00967 stock has a generic Item/AvatarDeco, not an asset index.
-            // Visual matches to CharTE (not authoritative Nexon SysItem data).
+            // Prefer explicit measured set overrides and exact Nexon CDN matches.
             // The same SysItem can appear in an unlisted row before its Shop row.
             if let Some(fields) = avatar_set_fields(item_id) {
+                return fields;
+            }
+            if let Some(fields) = super::kr_sysitem_map::lookup_recovered_sysitem(19, item_id) {
                 return fields;
             }
             let slot = match shop_tab {
@@ -214,9 +243,13 @@ fn infer_sysitem_fields(
             // placeholder.  The native generic projection used by the old
             // client selects one of the three verified generic avatar sets.
             // Explicit set rows above retain their measured character IDs.
+            // Verified against FxContents `Attr/BomberAttr` (`0xB34030`):
+            // char_id 2 maps to `Character/C03` which has 0 `Icon/A03_*` entries
+            // in KR 00967 (guaranteed orange gift-box fallback), whereas:
+            //   5 -> C06 (262 icons), 6 -> C02 (283 icons), 8 -> C08 (224 icons).
             let character = match char_hint {
-                2 | 6 | 8 => u32::from(char_hint),
-                _ => [2, 6, 8][item_id as usize % 3],
+                5 | 6 | 8 => u32::from(char_hint),
+                _ => [5, 6, 8][item_id as usize % 3],
             };
             let character = if slot == 5 { 6 } else { character };
             let seq = if slot == 5 {
@@ -226,8 +259,9 @@ fn infer_sysitem_fields(
             };
             (character, slot, seq)
         }
-        // Character decorations (`cat = 12`): `sub_1168E40` -> `"Icon/CharDeco_%c%04dIcon"`.
-        12 => {
+        // Character decorations (`cat = 12`) & MotionBlur plus (`cat = 20`):
+        // `sub_1168E40` -> `"Icon/CharDeco_%c%04dIcon"`.
+        12 | 20 => {
             if item_id == 299_999 {
                 return (0, 4, 124);
             }
@@ -242,6 +276,10 @@ fn infer_sysitem_fields(
                 && let Some(num) = parse_trailing_digits(&rest[1..])
             {
                 return (0, u32::from(letter - b'A'), num);
+            }
+            if let Some(fields) = super::kr_sysitem_map::lookup_recovered_sysitem(item_type, item_id)
+            {
+                return fields;
             }
             // Explicit art above wins. Tab 2/9 mixes trails and other effects;
             // 2/7 also contains vehicles. Do not infer either layer by tab alone.
@@ -264,12 +302,41 @@ fn infer_sysitem_fields(
                     _ => 4,
                 },
             };
-            (0, letter_idx, 1 + (item_id % 6))
+            let seq = if letter_idx == 8 {
+                // `CharDeco_I0001` does not exist in KR 00967 (guaranteed orange gift box,
+                // e.g. `152364` Mưa lá rụng). Keep within verified `I0002..I0006`.
+                2 + (item_id % 5)
+            } else {
+                1 + (item_id % 6)
+            };
+            (0, letter_idx, seq)
         }
-        // Emoticons (`cat = 3`): `sub_1168C90` -> `"Icon/Emotion_%c%03dIcon"` (`Emotion_H000..079`).
-        3 => (0, 7, item_id % 80),
+        // Emoticons (`cat = 3`): `sub_1168C90` -> `"Icon/Emotion_%c%03dIcon"`.
+        // Prefer exact recovered Nexon CDN mapping; fallback stays within
+        // contiguous `Emotion_H000..=067` (`H068..079` do not exist in EmoTE.idx).
+        3 => super::kr_sysitem_map::lookup_recovered_sysitem(3, item_id)
+            .unwrap_or((0, 7, item_id % 68)),
         // Fanfare (`cat = 4`): `sub_1169310(field_56)`.
         4 => (parse_trailing_digits(icon).unwrap_or(0), 0, 0),
+        // GradeDeco (`cat = 28`, `CA.exe 0x11e024b -> 0x116a600`):
+        // `Icon/GradeDeco_S%03dicon` with `field_68` (or `CAJJangGradeDeco_S%03dicon` if `field_80 == 1`).
+        // Verified 1-to-1 against Golden `05_Slot_06_RankDecor/003_11m11s.jpg`.
+        28 => match item_id {
+            14_001..=14_004 => (0, item_id - 14_000, 0),
+            _ => (0, 0, 0),
+        },
+        // LadderDeco (`cat = 29`, `CA.exe 0x11e0292 -> 0x116a650`):
+        // `Icon/LadderDeco_%c%03dicon` with `(field_68 / 1000 + '@', field_68 % 1000)`.
+        // Verified 1-to-1 against Golden `05_Slot_06_RankDecor/003..004.jpg`
+        // (note KR 00967 swaps Blue Heart `14111 -> A012` and Pink Heart `14112 -> A011`).
+        29 => match item_id {
+            14_101 => (0, 1001, 0),
+            14_102 => (0, 1002, 0),
+            14_103 => (0, 1003, 0),
+            14_111 => (0, 1012, 0),
+            14_112 => (0, 1011, 0),
+            _ => (0, 0, 0),
+        },
         // ID Deco (`cat = 18`): `sub_1169180(field_56)` -> `"Icon/ItemIDDeco_C%04d"`.
         18 => (parse_trailing_digits(icon).unwrap_or(1), 0, 0),
         // MagicMarket tickets (`cat = 82`): `CSysItem +0x38` (`field_56`) is the
@@ -400,9 +467,9 @@ fn generic_char_deco_rows_use_shop_layer_and_special_character_hint() {
     );
     assert_eq!(
         infer_sysitem_fields(12, 70_003, b"Item/CharDeco", b"", 0, [2, 9]),
-        (0, 8, 2)
+        (0, 8, 5)
     );
-    for (hint, expected) in [(4u16, 2u32), (27, 8), (28, 2)] {
+    for (hint, expected) in [(4u16, 5u32), (27, 8), (28, 5)] {
         assert_eq!(
             infer_sysitem_fields(
                 19,
@@ -416,6 +483,31 @@ fn generic_char_deco_rows_use_shop_layer_and_special_character_hint() {
             expected
         );
     }
+    // Regression: `153_432` (BC gau meo) now resolves to Nexon's exact `(9, 1, 12)` (`A09_10_0012`).
+    assert_eq!(
+        infer_sysitem_fields(19, 153_432, b"Item/AvatarDeco", b"BC gau meo", 2, [0, 7]),
+        (9, 1, 12)
+    );
+    // Regression: unmapped char_id 2 maps to C03 (0 Icon/A03_* entries in KR 00967); fallback avoids 2.
+    assert_eq!(
+        infer_sysitem_fields(19, 999_432, b"Item/AvatarDeco", b"BC gau meo", 2, [0, 7]),
+        (5, 1, 3)
+    );
+    // `153_186` now resolves to Nexon's exact `(120, 10, 76)` (Luxury Marid outfit).
+    assert_eq!(
+        infer_sysitem_fields(19, 153_186, b"Item/AvatarDeco", b"", 0, [0, 7]),
+        (120, 10, 76)
+    );
+    // Unmapped outfit keeps verified fallback `(5, 10, 5)`.
+    assert_eq!(
+        infer_sysitem_fields(19, 999_186, b"Item/AvatarDeco", b"", 0, [2, 5]),
+        (5, 10, 5)
+    );
+    // Regression: cat 20 MotionBlur plus (`10023`, Vút vút cộng) must not fall to (0,0,0).
+    assert_eq!(
+        infer_sysitem_fields(20, 10_023, b"Item/MotionBlur", b"", 0, [2, 9]),
+        (0, 8, 5)
+    );
 }
 
 #[test]
@@ -426,9 +518,12 @@ fn real_generic_avatar_rows_use_verified_charte_sets() {
         let bytes = std::fs::read(root.join(format!("fxstock{idx}.ini"))).unwrap();
         let stream = super::parse_ssi1_stream(&bytes).unwrap();
         for (rec, _tab) in parse_fxstock_sysitems_with_tabs(&stream.stream_bytes).unwrap() {
-            if rec.item_type == 19 && avatar_set_fields(rec.item_id).is_none() {
+            if rec.item_type == 19
+                && avatar_set_fields(rec.item_id).is_none()
+                && super::kr_sysitem_map::lookup_recovered_sysitem(19, rec.item_id).is_none()
+            {
                 assert!(
-                    matches!(rec.field_56, 2 | 6 | 8),
+                    matches!(rec.field_56, 5 | 6 | 8),
                     "unsupported generic avatar {} -> {}",
                     rec.item_id,
                     rec.field_56
@@ -442,25 +537,58 @@ fn real_generic_avatar_rows_use_verified_charte_sets() {
 fn reviewed_shop_rows_keep_their_native_avatar_layers() {
     // These rows are deliberately outside the ordinary avatar tabs.  They
     // were the regression samples for GE-BUG-010: an outfit in Tab 0/6/255
-    // must still render in the outfit layer (10), never as a hat (11).
-    for item_id in [35_779, 36_059, 152_201, 153_028] {
+    // must still render in the outfit layer (10) or full-set layer (12, sc=22
+    // per CA.exe 0x00B34600), never as a hat (11).
+    for item_id in [35_779, 36_059, 152_201] {
         assert_eq!(
             infer_sysitem_fields(19, item_id, b"Item/AvatarDeco", b"", 4, [0, 7]).1,
             10,
-            "outfit row {item_id} was mapped to the hat layer"
+            "outfit row {item_id} was mapped to the wrong layer"
         );
     }
+    assert_eq!(
+        infer_sysitem_fields(19, 153_028, b"Item/AvatarDeco", b"", 4, [0, 7]),
+        (120, 12, 3)
+    );
+    // Visually approved FxDesktop CharDeco_I (`샤샤샥`) and Emotion_C001 (`사랑의 캔디`).
+    assert_eq!(
+        infer_sysitem_fields(12, 152_132, b"Item/MotionBlur", b"", 0, [0, 8]),
+        (0, 8, 26)
+    );
+    assert_eq!(
+        infer_sysitem_fields(3, 375, b"Shop/EmotSmile", b"", 0, [2, 8]),
+        (0, 2, 1)
+    );
+    // GradeDeco (`cat = 28`) & LadderDeco (`cat = 29`) verified against CA.exe & Golden.
+    assert_eq!(
+        infer_sysitem_fields(28, 14_003, b" ", b"", 0, [3, 7]),
+        (0, 3, 0)
+    );
+    assert_eq!(
+        infer_sysitem_fields(29, 14_103, b" ", b"", 0, [3, 7]),
+        (0, 1003, 0)
+    );
+    assert_eq!(
+        infer_sysitem_fields(29, 14_111, b"Item/LevelIcon000", b"", 0, [3, 7]),
+        (0, 1012, 0)
+    );
+    assert_eq!(
+        infer_sysitem_fields(29, 14_112, b"Item/LevelIcon000", b"", 0, [3, 7]),
+        (0, 1011, 0)
+    );
 }
 
 #[test]
 fn reviewed_chardeco_rows_keep_motionblur_wing_and_glasses_layers() {
+    // `10_007` (MotionBlur) resolves to Nexon's exact `(0, 8, 0)` (`CharDeco_I0000icon`).
     assert_eq!(
         infer_sysitem_fields(12, 10_007, b"Item/MotionBlur", b"", 0, [2, 9]),
-        (0, 8, 4)
+        (0, 8, 0)
     );
+    // `702` (`천사날개` Angel Wings) resolves to Golden-verified `(0, 4, 3)` (`CharDeco_E0003`).
     assert_eq!(
         infer_sysitem_fields(12, 702, b"Item/CharDeco", b"", 0, [2, 7]),
-        (0, 4, 1)
+        (0, 4, 3)
     );
     assert_eq!(
         infer_sysitem_fields(12, 150_383, b"Item/CharDeco_A0001", b"", 0, [2, 4]),
@@ -470,9 +598,94 @@ fn reviewed_chardeco_rows_keep_motionblur_wing_and_glasses_layers() {
 
 #[test]
 fn reviewed_bag_expansion_rows_are_the_only_page_increments() {
+    assert_eq!(ext_slot_increment(10_006), 1);
+    assert_eq!(ext_slot_increment(10_016), 0);
+    assert_eq!(MAX_EXT_SLOTS, 4);
+    assert_eq!(bag_page_increment(10_006), 0);
     assert_eq!(bag_page_increment(10_016), 1);
+    assert_eq!(bag_page_increment(153_448), 3);
     assert_eq!(bag_page_increment(152_703), 5);
     assert_eq!(bag_page_increment(152_689), 10);
     assert_eq!(bag_page_increment(160_377), 0);
     assert_eq!(MAX_BAG_PAGES, 40);
+    assert_eq!(
+        infer_sysitem_fields(13, 10_006, b"Item/ItemBag", b"", 1, [1, 4]),
+        (4, 1, 0)
+    );
+    assert_eq!(
+        infer_sysitem_fields(13, 153_448, b"Item/ItemBagX3", b"", 0, [1, 4]),
+        (40, 3, 1)
+    );
+}
+
+#[test]
+fn bomber_150_and_151_map_to_their_native_character_ids() {
+    assert_eq!(
+        infer_sysitem_fields(16, 990_150, b"Item/Bomber150", b"", 0, [2, 3]),
+        (150, 0, 0)
+    );
+    assert_eq!(
+        infer_sysitem_fields(16, 990_151, b"Item/Bomber151", b"", 0, [2, 3]),
+        (151, 0, 0)
+    );
+    assert_eq!(
+        infer_sysitem_fields(16, 990_011, b"Item/Bomber11", b"", 0, [2, 3]),
+        (11, 11, 3)
+    );
+}
+
+#[test]
+fn generic_chardeco_i_and_emotion_stay_within_verified_idx_ranges() {
+    // Regression: unmapped `CharDeco_I` fallback must skip missing `CharDeco_I0001`.
+    assert_eq!(
+        infer_sysitem_fields(12, 999_996, b"Item/CharDeco", b"", 0, [2, 9]),
+        (0, 8, 3)
+    );
+    // Regression: `Emotion_H068..079` do not exist in KR 00967 `EmoTE.idx`.
+    for id in [79u32, 308, 309, 1_029, 1_030, 1_036, 31_110, 31_117, 999_079] {
+        let (_, _, seq) = infer_sysitem_fields(3, id, b"Shop/EmotSmile", b"", 0, [2, 8]);
+        assert!(seq < 68, "emotion {id} mapped to missing H{seq:03}");
+    }
+}
+
+#[test]
+fn recovered_nexon_sysitem_mappings_override_fallbacks() {
+    assert_eq!(
+        infer_sysitem_fields(14, 700_006, b"Item/Bomb", b"", 0, [2, 2]),
+        (0, 0, 256)
+    );
+    assert_eq!(
+        infer_sysitem_fields(14, 700_007, b"Item/Bomb", b"", 0, [2, 2]),
+        (0, 0, 255)
+    );
+    assert_eq!(
+        infer_sysitem_fields(14, 700_020, b"Item/Bomb", b"", 0, [2, 2]),
+        (0, 0, 227)
+    );
+    assert_eq!(
+        infer_sysitem_fields(14, 153_510, b"Item/Bomb", b"", 0, [2, 2]),
+        (0, 0, 314)
+    );
+    assert_eq!(
+        infer_sysitem_fields(14, 153_511, b"Item/Bomb", b"", 0, [2, 2]),
+        (0, 0, 315)
+    );
+    assert_eq!(
+        infer_sysitem_fields(14, 153_512, b"Item/Bomb", b"", 0, [2, 2]),
+        (0, 0, 316)
+    );
+    assert_eq!(
+        infer_sysitem_fields(12, 152_364, b"Item/CharDeco", b"", 0, [2, 9]),
+        (0, 6, 224)
+    );
+    // Explicit fxstock icon still takes precedence over recovered map (35143 -> Bomb025).
+    assert_eq!(
+        infer_sysitem_fields(14, 35_143, b"Item/Bomb025", b"", 0, [2, 2]),
+        (0, 0, 25)
+    );
+    // Unmapped tab 2/9 MotionBlur keeps verified I0002..I0006 fallback.
+    assert_eq!(
+        infer_sysitem_fields(12, 70_003, b"Item/CharDeco", b"", 0, [2, 9]),
+        (0, 8, 5)
+    );
 }

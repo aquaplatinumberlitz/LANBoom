@@ -2582,11 +2582,13 @@ fn native_tls_project_own291_level_encodes_db_level_opt_in_and_keeps_zero_defaul
                             slot: 0,
                             outcome: MatchOutcome::Win,
                             exit: MatchExit::Present,
+                            pickup_lucci: 0,
                         },
                         MatchPlayerFinish {
                             slot: 1,
                             outcome: MatchOutcome::Loss,
                             exit: MatchExit::Present,
+                            pickup_lucci: 0,
                         },
                     ],
                 },
@@ -2774,11 +2776,13 @@ fn native_tls_project_own291_exp_permille_encodes_fractional_progress() {
                         slot: 0,
                         outcome: MatchOutcome::Win,
                         exit: MatchExit::Present,
+                        pickup_lucci: 0,
                     },
                     MatchPlayerFinish {
                         slot: 1,
                         outcome: MatchOutcome::Loss,
                         exit: MatchExit::Present,
+                        pickup_lucci: 0,
                     },
                 ],
             },
@@ -3635,7 +3639,7 @@ fn loaded_shop_ssi1_catalog_builds_sys_item_51_and_skips_stubs() {
     std::fs::write(root.join("fxstock0.ini"), wrap_ssi1(&stock)).unwrap();
     let decor = crate::account_serving::LoadedShopSsi1Catalog::load(&root).unwrap();
     let bg = &decor.sys_items_by_id[&758];
-    assert_eq!((bg.field_56, bg.field_68, bg.field_80), (0, 1, 0));
+    assert_eq!((bg.field_56, bg.field_68, bg.field_80), (1 + (758 % 50), 1, 0));
     assert_eq!(decor.sys_items_by_id[&761].field_68, 4);
     assert_eq!(decor.sys_items_by_id[&271].field_68, 6);
     assert_eq!(decor.sys_items_by_id[&374].field_68, 7);

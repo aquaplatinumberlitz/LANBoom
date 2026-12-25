@@ -1324,7 +1324,7 @@ pub const DEFAULT_VI949X_SHOP_CATEGORIES: &[(u32, u32, &[u8])] = &[
     (2, 5, &[0xc7, 0x4d, 0x6f]),
     (2, 6, &[0x4d, 0xd2, 0x6e, 0x74]),
     (2, 7, &[0x43, 0xc7, 0x6d, 0x6e, 0x68]),
-    (2, 8, &[0x42, 0xd2, 0x96]),
+    (2, 8, &[0x42, 0x2e, 0x63, 0xd2, 0x54, 0x6d]), // "B.cảm" (Emotion)
     (2, 9, &[0x48, 0x2e, 0xd3, 0x46, 0x6e, 0x67]),
     (
         3,
@@ -1575,6 +1575,9 @@ pub fn normalize_kr00967_icon(item_type: u8, item_id: u32, icon: &[u8]) -> Optio
             out.extend_from_slice(icon);
             Some(out)
         }
+        // `ItemHammer16` (`151619`, 매직 성탄쾅쾅 망치) is absent from KR 00967's
+        // `CharTE.idx`; map it to the sparkling Christmas holly hammer (`ItemHammer08`).
+        34 if icon == b"Icon/ItemHammer16" => Some(b"Icon/ItemHammer08".to_vec()),
         // Speakers stored under `Icon/` or `LineFriends/` live under `Item/` in `fx.idx`.
         15 if icon == b"Icon/ItemSpeaker_star" => Some(b"Item/ItemSpeaker_star".to_vec()),
         15 if icon == b"Item/ItemSpeaker_christmas_hat" => {
@@ -1601,48 +1604,26 @@ pub fn normalize_kr00967_icon(item_type: u8, item_id: u32, icon: &[u8]) -> Optio
             out.extend_from_slice(tail);
             Some(out)
         }
-        // Quest/fishing/event items miss the `Icon/` prefix (`CharTE.idx`/`FxDesktop.idx`).
+        // `CSysItem` case 32 (`CA.exe 0x11e02b4 -> 0x1169f20`) unconditionally
+        // formats `Icon/%s` in Shop cards. Do NOT prepend `Icon/` here — doing so
+        // produces `Icon/Icon/...` orange gift boxes (e.g. `ItemStarSeed`,
+        // `ItemQtrigger_Violet`, `LeiTicket`, `itemreel`). Fix only bare typos
+        // and strip redundant `Icon/` prefixes verified in `CharTE.idx`.
+        32 if icon == b"IconRedJamStone" => Some(b"RedJamStone".to_vec()),
         32 if matches!(
             icon,
-            b"ItemDIYCoin"
-                | b"ItemDiamond00"
-                | b"ItemDiamond01"
-                | b"ItemDiamond02"
-                | b"ItemDiamond03"
-                | b"ItemDice"
-                | b"ItemQtrigger_Ring"
-                | b"ItemQtrigger_Violet"
-                | b"ItemStarSeed"
-                | b"Item_Stamp"
-                | b"Itemtrigger_Green"
-                | b"Itemtrigger_Red"
-                | b"Itemtrigger_cube01"
-                | b"Itemtrigger_cube02"
-                | b"Itemtrigger_cube03"
-                | b"Itemtrigger_cube04"
-                | b"Itemtrigger_pyramid01"
-                | b"Itemtrigger_pyramid02"
-                | b"Itemtrigger_pyramid03"
-                | b"Itemtrigger_pyramid04"
-                | b"Itemtrigger_pyramid05"
-                | b"Itemtrigger_pyramid06"
-                | b"Itemtrigger_pyramid07"
-                | b"Itemtrigger_pyramid08"
-                | b"LeiTicket"
-                | b"RPG_ItemJewelR_004"
-                | b"itemlure"
-                | b"itemreel"
-                | b"note_blue"
-                | b"note_green"
-                | b"note_orange"
-                | b"note_sblue"
+            b"Icon/ExcCoupon_Blue"
+                | b"Icon/ExcCoupon_Green"
+                | b"Icon/ExcCoupon_Red"
+                | b"Icon/Monthly_Speaker"
         ) =>
         {
-            let mut out = Vec::with_capacity(b"Icon/".len() + icon.len());
-            out.extend_from_slice(b"Icon/");
-            out.extend_from_slice(icon);
-            Some(out)
+            Some(icon[b"Icon/".len()..].to_vec())
         }
+        // `type = 20` (`10023`, Shashashak Plus / Vút vút cộng) is not routed
+        // through `sub_1168E40` by CA.exe's Shop renderer; `fx.idx` ships
+        // `Item/AdvMotionBlur` rather than `Item/MotionBlur`.
+        20 if icon == b"Item/MotionBlur" => Some(b"Item/AdvMotionBlur".to_vec()),
         // Exact case fixes verified against `fx.idx` and `CharTE.idx`.
         13 if icon == b"Item/LucciBagX50" => Some(b"Item/LucciBagx50".to_vec()),
         26 if icon == b"Icon/SetCharDeco_0073Icon" => Some(b"Icon/SetCharDeco_0073icon".to_vec()),
@@ -2040,10 +2021,12 @@ pub fn rewrite_fxstock_stream(
     })
 }
 
+pub mod kr_sysitem_map;
+pub use kr_sysitem_map::lookup_recovered_sysitem;
 mod stock_items;
 pub use stock_items::{
-    MAX_BAG_PAGES, bag_page_increment, parse_fxstock_sysitems, parse_fxstock_sysitems_with_tabs,
-    stock_bomb_index,
+    MAX_BAG_PAGES, MAX_EXT_SLOTS, bag_page_increment, ext_slot_increment, parse_fxstock_sysitems,
+    parse_fxstock_sysitems_with_tabs, stock_bomb_index,
 };
 
 pub const BOMB_SLOTS_S2C: u32 = 654;
@@ -2261,16 +2244,18 @@ pub fn encode_shop_categories_675(entries: &[(u32, u32, &[u8])]) -> io::Result<V
 }
 
 /// Default `bag_pages` (`5` pages = `40` slots in `sub_1184490 = 8 * bag_pages`)
+/// and `ext_slots` (`0` unlocked 2x2 corners around the character, max `4`)
 /// for S->C 23 (`0x13E4100`).
 pub const DEFAULT_PROFILE_23_BAG_PAGES: u16 = 5;
+pub const DEFAULT_PROFILE_23_EXT_SLOTS: u8 = 0;
 
 /// S->C 23 (`0xD6F100` -> `0x13E4100`) local-player profile payload for 1P or 2P split-keyboard.
 ///
 /// Populates `sub_13E4790(i, level)`, `sub_13E5070(i, 1)` (Lucci cap tier),
-/// `sub_13E4950(i, lucci)`, and `sub_13E4FD0(i, bag_pages)` for every local slot
-/// `i in 0..players.len()` so both `sub_1220360` channel-level checks (for 2P room
-/// create/join!) and `CShopBuyDlg` gates pass cleanly.
-pub fn encode_profile_23_local_players(players: &[(u16, u32, u16)]) -> io::Result<Vec<u8>> {
+/// `sub_13E4950(i, lucci)`, `sub_13E4FD0(i, bag_pages)`, and `sub_13E5020(i, ext_slots)`
+/// for every local slot `i in 0..players.len()` so both `sub_1220360` channel-level
+/// checks (for 2P room create/join!) and `CShopBuyDlg` / MyPage slot gates pass cleanly.
+pub fn encode_profile_23_local_players(players: &[(u16, u32, u16, u8)]) -> io::Result<Vec<u8>> {
     if !(1..=2).contains(&players.len()) {
         return Err(io::Error::other("unsupported S->C 23 local player count"));
     }
@@ -2278,7 +2263,7 @@ pub fn encode_profile_23_local_players(players: &[(u16, u32, u16)]) -> io::Resul
     out.u8(0)?; // v34 = regular mode
     out.u8(players.len() as u8)?; // v55 = local player count (1 or 2)
 
-    for &(level, lucci, bag_pages) in players {
+    for &(level, lucci, bag_pages, ext_slots) in players {
         // Per-player record i (exact reader order in 0x13E4100)
         out.u16(level)?; // sub_13E4790(i, level)
         out.u8(2)?; // sub_13E2380 (matches S->C 62 flags value 2; 0 blocks Lobby chat at 0x12753CC)
@@ -2294,7 +2279,7 @@ pub fn encode_profile_23_local_players(players: &[(u16, u32, u16)]) -> io::Resul
         out.u32(0)?; // sub_13E3EB0
         out.u8(0)?; // sub_13E52A0
         out.u16(bag_pages)?; // sub_13E4FD0 (bag_pages; 8 * bag_pages slots)
-        out.u8(0)?; // sub_13E5020
+        out.u8(ext_slots.min(MAX_EXT_SLOTS))?; // sub_13E5020 (0..=4 corner 2x2 clusters)
         out.string(b"")?; // sub_13E5490 (+76)
         out.u8(0)?; // sub_13E5550
         out.u8(0)?; // sub_13E5590
@@ -2329,14 +2314,16 @@ pub fn encode_profile_23_local_players(players: &[(u16, u32, u16)]) -> io::Resul
 /// S->C 23 (`0xD6F100` -> `0x13E4100`) single local-player profile payload.
 ///
 /// Populates `sub_13E4790(0, level)`, `sub_13E5070(0, 1)` (Lucci cap tier),
-/// `sub_13E4950(0, lucci)`, and `sub_13E4FD0(0, bag_pages)` so `CShopBuyDlg`
-/// level and bag-capacity (`8 * bag_pages`) gates pass without synthetic hooks.
+/// `sub_13E4950(0, lucci)`, `sub_13E4FD0(0, bag_pages)`, and `sub_13E5020(0, ext_slots)`
+/// so `CShopBuyDlg` level, bag-capacity (`8 * bag_pages`), and equip-extension
+/// (`8 + 4 * ext_slots`) gates pass without synthetic hooks.
 pub fn encode_profile_23_single_player(
     level: u16,
     lucci: u32,
     bag_pages: u16,
+    ext_slots: u8,
 ) -> io::Result<Vec<u8>> {
-    encode_profile_23_local_players(&[(level, lucci, bag_pages)])
+    encode_profile_23_local_players(&[(level, lucci, bag_pages, ext_slots)])
 }
 
 /// Win32 `SYSTEMTIME` wire layout (`8 x u16` little-endian) for S->C 564 (`TimeMgr::SetServerTime`).

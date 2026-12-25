@@ -1,5 +1,5 @@
 //! Owned inventory snapshots, purchase notifications and DIYBomb slots.
-use super::{Driver, Lane, Resources, bag_page_increment};
+use super::{Driver, Lane, Resources, bag_page_increment, ext_slot_increment};
 use std::io;
 
 #[allow(clippy::too_many_arguments)]
@@ -247,7 +247,7 @@ pub(super) async fn build_f4_inventory_224_payload(
         let Some(sys_item_id) = sys_item_id else {
             continue;
         };
-        if bag_page_increment(sys_item_id) != 0 {
+        if bag_page_increment(sys_item_id) != 0 || ext_slot_increment(sys_item_id) != 0 {
             continue;
         }
         let qty = u32::try_from(item.quantity.max(1)).unwrap_or(u32::MAX);

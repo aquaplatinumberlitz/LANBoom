@@ -18,12 +18,17 @@ class ShopL10nAuditTest(unittest.TestCase):
         self.assertEqual(audit.normalize_kr00967_icon(59, 150_151, 'Item/AvatarDeco'), 'Item/ItemPet004')
         self.assertEqual(audit.normalize_kr00967_icon(60, 610_002, 'ItemItemPetKey'), 'Item/ItemPetKey')
         self.assertEqual(audit.normalize_kr00967_icon(34, 150_443, 'ItemHammer11'), 'Icon/ItemHammer11')
+        self.assertEqual(audit.normalize_kr00967_icon(34, 151_619, 'Icon/ItemHammer16'), 'Icon/ItemHammer08')
         self.assertEqual(
             audit.normalize_kr00967_icon(15, 1_700_028, 'LineFriends/ItemSpeaker_Line_Brown'),
             'Item/ItemSpeaker_Line_Brown',
         )
-        self.assertEqual(audit.normalize_kr00967_icon(32, 1_601_646, 'ItemStarSeed'), 'Icon/ItemStarSeed')
+        # CA.exe `0x1169f20` auto-prepends `Icon/` for `item_type == 32`.
+        self.assertEqual(audit.normalize_kr00967_icon(32, 150_510, 'ItemStarSeed'), 'ItemStarSeed')
+        self.assertEqual(audit.normalize_kr00967_icon(32, 153_407, 'IconRedJamStone'), 'RedJamStone')
+        self.assertEqual(audit.normalize_kr00967_icon(32, 153_406, 'Icon/Monthly_Speaker'), 'Monthly_Speaker')
         self.assertEqual(audit.normalize_kr00967_icon(13, 1_700_103, 'Item/LucciBagX50'), 'Item/LucciBagx50')
+        self.assertEqual(audit.normalize_kr00967_icon(20, 10_023, 'Item/MotionBlur'), 'Item/AdvMotionBlur')
         self.assertEqual(
             audit.normalize_kr00967_icon(26, 1_600_159, 'Icon/SetCharDeco_0073Icon'),
             'Icon/SetCharDeco_0073icon',
@@ -40,6 +45,8 @@ class ShopL10nAuditTest(unittest.TestCase):
     def test_full_kr00967_shop_icons_and_pet_l10n_keys_pass(self):
         report = audit.audit_shop_and_pet_l10n(KR_ROOT)
         self.assertEqual(report['broken_direct_icons'], [])
+        self.assertEqual(report['broken_indirect_icons'], [])
+        self.assertEqual(report['stock_items_issues'], [])
         self.assertEqual(report['missing_pet_ability_desc'], [])
         self.assertEqual(report['dup_keys'], [])
         self.assertEqual(report['zero_bundles'], [])

@@ -2224,6 +2224,7 @@ impl Runtime {
                 journal.begin(start)?;
             }
             if let Some(result) = outcome {
+                journal.set_pickup_lucci(self.model.pickups.lucci_by_slot());
                 match result {
                     crate::four_results::Outcome::Team(team) => journal.finish(team)?,
                     crate::four_results::Outcome::TimedWin(team) => journal.timed_win(team)?,
@@ -5364,12 +5365,22 @@ impl Session {
                 };
                 // MonWarsBBR also needs the map component: 176 dispatches
                 // the boss hit to StageClear (14), not the generic variant.
+                // Direct PvP also needs the E575B0 [-1,-1,-1] reset triple:
+                // otherwise E59F30 sets v31=1 and EEF020 instantiates
+                // CAIBattleComponent (vt 0x177572c, +108 returns 1 blocking
+                // C->S 127/21 survivor reports) instead of CDefaultComponent.
                 let wars = r.emit_f3_spawn_203_204()
                     && r.wire_room_mode() == Some(14)
                     && r.body_opt(Template::Start121)
                         .and_then(|body| wire::start121_map(body).ok())
                         .is_some_and(|(code, name)| code == 774 && name == b"MonWarsBBR");
-                if wars || next.waiting.ai_battle || r.native_role_start(solo)? {
+                let direct_pvp_reset = !solo
+                    && !wars
+                    && !next.waiting.ai_battle
+                    && !r.native_role_start(solo)?
+                    && next.monsters.is_none()
+                    && next.hidden_catch.is_none();
+                if wars || next.waiting.ai_battle || r.native_role_start(solo)? || direct_pvp_reset {
                     let source = start_payload
                         .as_deref()
                         .unwrap_or_else(|| r.body(Template::Start121));
@@ -5529,23 +5540,10 @@ impl Session {
                             .body_opt(Template::Start121)
                             .and_then(|body| wire::start121_map(body).ok());
                         let map_ref = map.as_ref().map(|(c, n)| (*c, n.as_slice()));
-                        // These verified Forest variants use a two-minute HUD.
-                        // Play196 is due one second after the loading barrier.
-                        if !solo
-                            && next.player_round()
-                            && matches!(r.wire_room_mode(), Some(0 | 12))
-                            && matches!(
-                                map_ref,
-                                Some(
-                                    (327, b"Forest02")
-                                        | (328, b"Forest07")
-                                        | (329, b"Forest12")
-                                        | (330, b"Forest14")
-                                )
-                            )
-                        {
-                            next.pvp_draw_after = Duration::from_secs(121);
-                        }
+                        // Direct PvP uses `pvp-clock198` (3:00 HUD / 181s draw deadline)
+                        // matching namu.wiki (`일반모드` / `대장잡기` / `고슴도치` / `래더`)
+                        // instead of the legacy `Go197` Forest 2:00 client default.
+                        let _ = (solo, r.wire_room_mode());
                         let f3_start_packets =
                             monsters::start_packets(&r, &mut next, map_ref, host_slot)?;
                         let roster = next
@@ -5575,6 +5573,10 @@ impl Session {
                         } else {
                             None
                         };
+                        let direct_pvp_clock198 = !solo
+                            && !next.waiting.ai_battle
+                            && clock.is_none()
+                            && next.hidden_catch.is_none();
                         for peer in Runtime::transport_representatives(next.members.values()) {
                             if let Some((label, limit_ms)) = clock {
                                 effects.push((
@@ -5592,6 +5594,50 @@ impl Session {
                                                 )?,
                                             ),
                                         )],
+                                    ),
+                                ));
+                            } else if direct_pvp_clock198 {
+                                // Direct PvP has no 196/1 waiting stage to save
+                                // stage+0x6C68 into stage+0x6C4C. Sending Go197
+                                // raises the TIME 0/score overlay and Play196/0
+                                // calls E78620(3) which wipes CDefaultComponent
+                                // (hiding WIN/LOSE/DRAW/PERFECT banners).
+                                // Start in place with 198 (as role/monster do)
+                                // and emit a non-destructive 196/3 barrier.
+                                let limit_ms = next.pvp_draw_after.as_millis().min(300_000) as u32;
+                                let limit_ms = if limit_ms > 1_000 {
+                                    limit_ms.saturating_sub(1_000)
+                                } else {
+                                    crate::four_results::PVP_ROUND_CLOCK_MS
+                                };
+                                let mut play196 = r.reply(Template::Play196, None);
+                                if play196.payload.len() == 7
+                                    && kr_wire::read_uint(&play196.payload[..1], kr_wire::Width::U8)
+                                        .ok()
+                                        == Some(0)
+                                {
+                                    let sub_kind = kr_wire::write_uint(3, kr_wire::Width::U8)
+                                        .map_err(io::Error::other)?;
+                                    play196.payload[..1].copy_from_slice(&sub_kind);
+                                }
+                                effects.push((
+                                    peer.key.identity,
+                                    Runtime::member_batch(
+                                        peer.key,
+                                        Some(round),
+                                        1000,
+                                        vec![
+                                            (
+                                                "pvp-clock198".into(),
+                                                packet(
+                                                    198,
+                                                    wire::f3_pve::stage_clear198(
+                                                        0, limit_ms, 30_000, 0,
+                                                    )?,
+                                                ),
+                                            ),
+                                            ("play196".into(), play196),
+                                        ],
                                     ),
                                 ));
                             } else {

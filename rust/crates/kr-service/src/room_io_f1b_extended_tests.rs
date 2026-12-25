@@ -193,10 +193,16 @@ impl Case {
             s.packet(99, &body).unwrap();
         }
         for s in &mut self.players {
-            for opcode in [197, 196, 153] {
+            for opcodes in [&[198, 196][..], &[153][..]] {
                 let batch = s.inbox.try_recv().unwrap();
                 assert!(s.valid(&batch));
-                assert_eq!(batch.packets[0].1.opcode, opcode);
+                assert!(
+                    batch
+                        .packets
+                        .iter()
+                        .map(|(_, p)| p.opcode)
+                        .eq(opcodes.iter().copied())
+                );
                 s.finish(&batch).unwrap();
             }
         }

@@ -343,12 +343,22 @@ fn normalize_kr00967_icon_fixes_verified_pet_key_speaker_and_case_paths() {
         Some(b"Icon/ItemHammer11".as_slice())
     );
     assert_eq!(
+        normalize_kr00967_icon(34, 151_619, b"Icon/ItemHammer16").as_deref(),
+        Some(b"Icon/ItemHammer08".as_slice())
+    );
+    assert_eq!(
         normalize_kr00967_icon(15, 1_700_028, b"LineFriends/ItemSpeaker_Line_Brown").as_deref(),
         Some(b"Item/ItemSpeaker_Line_Brown".as_slice())
     );
+    // `cat = 32` auto-prepends `Icon/` inside CA.exe (`0x1169f20`); keep bare stems.
+    assert_eq!(normalize_kr00967_icon(32, 150_510, b"ItemStarSeed"), None);
     assert_eq!(
-        normalize_kr00967_icon(32, 1_601_646, b"ItemStarSeed").as_deref(),
-        Some(b"Icon/ItemStarSeed".as_slice())
+        normalize_kr00967_icon(32, 153_407, b"IconRedJamStone").as_deref(),
+        Some(b"RedJamStone".as_slice())
+    );
+    assert_eq!(
+        normalize_kr00967_icon(32, 153_406, b"Icon/Monthly_Speaker").as_deref(),
+        Some(b"Monthly_Speaker".as_slice())
     );
     assert_eq!(
         normalize_kr00967_icon(13, 1_700_103, b"Item/LucciBagX50").as_deref(),

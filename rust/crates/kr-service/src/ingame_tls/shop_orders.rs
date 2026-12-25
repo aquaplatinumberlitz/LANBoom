@@ -100,7 +100,8 @@ pub(super) async fn execute(
                 };
                 (0u64, u64::from(p))
             };
-            let expands = bag_pages_for_key(req.item_key) != 0;
+            let expands =
+                bag_pages_for_key(req.item_key) != 0 || ext_slots_for_key(req.item_key) != 0;
             if expands && unlock_all {
                 return Ok(Some((
                     vec![(ShopBuy229::OPCODE, reject_229(1)?)],
@@ -145,12 +146,12 @@ pub(super) async fn execute(
                     ));
                     if expands {
                         let level = u16::try_from(receipt.profile.level.max(1)).unwrap_or(u16::MAX);
+                        let (bag_pages, ext_slots) =
+                            player_bag_capacity(resources, player_id).await;
                         replies.push((
                             23,
                             kr_wire::kr00967::f4_shop_mypage::encode_profile_23_single_player(
-                                level,
-                                rem,
-                                player_bag_pages(resources, player_id).await,
+                                level, rem, bag_pages, ext_slots,
                             )?,
                         ));
                     } else if let Some(sys_id) = cat.sys_item_id(req.item_key)
@@ -312,7 +313,7 @@ pub(super) async fn execute(
             if let Some(service) = resources.account_service.as_ref() {
                 let expands = cart_lines
                     .iter()
-                    .any(|l| bag_pages_for_key(l.item_key) != 0);
+                    .any(|l| bag_pages_for_key(l.item_key) != 0 || ext_slots_for_key(l.item_key) != 0);
                 if expands && unlock_all {
                     return Ok(Some((
                         vec![(ShopBuy229::OPCODE, reject_229(1)?)],
@@ -337,6 +338,7 @@ pub(super) async fn execute(
                         {
                             if let Some(sys_id) = *sys_id_opt
                                 && bag_page_increment(sys_id) == 0
+                                && ext_slot_increment(sys_id) == 0
                             {
                                 if granted.was_new {
                                     replies.push((
@@ -367,12 +369,12 @@ pub(super) async fn execute(
                         if expands {
                             let level =
                                 u16::try_from(receipt.profile.level.max(1)).unwrap_or(u16::MAX);
+                            let (bag_pages, ext_slots) =
+                                player_bag_capacity(resources, player_id).await;
                             replies.push((
                                 23,
                                 kr_wire::kr00967::f4_shop_mypage::encode_profile_23_single_player(
-                                    level,
-                                    rem,
-                                    player_bag_pages(resources, player_id).await,
+                                    level, rem, bag_pages, ext_slots,
                                 )?,
                             ));
                         }

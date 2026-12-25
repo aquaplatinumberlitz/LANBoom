@@ -213,7 +213,8 @@ fn room_start_dispatch_checks_the_selected_tuple_and_roomtype_before_any_publica
             for inbox in [&mut a.inbox, &mut b.inbox] {
                 let batch = inbox.try_recv().unwrap();
                 assert_eq!(batch.packets[1].1.opcode, 121);
-                assert_eq!(batch.packets[1].1.payload, start);
+                let expected = wire::start121_map_component(&start).unwrap();
+                assert_eq!(batch.packets[1].1.payload, expected);
             }
         }
     }

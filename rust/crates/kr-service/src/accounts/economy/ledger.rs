@@ -53,6 +53,21 @@ impl Store {
             return Err(Error::Conflict);
         }
         let cancelled = state == "cancelled";
+        let pickup_lucci: std::collections::BTreeMap<u8, u32> = tx
+            .query_row("SELECT finish_json FROM matches WHERE id=?1", [match_id], |r| {
+                r.get::<_, Option<String>>(0)
+            })
+            .optional()?
+            .flatten()
+            .and_then(|s| serde_json::from_str::<MatchFinish>(&s).ok())
+            .map(|f| {
+                f.players
+                    .into_iter()
+                    .filter(|p| p.pickup_lucci > 0)
+                    .map(|p| (p.slot, p.pickup_lucci))
+                    .collect()
+            })
+            .unwrap_or_default();
         let participants: Vec<Participant> = tx
             .prepare(
                 "SELECT player_id,account_id,slot,outcome,exit_kind FROM match_players
@@ -73,11 +88,20 @@ impl Store {
         for p in &participants {
             let outcome: MatchOutcome = parse(p.outcome.as_deref())?.ok_or(Error::Schema)?;
             let exit: MatchExit = parse(p.exit.as_deref())?.ok_or(Error::Schema)?;
-            let reward = if cancelled {
+            let present = match exit {
+                MatchExit::Present => true,
+                MatchExit::Left | MatchExit::Disconnected => policy.grant_on_disconnect_or_left,
+                MatchExit::Unknown => false,
+            };
+            let mut reward = if cancelled {
                 RewardAmount::default()
             } else {
                 policy.reward(outcome, exit)
             };
+            if !cancelled && policy.enabled && present {
+                let picked = u64::from(pickup_lucci.get(&p.slot).copied().unwrap_or(0));
+                reward.lucci = reward.lucci.saturating_add(picked);
+            }
             players.push(PlayerReward {
                 player_id: p.player_id,
                 account_id: p.account_id,
