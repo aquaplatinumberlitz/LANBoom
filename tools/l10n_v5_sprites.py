@@ -556,7 +556,30 @@ def make_battle_bt01(reader: PackReader, lang: str):
 
 # ==============================================================================
 # GROUP A04 — Create Room 'Lobby/Monster2_bt01[0..3]' (VI & EN)
+# GROUP A05 — Co-op Starburst Badges ('Lobby/new_bigAIBattleSeason2' & 'small')
 # ==============================================================================
+def _load_season2_asset(name: str) -> Image.Image:
+    return Image.open(Path(__file__).resolve().parent / 'assets' / 'season2' / name).convert('RGBA')
+
+
+def _fit_color_matrix(src_rgb, ref_rgb, mask):
+    """Fit a 3x4 affine RGB color matrix mapping src_rgb -> ref_rgb over boolean mask."""
+    import numpy as np
+    X = src_rgb[mask].astype(np.float64)
+    Y = ref_rgb[mask].astype(np.float64)
+    X_aug = np.concatenate([X, np.ones((X.shape[0], 1), dtype=np.float64)], axis=1)
+    M, _, _, _ = np.linalg.lstsq(X_aug, Y, rcond=None)
+    return M
+
+
+def _apply_color_matrix(rgb, M):
+    import numpy as np
+    h, w, _ = rgb.shape
+    X = rgb.reshape(-1, 3).astype(np.float64)
+    X_aug = np.concatenate([X, np.ones((X.shape[0], 1), dtype=np.float64)], axis=1)
+    return np.clip(X_aug @ M, 0, 255).reshape(h, w, 3).astype(np.float32)
+
+
 def _tint_logo_cyan(logo: Image.Image) -> Image.Image:
     """Apply KR disabled cyan-blue wash while preserving alpha and luminance contrast."""
     r, g, b, a = logo.split()
@@ -567,55 +590,31 @@ def _tint_logo_cyan(logo: Image.Image) -> Image.Image:
     return Image.merge('RGBA', (nr, ng, nb, a))
 
 
-def _tint_logo_muted(logo: Image.Image) -> Image.Image:
-    """Cool subtle dim matching KR's unfocused AIBattle Season 2 frames."""
-    import numpy as np
-    arr = np.asarray(logo, dtype=np.float32)
-    lum = arr[..., 0] * 0.299 + arr[..., 1] * 0.587 + arr[..., 2] * 0.114
-    arr[..., 0] = np.clip(arr[..., 0] * 0.52 + lum * 0.18 + 20.0, 0, 255)
-    arr[..., 1] = np.clip(arr[..., 1] * 0.56 + lum * 0.22 + 24.0, 0, 255)
-    arr[..., 2] = np.clip(arr[..., 2] * 0.58 + lum * 0.28 + 38.0, 0, 255)
-    return Image.fromarray(arr.astype(np.uint8), 'RGBA')
-
-
-def _soft_erase_rect(im: Image.Image, box: tuple[int, int, int, int], pad_blend: int = 4) -> None:
-    """Smooth Laplace diffusion fill inside box using all 4 border edges (zero vertical stripes)."""
-    import numpy as np
-    x0, y0, x1, y1 = box
-    x0 = max(1, x0)
-    y0 = max(1, y0)
-    x1 = min(im.width - 1, x1)
-    y1 = min(im.height - 1, y1)
-    arr = np.asarray(im, dtype=np.float32)
-    # Work on padded patch so boundaries stay anchored to real untouched pixels.
-    patch = arr[y0 - 1:y1 + 1, x0 - 1:x1 + 1, :3].copy()
-    h_p, w_p = patch.shape[:2]
-    # Initialize interior linearly from horizontal edges blended with vertical edges.
-    for y in range(1, h_p - 1):
-        ty = y / (h_p - 1)
-        for x in range(1, w_p - 1):
-            tx = x / (w_p - 1)
-            horiz = patch[y, 0] * (1.0 - tx) + patch[y, -1] * tx
-            vert = patch[0, x] * (1.0 - ty) + patch[-1, x] * ty
-            patch[y, x] = 0.55 * horiz + 0.45 * vert
-    # 24 Gauss-Seidel/Jacobi smoothing steps for seamless organic gradient.
-    for _ in range(24):
-        inner = 0.25 * (
-            patch[:-2, 1:-1] + patch[2:, 1:-1] + patch[1:-1, :-2] + patch[1:-1, 2:]
-        )
-        patch[1:-1, 1:-1] = inner
-    arr[y0:y1, x0:x1, :3] = np.clip(patch[1:-1, 1:-1], 0, 255)
-    im.paste(Image.fromarray(arr.astype(np.uint8), 'RGBA'))
-
-
-def _load_season2_asset(name: str) -> Image.Image:
-    return Image.open(Path(__file__).resolve().parent / 'assets' / 'season2' / name).convert('RGBA')
-
-
 def make_monster2_bt01(reader: PackReader, lang: str):
+    import numpy as np
+    from PIL import ImageDraw, ImageFilter
+
     kr_imgs = [im.copy() for im in reader.load_i16('kr', 'FxStage', 'Lobby/Monster2_bt01')]
     hdr_lbl = 'CHẾ ĐỘ QUÁI VẬT' if lang == 'vi' else 'MONSTER MODE'
     base_logo = _load_season2_asset('monster2_logo_vi.png' if lang == 'vi' else 'monster2_logo_en.png')
+    cp_arr = np.asarray(_load_season2_asset('monster2_cleanplate.png').convert('RGB'), dtype=np.float32)
+    th, tw, _ = cp_arr.shape
+
+    # Mask of untouched artwork (zero Korean text) used to fit each card's exact tint/LUT.
+    untouched = np.zeros((th, tw), dtype=bool)
+    untouched[:int(th * 0.52), :] = True
+    untouched[:, :int(tw * 0.28)] = True
+
+    # Crisp feathered mask covering ONLY the exact bottom-right '몬스터 SEASON 2' logo area
+    # (keeps the top glossy bar, outer frame, blue monster, and green monster face 100% KR-native).
+    mask_im = Image.new('L', (tw, th), 0)
+    md = ImageDraw.Draw(mask_im)
+    md.rounded_rectangle((42, 68, tw - 3, th - 3), radius=7, fill=255)
+    mask_im = mask_im.filter(ImageFilter.GaussianBlur(1.0))
+    cp_alpha = (np.asarray(mask_im, dtype=np.float32) / 255.0)[..., None]
+
+    # Reference orange card inner window for clean tint matching across all 8 cards.
+    ref_orange = np.asarray(kr_imgs[1].crop((12, 52, 165, 176)).convert('RGB'), dtype=np.float32)
 
     def paint_monster_card(im: Image.Image, y0: int, card_h: int, is_orange: bool, is_disabled: bool):
         w = im.width
@@ -631,17 +630,32 @@ def make_monster2_bt01(reader: PackReader, lang: str):
                           fill=fg, stroke_fill=st, stroke_width=2 if not is_disabled else 1,
                           max_size=12 if lang == 'vi' else 13, min_size=9, font_path=FONT_BLACK)
 
-        # Erase the exact old '몬스터 SEASON 2' text region on both orange and blue cards
-        # so zero Korean pixels peek above QUÁI VẬT / MONSTER.
-        bx0 = 66
-        bx1 = (w - 13) if is_orange else (w - 11)
-        by0 = y0 + (128 if is_orange else 123)
-        by1 = y0 + (175 if is_orange else 168)
-        _soft_erase_rect(im, (bx0, by0, bx1, by1))
+        # Exact inner maroon-box window (aligned ±0px via grid search against KR).
+        wx0 = 12
+        wy0 = y0 + (52 if is_orange else 42)
+        wx1, wy1 = wx0 + tw, wy0 + th
+        orig_rgba = np.asarray(im.crop((wx0, wy0, wx1, wy1)).convert('RGBA'), dtype=np.float32)
+        orig_rgb = orig_rgba[..., :3]
+        orig_a = orig_rgba[..., 3:4]
 
-        # Fit curated Nano Banana sculpted logo cleanly over the entire erased region
-        slot_w = (bx1 - (58 if lang == 'vi' else 48)) + 1
-        slot_h = (by1 - by0) + 12
+        # Fit 3x4 affine RGB color matrix from crisp orange cleanplate -> this exact card's palette.
+        if is_orange:
+            matched_cp = cp_arr
+        else:
+            # Chain cleanplate -> exact card palette using untouched upper/left pixels of this card.
+            M = _fit_color_matrix(ref_orange, orig_rgb, untouched)
+            matched_cp = _apply_color_matrix(cp_arr, M)
+
+        blended_rgb = np.clip(orig_rgb * (1.0 - cp_alpha) + matched_cp * cp_alpha, 0, 255)
+        restored_win = Image.fromarray(np.concatenate([blended_rgb, orig_a], axis=2).astype(np.uint8), 'RGBA')
+        im.paste(restored_win, (wx0, wy0))
+
+        # Fit curated Nano Banana sculpted logo cleanly over the crisp text-free artwork.
+        bx1 = (w - 13) if is_orange else (w - 11)
+        by0 = y0 + (126 if is_orange else 118)
+        by1 = y0 + (174 if is_orange else 165)
+        slot_w = (bx1 - (54 if lang == 'vi' else 48)) + 1
+        slot_h = (by1 - by0) + 6
         scale = min(slot_w / base_logo.width, slot_h / base_logo.height)
         lw = max(1, round(base_logo.width * scale))
         lh = max(1, round(base_logo.height * scale))
@@ -650,17 +664,13 @@ def make_monster2_bt01(reader: PackReader, lang: str):
             logo = _tint_logo_cyan(logo)
         lx = bx1 - lw + 1
         ly = by1 - lh + 1
-        if lang == 'en' and lh < (by1 - by0):
-            # Shift up slightly only if aspect-limited, keeping bottom rim aligned.
-            ly = max(by0, by1 - lh)
         tile = im.crop((0, y0, w, y0 + card_h)).convert('RGBA')
         ov = Image.new('RGBA', tile.size, (0, 0, 0, 0))
         ov.paste(logo, (lx, ly - y0), logo)
-        # Preserve original card alpha byte-for-byte
-        orig_a = tile.split()[3]
+        orig_tile_a = tile.split()[3]
         comp = Image.alpha_composite(tile, ov)
         r, g, b, _ = comp.split()
-        im.paste(Image.merge('RGBA', (r, g, b, orig_a)), (0, y0))
+        im.paste(Image.merge('RGBA', (r, g, b, orig_tile_a)), (0, y0))
 
     # sub 0: 5 stacked 176px cards
     for i in range(5):
@@ -673,62 +683,91 @@ def make_monster2_bt01(reader: PackReader, lang: str):
     return kr_imgs
 
 
-# ==============================================================================
-# GROUP A05 — Co-op Starburst Badges ('Lobby/new_bigAIBattleSeason2' & 'small')
-# ==============================================================================
 def make_season2_badge(reader: PackReader, entry: str, lang: str) -> Image.Image:
+    """Replace ONLY the '시즌2' sticker lettering with pixel-aligned Nano Banana art (zero blur!)."""
+    import numpy as np
+    from PIL import ImageDraw, ImageFilter
+
     im = reader.load_i16('kr', 'FxStage', entry)[0].copy()
     w, h = im.size
     n = h // 92
-    base_badge = _load_season2_asset('aibattle_s2_vi.png' if lang == 'vi' else 'aibattle_s2_en.png')
-    px = im.load()
+    is_small = ('small' in entry)
+    dx = 1 if is_small else 0  # small (108x92) is big (107x92) shifted +1px right
+
+    kr_big_ref = np.asarray(
+        reader.load_i16('kr', 'FxStage', 'Lobby/new_bigAIBattleSeason2')[0].crop((0, 3 * 92, 107, 4 * 92)).convert('RGB'),
+        dtype=np.float32,
+    )
+    loc_card = np.asarray(
+        _load_season2_asset('aibattle_s2_card_vi.png' if lang == 'vi' else 'aibattle_s2_card_en.png').convert('RGB'),
+        dtype=np.float32,
+    )
+
+    # Tight polygon mask covering ONLY the '시즌2' -> 'MÙA 2' / 'SEASON 2' text + its bottom white contour.
+    # Keeps purple monster, red mouth, teal cape, stars, and card borders 100% crisp and KR-native!
+    pmask = Image.new('L', (107, 92), 0)
+    pd = ImageDraw.Draw(pmask)
+    if lang == 'vi':
+        pd.polygon([(35, 68), (58, 63), (75, 56), (99, 55), (104, 71), (101, 86), (82, 91), (42, 91), (34, 83)], fill=255)
+    else:
+        pd.polygon([(27, 68), (52, 63), (74, 56), (99, 55), (104, 72), (101, 86), (82, 91), (34, 91), (25, 82)], fill=255)
+    pmask = pmask.filter(ImageFilter.GaussianBlur(0.8))
+    pmask_arr = (np.asarray(pmask, dtype=np.float32) / 255.0)[..., None]
+
+    # Upper region (above starburst) used to fit exact per-frame color/tint matrix.
+    fit_mask = np.zeros((92, 107), dtype=bool)
+    fit_mask[8:42, 10:98] = True
 
     for i in range(n):
         y0 = i * 92
-        s_bg = px[20, y0 + 20][:3]
-        is_cyan = (s_bg[2] > 210 and s_bg[0] < 95)
-        is_muted = (not is_cyan) and (s_bg[0] < 170 and s_bg[2] > s_bg[0] + 35)
-
-        # 1. Cleanly restore bottom card inner border & pink/cyan bar (y0+82..y0+91) from clean x=8
-        for yy in range(y0 + 82, y0 + 91):
-            c_bar = px[8, yy][:3]
-            for xx in range(16, w - 4):
-                px[xx, yy] = (*c_bar, 255)
-
-        # 2. Cleanly restore right margin (x=88..w-5, y0+46..y0+82) where tail/aura of '2' protrudes
-        for xx in range(88, w - 4):
-            c_col = px[xx, y0 + 24][:3]
-            for yy in range(y0 + 46, y0 + 82):
-                px[xx, yy] = (*c_col, 255)
-
-        # 3. Seamless Laplace fill over old KR starburst sticker box (keep face above y0+40 intact)
-        _soft_erase_rect(im, (18, y0 + 40, w - 5, y0 + 82))
-
-        # 4. Composite curated Nano Banana comic starburst sticker badge covering old sticker cleanly
-        max_bw = w - 4
-        max_bh = 74
-        scale = min(max_bw / base_badge.width, max_bh / base_badge.height)
-        bw = max(1, round(base_badge.width * scale))
-        bh = max(1, round(base_badge.height * scale))
-        badge = base_badge.resize((bw, bh), Image.LANCZOS)
-        if is_cyan:
-            badge = _tint_logo_cyan(badge)
-        elif is_muted:
-            badge = _tint_logo_muted(badge)
-        bx = w - bw - 1
-        by = 92 - bh - 0
         tile = im.crop((0, y0, w, y0 + 92)).convert('RGBA')
-        ov = Image.new('RGBA', tile.size, (0, 0, 0, 0))
-        ov.paste(badge, (bx, by), badge)
-        orig_a = tile.split()[3]
-        new_a = ov.split()[3].point(lambda v: 255 if v > 128 else 0)
-        merged_a = Image.new('L', tile.size, 0)
-        merged_a.paste(orig_a, (0, 0))
-        merged_a.paste(255, (0, 0), new_a)
-        comp = Image.alpha_composite(tile, ov)
-        r, g, b, _ = comp.split()
-        im.paste(Image.merge('RGBA', (r, g, b, merged_a)), (0, y0))
-        px = im.load()
+        tile_arr = np.asarray(tile, dtype=np.float32)
+        orig_rgb = tile_arr[..., :3]
+        orig_a = tile_arr[..., 3]
+
+        # Extract aligned 107x92 view of this frame (dx=1 for small).
+        frame_view = orig_rgb[:, dx:dx + 107]
+
+        # Detect halftone fade-in frames (big f0, f1, f2 have dithered transparency over the sticker).
+        is_dither_frame = (not is_small) and (i in (0, 1))
+        if is_dither_frame:
+            # Measure per-pixel similarity to KR big f3 sticker vs underlying background.
+            # On halftone frames, only swap pixels matching the sticker's solid pixels.
+            diff_to_ref = np.abs(frame_view - kr_big_ref).mean(axis=2, keepdims=True)
+            sticker_weight = np.clip(1.0 - (diff_to_ref - 14.0) / 24.0, 0.0, 1.0)
+            eff_a = pmask_arr * sticker_weight * 0.85
+            patch_rgb = loc_card
+        else:
+            # Fit exact 3x4 affine color matrix (handles muted purple, dimmed, and cyan-disabled frames!).
+            if (not is_small and i in (3, 4, 5, 6, 7, 8)) or (is_small and i == 3):
+                patch_rgb = loc_card
+            else:
+                M = _fit_color_matrix(kr_big_ref, frame_view, fit_mask)
+                patch_rgb = _apply_color_matrix(loc_card, M)
+            eff_a = pmask_arr.copy()
+
+            # Preserve pure-white KR twinkle sparkles on big f6..f8 (exclude color-cycling burst behind letters).
+            if (not is_small) and i >= 6:
+                lum_f = frame_view.mean(axis=2, keepdims=True)
+                lum_r = kr_big_ref.mean(axis=2, keepdims=True)
+                is_white = frame_view.min(axis=2, keepdims=True) > 225.0
+                sparkle = (lum_f - lum_r > 45.0) & is_white
+                sparkle[83:, :, :] = False
+                eff_a = np.where(sparkle, 0.0, eff_a)
+
+        # Blend localized text onto aligned frame view, keeping alpha crisp (binary >=128).
+        out_view = np.clip(frame_view * (1.0 - eff_a) + patch_rgb * eff_a, 0, 255)
+        new_rgb = orig_rgb.copy()
+        new_rgb[:, dx:dx + 107] = out_view
+
+        # Restore crisp opaque alpha inside the solid sticker text contour (except halftone fade).
+        new_a = orig_a.copy()
+        if not is_dither_frame:
+            solid = (eff_a[..., 0] > 0.6) & (loc_card.mean(axis=2) > 20)
+            new_a[:, dx:dx + 107] = np.where(solid, np.maximum(new_a[:, dx:dx + 107], 255.0), new_a[:, dx:dx + 107])
+
+        out_tile = np.concatenate([new_rgb, new_a[..., None]], axis=2).astype(np.uint8)
+        im.paste(Image.fromarray(out_tile, 'RGBA'), (0, y0))
     return im
 
 
