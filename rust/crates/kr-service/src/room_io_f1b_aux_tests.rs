@@ -139,8 +139,8 @@ impl Case {
             s.packet(99, &body).unwrap();
         }
         for s in &mut self.players {
-            for opcode in [197, 196, 153] {
-                receive(s, &[opcode]);
+            for opcodes in [&[198, 196][..], &[153][..]] {
+                receive(s, opcodes);
             }
         }
     }

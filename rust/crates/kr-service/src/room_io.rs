@@ -5540,23 +5540,10 @@ impl Session {
                             .body_opt(Template::Start121)
                             .and_then(|body| wire::start121_map(body).ok());
                         let map_ref = map.as_ref().map(|(c, n)| (*c, n.as_slice()));
-                        // These verified Forest variants use a two-minute HUD.
-                        // Play196 is due one second after the loading barrier.
-                        if !solo
-                            && next.player_round()
-                            && matches!(r.wire_room_mode(), Some(0 | 12))
-                            && matches!(
-                                map_ref,
-                                Some(
-                                    (327, b"Forest02")
-                                        | (328, b"Forest07")
-                                        | (329, b"Forest12")
-                                        | (330, b"Forest14")
-                                )
-                            )
-                        {
-                            next.pvp_draw_after = Duration::from_secs(121);
-                        }
+                        // Direct PvP uses `pvp-clock198` (3:00 HUD / 181s draw deadline)
+                        // matching namu.wiki (`일반모드` / `대장잡기` / `고슴도치` / `래더`)
+                        // instead of the legacy `Go197` Forest 2:00 client default.
+                        let _ = (solo, r.wire_room_mode());
                         let f3_start_packets =
                             monsters::start_packets(&r, &mut next, map_ref, host_slot)?;
                         let roster = next
@@ -5621,7 +5608,7 @@ impl Session {
                                 let limit_ms = if limit_ms > 1_000 {
                                     limit_ms.saturating_sub(1_000)
                                 } else {
-                                    120_000
+                                    crate::four_results::PVP_ROUND_CLOCK_MS
                                 };
                                 let mut play196 = r.reply(Template::Play196, None);
                                 if play196.payload.len() == 7

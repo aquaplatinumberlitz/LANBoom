@@ -116,26 +116,34 @@ fn loaded_pair(mode: u8, code: u16, name: &[u8]) -> (Shared, Session, Session) {
 }
 
 #[test]
-fn forest_timeout_follows_hud_only_for_verified_map_pairs_in_normal_and_captain() {
-    use crate::four_results::{Outcome, outcome};
+fn pvp_timeout_and_clock198_match_three_minute_rule() {
+    use crate::four_results::{Outcome, PVP_ROUND_CLOCK_MS, outcome};
     for (mode, code, name, deadline) in [
-        (0, 328, b"Forest07".as_slice(), 121),
-        (12, 328, b"Forest07", 121),
-        (0, 329, b"Forest12", 121),
-        (12, 329, b"Forest12", 121),
-        (12, 330, b"Forest14", 121),
-        (0, 330, b"Forest14", 121),
-        (0, 330, b"Forest12", 185),
-        (12, 329, b"Forest14", 185),
-        (0, 327, b"Forest02", 121),
-        (12, 327, b"Forest02", 121),
-        (12, 327, b"Forest07", 185),
-        (0, 328, b"Forest02", 185),
-        (12, 328, b"Forest12", 185),
-        (0, 329, b"Forest07", 185),
-        (0, 328, b"OtherMap", 185),
+        (0, 328, b"Forest07".as_slice(), 181),
+        (12, 328, b"Forest07", 181),
+        (0, 329, b"Forest12", 181),
+        (12, 329, b"Forest12", 181),
+        (12, 330, b"Forest14", 181),
+        (0, 330, b"Forest14", 181),
+        (0, 327, b"Forest02", 181),
+        (12, 327, b"Forest02", 181),
+        (0, 328, b"OtherMap", 181),
     ] {
-        let (shared, _host, _guest) = loaded_pair(mode, code, name);
+        let (shared, _host, mut guest) = loaded_pair(mode, code, name);
+        let mut saw_clock = false;
+        while let Ok(batch) = guest.inbox.try_recv() {
+            for (label, pkt) in batch.packets {
+                if label == "pvp-clock198" && pkt.opcode == 198 {
+                    assert_eq!(
+                        pkt.payload,
+                        wire::f3_pve::stage_clear198(0, PVP_ROUND_CLOCK_MS, 30_000, 0).unwrap(),
+                        "mode {mode}, map {code}"
+                    );
+                    saw_clock = true;
+                }
+            }
+        }
+        assert!(saw_clock, "missing pvp-clock198 for mode {mode}, map {code}");
         let mut r = shared.lock().unwrap();
         let at = r.model.armed_at.unwrap();
         assert_eq!(
@@ -237,10 +245,14 @@ fn f3_round_armed_batch_keeps_spawn_and_monhost_emissions_independent() {
         guest.packet(99, &loading).unwrap();
 
         for session in [&mut host, &mut guest] {
-            for opcode in [197, 196] {
-                let batch = session.inbox.try_recv().unwrap();
-                assert_eq!(batch.packets[0].1.opcode, opcode);
-            }
+            let start_batch = session.inbox.try_recv().unwrap();
+            assert!(
+                start_batch
+                    .packets
+                    .iter()
+                    .map(|(_, reply)| reply.opcode)
+                    .eq([198, 196])
+            );
             let batch = session.inbox.try_recv().unwrap();
             assert!(
                 batch
@@ -368,7 +380,7 @@ fn f3_spawn_relays_valid_host_132_to_guest_without_echoing_host() {
     loading[8..10].copy_from_slice(&kr_wire::write_uint(9002, Width::U16).unwrap());
     guest.packet(99, &loading).unwrap();
     for session in [&mut host, &mut guest] {
-        for _ in 0..3 {
+        for _ in 0..2 {
             session.inbox.try_recv().unwrap();
         }
     }
