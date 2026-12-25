@@ -1617,11 +1617,7 @@ def patch_fxstock_names(game_dir: Path, lang: str) -> list[str]:
             "Hộp quà thiếu nhi": "Hộp thiếu nhi",
             "Hộp quà lớn Trung t..": "Hộp Trung thu",
             "Hộp quà Trung thu": "Hộp Trung thu",
-            "Túi vật phẩm ×10": "Túi đồ x10",
-            "Túi vật phẩm X5": "Túi đồ X5",
-            "Túi vật phẩm X3": "Túi đồ X3",
-            "Túi vật phẩm": "Túi đồ",
-            "Gói túi vật phẩm": "Gói túi đồ",
+            # Keep "Túi vật phẩm" verbatim so MyPage [+] -> GoToShopToBuy(ItemBag) matches Shop search.
         },
         "en": {"VQMM_Glory": "BingBing Ticket"},
     }.get(lang, {})
