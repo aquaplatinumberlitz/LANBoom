@@ -88,6 +88,23 @@ không mở Wine gameplay cho tới khi pin được recipe tương tác có ora
 python3 -m unittest tools.test_run_qa -q` đạt `79/79`; inventory vẫn 207 đăng ký,
 196 recipe, 202 PASS / 1 FAIL / 2 BLOCKED / 2 NOT TESTED; không phát hành.
 
+### GE-BUG-004 current-package subset packaging regression · `qa1225-f2-gebug004-build-r1` · 25/12/2026
+
+Dùng extension `full_game_maps` mới để đóng archive QA-only chỉ gồm
+`Baseball03` (code `21`, `15×13`, `8` spawn) và `Kart02` (code `426`,
+`15×13`, `4` spawn), theo thứ tự catalog cố định. Archive
+`local/runs/qa1225-f2-gebug004-build-r1/Baseball03-Kart02-full-game-subset-r1.tar.gz`
+SHA-256 `371f598b2831c8173f25eea83b806b45f5ea7d7493fdb3a066fb72ad20551bae`,
+package manifest SHA-256 `814e0862e96c4a21bafe9f1066f5fed458a024735e512764a3d78feef5b919bc`;
+catalog SHA-256 `e0a442e8bb8cf0442f58a9f5fc3c3453a8e7b593edebdbafdbe453da0b1aaf86`.
+`tools/qa/f2_modes.py` readiness report
+`local/runs/qa1225-f2-gebug004-build-r1/readiness.json` SHA-256
+`3fb47c492f159d8fba32e37738ecb496638c6f1e6a1d5453f9d4b0a3fa32f6a0` ghi
+`static_catalog_status=PASS` và cả hai map hiện diện đúng hình học trong đúng
+archive. Đây là regression tháo blocker package/catalog; chưa có fixture tương
+tác lap/baseball hoặc oracle authoritative cho completion/result/reset, nên
+`GE-BUG-004` vẫn **NOT TESTED** và không mở Wine gameplay.
+
 ### Bond/Trap `kind=225` bounded retry · `qa1225-trap-runtime-r4` · 25/12/2026
 
 Đã chạy Wine thật bằng archive QA-only Forest07 r4 (server SHA-256
