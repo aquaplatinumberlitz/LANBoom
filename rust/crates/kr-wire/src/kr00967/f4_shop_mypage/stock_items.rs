@@ -300,6 +300,25 @@ fn infer_sysitem_fields(
             .unwrap_or((0, 7, item_id % 68)),
         // Fanfare (`cat = 4`): `sub_1169310(field_56)`.
         4 => (parse_trailing_digits(icon).unwrap_or(0), 0, 0),
+        // GradeDeco (`cat = 28`, `CA.exe 0x11e024b -> 0x116a600`):
+        // `Icon/GradeDeco_S%03dicon` with `field_68` (or `CAJJangGradeDeco_S%03dicon` if `field_80 == 1`).
+        // Verified 1-to-1 against Golden `05_Slot_06_RankDecor/003_11m11s.jpg`.
+        28 => match item_id {
+            14_001..=14_004 => (0, item_id - 14_000, 0),
+            _ => (0, 0, 0),
+        },
+        // LadderDeco (`cat = 29`, `CA.exe 0x11e0292 -> 0x116a650`):
+        // `Icon/LadderDeco_%c%03dicon` with `(field_68 / 1000 + '@', field_68 % 1000)`.
+        // Verified 1-to-1 against Golden `05_Slot_06_RankDecor/003..004.jpg`
+        // (note KR 00967 swaps Blue Heart `14111 -> A012` and Pink Heart `14112 -> A011`).
+        29 => match item_id {
+            14_101 => (0, 1001, 0),
+            14_102 => (0, 1002, 0),
+            14_103 => (0, 1003, 0),
+            14_111 => (0, 1012, 0),
+            14_112 => (0, 1011, 0),
+            _ => (0, 0, 0),
+        },
         // ID Deco (`cat = 18`): `sub_1169180(field_56)` -> `"Icon/ItemIDDeco_C%04d"`.
         18 => (parse_trailing_digits(icon).unwrap_or(1), 0, 0),
         // MagicMarket tickets (`cat = 82`): `CSysItem +0x38` (`field_56`) is the
@@ -521,6 +540,23 @@ fn reviewed_shop_rows_keep_their_native_avatar_layers() {
     assert_eq!(
         infer_sysitem_fields(3, 375, b"Shop/EmotSmile", b"", 0, [2, 8]),
         (0, 2, 1)
+    );
+    // GradeDeco (`cat = 28`) & LadderDeco (`cat = 29`) verified against CA.exe & Golden.
+    assert_eq!(
+        infer_sysitem_fields(28, 14_003, b" ", b"", 0, [3, 7]),
+        (0, 3, 0)
+    );
+    assert_eq!(
+        infer_sysitem_fields(29, 14_103, b" ", b"", 0, [3, 7]),
+        (0, 1003, 0)
+    );
+    assert_eq!(
+        infer_sysitem_fields(29, 14_111, b"Item/LevelIcon000", b"", 0, [3, 7]),
+        (0, 1012, 0)
+    );
+    assert_eq!(
+        infer_sysitem_fields(29, 14_112, b"Item/LevelIcon000", b"", 0, [3, 7]),
+        (0, 1011, 0)
     );
 }
 

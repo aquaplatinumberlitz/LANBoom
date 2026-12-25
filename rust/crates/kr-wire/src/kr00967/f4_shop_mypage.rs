@@ -1324,7 +1324,7 @@ pub const DEFAULT_VI949X_SHOP_CATEGORIES: &[(u32, u32, &[u8])] = &[
     (2, 5, &[0xc7, 0x4d, 0x6f]),
     (2, 6, &[0x4d, 0xd2, 0x6e, 0x74]),
     (2, 7, &[0x43, 0xc7, 0x6d, 0x6e, 0x68]),
-    (2, 8, &[0x42, 0xd2, 0x96]),
+    (2, 8, &[0x42, 0x2e, 0x63, 0xd2, 0x54, 0x6d]), // "B.cảm" (Emotion)
     (2, 9, &[0x48, 0x2e, 0xd3, 0x46, 0x6e, 0x67]),
     (
         3,
@@ -1575,6 +1575,9 @@ pub fn normalize_kr00967_icon(item_type: u8, item_id: u32, icon: &[u8]) -> Optio
             out.extend_from_slice(icon);
             Some(out)
         }
+        // `ItemHammer16` (`151619`, 매직 성탄쾅쾅 망치) is absent from KR 00967's
+        // `CharTE.idx`; map it to the sparkling Christmas holly hammer (`ItemHammer08`).
+        34 if icon == b"Icon/ItemHammer16" => Some(b"Icon/ItemHammer08".to_vec()),
         // Speakers stored under `Icon/` or `LineFriends/` live under `Item/` in `fx.idx`.
         15 if icon == b"Icon/ItemSpeaker_star" => Some(b"Item/ItemSpeaker_star".to_vec()),
         15 if icon == b"Item/ItemSpeaker_christmas_hat" => {
@@ -1601,47 +1604,21 @@ pub fn normalize_kr00967_icon(item_type: u8, item_id: u32, icon: &[u8]) -> Optio
             out.extend_from_slice(tail);
             Some(out)
         }
-        // Quest/fishing/event items miss the `Icon/` prefix (`CharTE.idx`/`FxDesktop.idx`).
+        // `CSysItem` case 32 (`CA.exe 0x11e02b4 -> 0x1169f20`) unconditionally
+        // formats `Icon/%s` in Shop cards. Do NOT prepend `Icon/` here — doing so
+        // produces `Icon/Icon/...` orange gift boxes (e.g. `ItemStarSeed`,
+        // `ItemQtrigger_Violet`, `LeiTicket`, `itemreel`). Fix only bare typos
+        // and strip redundant `Icon/` prefixes verified in `CharTE.idx`.
+        32 if icon == b"IconRedJamStone" => Some(b"RedJamStone".to_vec()),
         32 if matches!(
             icon,
-            b"ItemDIYCoin"
-                | b"ItemDiamond00"
-                | b"ItemDiamond01"
-                | b"ItemDiamond02"
-                | b"ItemDiamond03"
-                | b"ItemDice"
-                | b"ItemQtrigger_Ring"
-                | b"ItemQtrigger_Violet"
-                | b"ItemStarSeed"
-                | b"Item_Stamp"
-                | b"Itemtrigger_Green"
-                | b"Itemtrigger_Red"
-                | b"Itemtrigger_cube01"
-                | b"Itemtrigger_cube02"
-                | b"Itemtrigger_cube03"
-                | b"Itemtrigger_cube04"
-                | b"Itemtrigger_pyramid01"
-                | b"Itemtrigger_pyramid02"
-                | b"Itemtrigger_pyramid03"
-                | b"Itemtrigger_pyramid04"
-                | b"Itemtrigger_pyramid05"
-                | b"Itemtrigger_pyramid06"
-                | b"Itemtrigger_pyramid07"
-                | b"Itemtrigger_pyramid08"
-                | b"LeiTicket"
-                | b"RPG_ItemJewelR_004"
-                | b"itemlure"
-                | b"itemreel"
-                | b"note_blue"
-                | b"note_green"
-                | b"note_orange"
-                | b"note_sblue"
+            b"Icon/ExcCoupon_Blue"
+                | b"Icon/ExcCoupon_Green"
+                | b"Icon/ExcCoupon_Red"
+                | b"Icon/Monthly_Speaker"
         ) =>
         {
-            let mut out = Vec::with_capacity(b"Icon/".len() + icon.len());
-            out.extend_from_slice(b"Icon/");
-            out.extend_from_slice(icon);
-            Some(out)
+            Some(icon[b"Icon/".len()..].to_vec())
         }
         // `type = 20` (`10023`, Shashashak Plus / Vút vút cộng) is not routed
         // through `sub_1168E40` by CA.exe's Shop renderer; `fx.idx` ships

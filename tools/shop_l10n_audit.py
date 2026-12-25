@@ -57,10 +57,8 @@ KNOWN_MISSING_DIRECT_ICONS = frozenset({
     # Visible/hidden upstream rows with no direct sprite entry
     (32, 'BombQItem'),
     (32, 'Icon/QuestPetEgg'),
-    (32, 'IconRedJamStone'),
     (32, 'QuestPetEgg'),
     (34, 'Icon/ItemHammer'),
-    (34, 'Icon/ItemHammer16'),
 })
 
 PET_SUFFIX_FIXES = frozenset({'001', '002', '003', '005', '010', '012', '013'})
@@ -83,39 +81,13 @@ SET_CASE_FIXES = {
     'Icon/Set_DecorationIcon': 'Icon/Set_decorationicon',
     'Icon/set_defaulticon': 'Icon/Set_defaulticon',
 }
-TYPE32_ADD_ICON_PREFIX = frozenset({
-    'ItemDIYCoin',
-    'ItemDiamond00',
-    'ItemDiamond01',
-    'ItemDiamond02',
-    'ItemDiamond03',
-    'ItemDice',
-    'ItemQtrigger_Ring',
-    'ItemQtrigger_Violet',
-    'ItemStarSeed',
-    'Item_Stamp',
-    'Itemtrigger_Green',
-    'Itemtrigger_Red',
-    'Itemtrigger_cube01',
-    'Itemtrigger_cube02',
-    'Itemtrigger_cube03',
-    'Itemtrigger_cube04',
-    'Itemtrigger_pyramid01',
-    'Itemtrigger_pyramid02',
-    'Itemtrigger_pyramid03',
-    'Itemtrigger_pyramid04',
-    'Itemtrigger_pyramid05',
-    'Itemtrigger_pyramid06',
-    'Itemtrigger_pyramid07',
-    'Itemtrigger_pyramid08',
-    'LeiTicket',
-    'RPG_ItemJewelR_004',
-    'itemlure',
-    'itemreel',
-    'note_blue',
-    'note_green',
-    'note_orange',
-    'note_sblue',
+# `CA.exe 0x11e02b4 -> 0x1169f20` unconditionally formats `Icon/%s` for `item_type == 32`.
+# Strip redundant `Icon/` prefixes so CA.exe never loads `Icon/Icon/...`.
+TYPE32_STRIP_ICON_PREFIX = frozenset({
+    'Icon/ExcCoupon_Blue',
+    'Icon/ExcCoupon_Green',
+    'Icon/ExcCoupon_Red',
+    'Icon/Monthly_Speaker',
 })
 
 
@@ -130,13 +102,17 @@ def normalize_kr00967_icon(item_type: int, item_id: int, icon: str) -> str:
         return 'Item/ItemPetKey'
     elif item_type == 34 and icon in ('ItemHammer11', 'ItemHammer12'):
         return 'Icon/' + icon
+    elif item_type == 34 and icon == 'Icon/ItemHammer16':
+        return 'Icon/ItemHammer08'
     elif item_type == 15:
         if icon in SPEAKER_CASE_FIXES:
             return SPEAKER_CASE_FIXES[icon]
         if icon in SPEAKER_LINE_FIXES:
             return 'Item/' + icon[len('LineFriends/'):]
-    elif item_type == 32 and icon in TYPE32_ADD_ICON_PREFIX:
-        return 'Icon/' + icon
+    elif item_type == 32 and icon == 'IconRedJamStone':
+        return 'RedJamStone'
+    elif item_type == 32 and icon in TYPE32_STRIP_ICON_PREFIX:
+        return icon[len('Icon/'):]
     elif item_type == 13 and icon == 'Item/LucciBagX50':
         return 'Item/LucciBagx50'
     elif item_type == 20 and icon == 'Item/MotionBlur':
@@ -248,7 +224,7 @@ def check_rust_parity(rust_file: Path) -> list[str]:
     for suf in sorted(PET_SUFFIX_FIXES):
         if f'b"{suf}"' not in src:
             missing.append(f'pet suffix {suf}')
-    for icon in sorted(SPEAKER_LINE_FIXES | TYPE32_ADD_ICON_PREFIX):
+    for icon in sorted(SPEAKER_LINE_FIXES | TYPE32_STRIP_ICON_PREFIX):
         if f'b"{icon}"' not in src:
             missing.append(f'icon literal {icon}')
     for lit in (
@@ -257,6 +233,10 @@ def check_rust_parity(rust_file: Path) -> list[str]:
         'Item/MotionBlur',
         'Item/LucciBagX50',
         'Item/LucciBagx50',
+        'Icon/ItemHammer16',
+        'Icon/ItemHammer08',
+        'IconRedJamStone',
+        'RedJamStone',
         *SPEAKER_CASE_FIXES.keys(),
         *SPEAKER_CASE_FIXES.values(),
         *SET_CASE_FIXES.keys(),
@@ -492,10 +472,12 @@ def audit_shop_and_pet_l10n(
             m = re.search(r'(Pet\d+)', norm_icon)
             if m:
                 pet_nums.add(m.group(1))
+        # `item_type == 32` formats `Icon/%s` inside CA.exe (`0x1169f20`).
+        lookup_icon = f'Icon/{norm_icon}' if r['item_type'] == 32 and norm_icon else norm_icon
         if (
             r['item_type'] in DIRECT_ICON_TYPES
             and norm_icon
-            and norm_icon not in entries
+            and lookup_icon not in entries
             and (r['item_type'], norm_icon) not in KNOWN_MISSING_DIRECT_ICONS
         ):
             broken_direct.add((r['item_type'], norm_icon))
