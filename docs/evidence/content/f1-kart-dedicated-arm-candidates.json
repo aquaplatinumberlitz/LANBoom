@@ -1,0 +1,209 @@
+{
+  "schema": "qa.active-item-candidates.v1",
+  "source": "kr_static",
+  "source_path": "docs/content/census.json",
+  "source_sha256": "cbd5784b47c6b33512f2aa8b126ee6bed01b685cc612b0383409ec9602b0ce8b",
+  "items": {
+    "nitro": {
+      "wire_kind": 153,
+      "use_slot": "0x3C",
+      "pickup_outcome": "reject"
+    },
+    "fuel": {
+      "wire_kind": 154,
+      "use_slot": "0x40",
+      "pickup_outcome": "reject"
+    }
+  },
+  "candidates": [
+    {
+      "map": "Kart02",
+      "family": "Kart",
+      "category": "mission",
+      "placement_items": [
+        "Item/Nitro",
+        "Item/Nitro",
+        "Item/Nitro"
+      ],
+      "drop_items": [],
+      "fixture_lead": "floor_placement",
+      "source": "kr_static",
+      "status": "confirmed",
+      "runtime_ready": false,
+      "missing_oracle": [
+        "acquisition",
+        "activation_input",
+        "effect",
+        "charge_consumption",
+        "peer_view",
+        "round_reset"
+      ]
+    },
+    {
+      "map": "Kart05",
+      "family": "Kart",
+      "category": "mission",
+      "placement_items": [],
+      "drop_items": [
+        {
+          "name": "Item/Nitro",
+          "weight": 1000
+        },
+        {
+          "name": "Item/Fuel",
+          "weight": 1000
+        }
+      ],
+      "fixture_lead": "weighted_drop",
+      "source": "kr_static",
+      "status": "confirmed",
+      "runtime_ready": false,
+      "missing_oracle": [
+        "acquisition",
+        "activation_input",
+        "effect",
+        "charge_consumption",
+        "peer_view",
+        "round_reset"
+      ]
+    },
+    {
+      "map": "Kart06",
+      "family": "Kart",
+      "category": "mission",
+      "placement_items": [],
+      "drop_items": [
+        {
+          "name": "Item/Nitro",
+          "weight": 1000
+        },
+        {
+          "name": "Item/Fuel",
+          "weight": 1000
+        }
+      ],
+      "fixture_lead": "weighted_drop",
+      "source": "kr_static",
+      "status": "confirmed",
+      "runtime_ready": false,
+      "missing_oracle": [
+        "acquisition",
+        "activation_input",
+        "effect",
+        "charge_consumption",
+        "peer_view",
+        "round_reset"
+      ]
+    },
+    {
+      "map": "Kart07",
+      "family": "Kart",
+      "category": "mission",
+      "placement_items": [],
+      "drop_items": [
+        {
+          "name": "Item/Fuel",
+          "weight": 500
+        }
+      ],
+      "fixture_lead": "weighted_drop",
+      "source": "kr_static",
+      "status": "confirmed",
+      "runtime_ready": false,
+      "missing_oracle": [
+        "acquisition",
+        "activation_input",
+        "effect",
+        "charge_consumption",
+        "peer_view",
+        "round_reset"
+      ]
+    },
+    {
+      "map": "Kart14",
+      "family": "Kart",
+      "category": "mission",
+      "placement_items": [
+        "Item/Nitro",
+        "Item/Nitro",
+        "Item/Nitro",
+        "Item/Nitro"
+      ],
+      "drop_items": [
+        {
+          "name": "Item/Nitro",
+          "weight": 500
+        }
+      ],
+      "fixture_lead": "floor_placement",
+      "source": "kr_static",
+      "status": "confirmed",
+      "runtime_ready": false,
+      "missing_oracle": [
+        "acquisition",
+        "activation_input",
+        "effect",
+        "charge_consumption",
+        "peer_view",
+        "round_reset"
+      ]
+    },
+    {
+      "map": "Kart15",
+      "family": "Kart",
+      "category": "mission",
+      "placement_items": [],
+      "drop_items": [
+        {
+          "name": "Item/Nitro",
+          "weight": 1000
+        },
+        {
+          "name": "Item/Fuel",
+          "weight": 1000
+        }
+      ],
+      "fixture_lead": "weighted_drop",
+      "source": "kr_static",
+      "status": "confirmed",
+      "runtime_ready": false,
+      "missing_oracle": [
+        "acquisition",
+        "activation_input",
+        "effect",
+        "charge_consumption",
+        "peer_view",
+        "round_reset"
+      ]
+    },
+    {
+      "map": "Kart16",
+      "family": "Kart",
+      "category": "mission",
+      "placement_items": [],
+      "drop_items": [
+        {
+          "name": "Item/Nitro",
+          "weight": 1000
+        },
+        {
+          "name": "Item/Fuel",
+          "weight": 1000
+        }
+      ],
+      "fixture_lead": "weighted_drop",
+      "source": "kr_static",
+      "status": "confirmed",
+      "runtime_ready": false,
+      "missing_oracle": [
+        "acquisition",
+        "activation_input",
+        "effect",
+        "charge_consumption",
+        "peer_view",
+        "round_reset"
+      ]
+    }
+  ],
+  "limitation": "Static placement/drop metadata identifies candidate maps only. It does not prove acquisition, activation input, effect, charge, peer view, or round reset/relogin semantics."
+}

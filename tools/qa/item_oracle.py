@@ -54,6 +54,63 @@ ACTIVE_ITEM_ORACLE_FIELDS = (
 )
 
 
+def active_item_candidate_maps(census_path="docs/content/census.json"):
+    """List KR map candidates that mention Nitro/Fuel in static census data.
+
+    A map placement or weighted drop is only a fixture lead.  The census does
+    not establish that the current package can grant a dedicated-arm item, nor
+    does it identify the activation input or any gameplay oracle.  Keep those
+    gaps explicit so this helper cannot turn static map metadata into runtime
+    readiness.
+    """
+    path = Path(census_path)
+    raw = path.read_bytes()
+    document = json.loads(raw)
+    maps = document.get("maps") if isinstance(document, dict) else None
+    if not isinstance(maps, list):
+        raise ValueError("KR census has no maps list")
+    candidates = []
+    for row in maps:
+        if not isinstance(row, dict) or row.get("family") != "Kart":
+            continue
+        placements = [
+            name for name in row.get("placements", [])
+            if name in ("Item/Nitro", "Item/Fuel")
+        ]
+        drops = [
+            {"name": name, "weight": weight}
+            for name, weight in row.get("drops", [])
+            if name in ("Item/Nitro", "Item/Fuel") and weight > 0
+        ]
+        if not placements and not drops:
+            continue
+        candidates.append({
+            "map": row.get("name"),
+            "family": row.get("family"),
+            "category": row.get("category"),
+            "placement_items": placements,
+            "drop_items": drops,
+            "fixture_lead": "floor_placement" if placements else "weighted_drop",
+            "source": "kr_static",
+            "status": "confirmed",
+            "runtime_ready": False,
+            "missing_oracle": list(ACTIVE_ITEM_ORACLE_FIELDS),
+        })
+    return {
+        "schema": "qa.active-item-candidates.v1",
+        "source": "kr_static",
+        "source_path": str(path),
+        "source_sha256": hashlib.sha256(raw).hexdigest(),
+        "items": {name: dict(value) for name, value in ACTIVE_ITEM_STATIC.items()},
+        "candidates": candidates,
+        "limitation": (
+            "Static placement/drop metadata identifies candidate maps only. "
+            "It does not prove acquisition, activation input, effect, charge, "
+            "peer view, or round reset/relogin semantics."
+        ),
+    }
+
+
 def active_item_runtime_readiness(spec):
     """Return a fail-closed readiness report for Nitro/Fuel runtime fixtures.
 

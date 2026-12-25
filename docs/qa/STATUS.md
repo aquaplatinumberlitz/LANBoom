@@ -31,6 +31,24 @@ QA hiện hành; raw evidence và lịch sử Git vẫn giữ nguyên. Có **5 I
   pin objective authoritative `C2S 262`/`S2C 93`, cả hai đều vắng. Chưa có
   objective completion, score, winner, timeout hoặc reset.
 
+### Nitro/Fuel static candidate map census · `f1-kart-dedicated-arm-candidates.json` · 25/12/2026
+
+Đã thêm `active_item_candidate_maps()` và regression `tools.test_run_qa` để
+đọc đúng `docs/content/census.json` (SHA-256
+`cbd5784b47c6b33512f2aa8b126ee6bed01b685cc612b0383409ec9602b0ce8b`). Census
+KR tĩnh xác nhận bảy ứng viên: `Kart02` và `Kart14` có placement Nitro trực
+tiếp; `Kart05`, `Kart06`, `Kart15`, `Kart16` có weighted drop Nitro/Fuel;
+`Kart07` có weighted drop Fuel. Report
+`docs/evidence/content/f1-kart-dedicated-arm-candidates.json` ghim từng map,
+item, trọng số và loại fixture lead.
+
+Đây chỉ là lead từ `kr_static` (`status=confirmed` cho metadata map), không
+phải fixture runtime: cả bảy map đều `runtime_ready=false` và còn thiếu
+acquisition, activation input, effect, charge consumption, peer view và
+round reset/relogin oracle. `pickup_outcome=reject` của Nitro `153` và Fuel
+`154` vẫn giữ nguyên; không mở Wine hoặc nâng verdict cho đến khi một trong
+những map này có route cấp item và oracle authoritative được capture/đối chiếu.
+
 ### GE-BUG-005 bounded full-game map-subset fixture and objective probe · `qa1225-f2-wriggle01-build-r11`, `qa1225-f2-wriggle01-objective-r11..r13` · 25/12/2026
 
 Đã tháo blocker đóng gói cụ thể bằng mở rộng QA-only cho `tools/kr_pack_export.py`,

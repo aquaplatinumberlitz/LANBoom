@@ -589,6 +589,27 @@ class RunnerTests(unittest.TestCase):
         }
         self.assertTrue(active_item_runtime_readiness(spec)["runtime_ready"])
 
+    def test_active_item_candidate_maps_are_static_leads_not_runtime_ready(self):
+        from qa.item_oracle import active_item_candidate_maps
+
+        report = active_item_candidate_maps()
+        self.assertEqual(report["schema"], "qa.active-item-candidates.v1")
+        self.assertEqual(
+            [row["map"] for row in report["candidates"]],
+            ["Kart02", "Kart05", "Kart06", "Kart07", "Kart14", "Kart15", "Kart16"],
+        )
+        kart02 = report["candidates"][0]
+        self.assertEqual(kart02["fixture_lead"], "floor_placement")
+        self.assertEqual(kart02["placement_items"], ["Item/Nitro", "Item/Nitro", "Item/Nitro"])
+        kart05 = report["candidates"][1]
+        self.assertEqual(kart05["fixture_lead"], "weighted_drop")
+        self.assertFalse(kart05["runtime_ready"])
+        self.assertEqual(
+            kart05["missing_oracle"],
+            ["acquisition", "activation_input", "effect", "charge_consumption",
+             "peer_view", "round_reset"],
+        )
+
     def test_kart_dedicated_arm_runner_stops_before_clients_without_oracle(self):
         source = (Path(__file__).resolve().parent / "qa" / "wine.py").read_text()
         self.assertIn("active_item_runtime_readiness(active_spec)", source)
