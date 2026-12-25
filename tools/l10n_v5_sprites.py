@@ -692,31 +692,43 @@ def make_season2_badge(reader: PackReader, entry: str, lang: str) -> Image.Image
     w, h = im.size
     n = h // 92
     is_small = ('small' in entry)
-    dx = 1 if is_small else 0  # small (108x92) is big (107x92) shifted +1px right
 
     kr_big_ref = np.asarray(
         reader.load_i16('kr', 'FxStage', 'Lobby/new_bigAIBattleSeason2')[0].crop((0, 3 * 92, 107, 4 * 92)).convert('RGB'),
         dtype=np.float32,
     )
-    loc_card = np.asarray(
-        _load_season2_asset('aibattle_s2_card_vi.png' if lang == 'vi' else 'aibattle_s2_card_en.png').convert('RGB'),
+    loc_pil = _load_season2_asset('aibattle_s2_card_vi.png' if lang == 'vi' else 'aibattle_s2_card_en.png').convert('RGB')
+    loc_card = np.asarray(loc_pil, dtype=np.float32)
+
+    def build_pmask(size_wh: tuple[int, int]) -> np.ndarray:
+        m = Image.new('L', size_wh, 0)
+        d = ImageDraw.Draw(m)
+        if lang == 'vi':
+            pts = [(35, 68), (58, 63), (75, 56), (99, 55), (104, 71), (101, 86), (82, 91), (42, 91), (34, 83)]
+        else:
+            pts = [(27, 68), (52, 63), (74, 56), (99, 55), (104, 72), (101, 86), (82, 91), (34, 91), (25, 82)]
+        d.polygon(pts, fill=255)
+        m = m.filter(ImageFilter.GaussianBlur(0.8))
+        return (np.asarray(m, dtype=np.float32) / 255.0)[..., None]
+
+    # Full-size (107x92) mask for big f0..f8 and small f3 (selected magenta card).
+    pmask_full = build_pmask((107, 92))
+    # Unselected small cards (f0, f1, f2, f4..f7) have the sticker scaled to 89x76 at (14, 8),
+    # and pressed state (f1) shifted (+1, +1) -> (15, 9).
+    sm_nw, sm_nh = 89, 76
+    kr_sm_ref_pil = Image.fromarray(kr_big_ref.astype(np.uint8), 'RGB').resize((sm_nw, sm_nh), Image.LANCZOS)
+    kr_sm_ref = np.asarray(kr_sm_ref_pil, dtype=np.float32)
+    loc_sm_card = np.asarray(loc_pil.resize((sm_nw, sm_nh), Image.LANCZOS), dtype=np.float32)
+    pmask_sm_full = np.asarray(
+        Image.fromarray((pmask_full[..., 0] * 255).astype(np.uint8), 'L').resize((sm_nw, sm_nh), Image.BILINEAR),
         dtype=np.float32,
-    )
+    )[..., None] / 255.0
 
-    # Tight polygon mask covering ONLY the '시즌2' -> 'MÙA 2' / 'SEASON 2' text + its bottom white contour.
-    # Keeps purple monster, red mouth, teal cape, stars, and card borders 100% crisp and KR-native!
-    pmask = Image.new('L', (107, 92), 0)
-    pd = ImageDraw.Draw(pmask)
-    if lang == 'vi':
-        pd.polygon([(35, 68), (58, 63), (75, 56), (99, 55), (104, 71), (101, 86), (82, 91), (42, 91), (34, 83)], fill=255)
-    else:
-        pd.polygon([(27, 68), (52, 63), (74, 56), (99, 55), (104, 72), (101, 86), (82, 91), (34, 91), (25, 82)], fill=255)
-    pmask = pmask.filter(ImageFilter.GaussianBlur(0.8))
-    pmask_arr = (np.asarray(pmask, dtype=np.float32) / 255.0)[..., None]
-
-    # Upper region (above starburst) used to fit exact per-frame color/tint matrix.
-    fit_mask = np.zeros((92, 107), dtype=bool)
-    fit_mask[8:42, 10:98] = True
+    # Full-sticker color-fit mask (stars + blue burst + white border + black outline, excluding '시즌2' letters!)
+    # Fitting over the full sticker palette keeps black razor-sharp black and white razor-sharp white.
+    sticker_fit_sm = np.zeros((sm_nh, sm_nw), dtype=bool)
+    sticker_fit_sm[26:72, 12:86] = True
+    sticker_fit_sm[48:75, 29:85] = False  # exclude '시즌2' text region
 
     for i in range(n):
         y0 = i * 92
@@ -725,46 +737,48 @@ def make_season2_badge(reader: PackReader, entry: str, lang: str) -> Image.Image
         orig_rgb = tile_arr[..., :3]
         orig_a = tile_arr[..., 3]
 
-        # Extract aligned 107x92 view of this frame (dx=1 for small).
-        frame_view = orig_rgb[:, dx:dx + 107]
-
-        # Detect halftone fade-in frames (big f0, f1, f2 have dithered transparency over the sticker).
-        is_dither_frame = (not is_small) and (i in (0, 1))
-        if is_dither_frame:
-            # Measure per-pixel similarity to KR big f3 sticker vs underlying background.
-            # On halftone frames, only swap pixels matching the sticker's solid pixels.
-            diff_to_ref = np.abs(frame_view - kr_big_ref).mean(axis=2, keepdims=True)
-            sticker_weight = np.clip(1.0 - (diff_to_ref - 14.0) / 24.0, 0.0, 1.0)
-            eff_a = pmask_arr * sticker_weight * 0.85
-            patch_rgb = loc_card
+        is_small_unselected = is_small and (i != 3)
+        if is_small_unselected:
+            tx, ty = (15, 9) if i == 1 else (14, 8)
+            view_rgb = orig_rgb[ty:ty + sm_nh, tx:tx + sm_nw]
+            # Fit 3x4 affine color matrix on the full sticker palette (stars/burst/white/black).
+            M = _fit_color_matrix(kr_sm_ref, view_rgb, sticker_fit_sm)
+            patch_rgb = _apply_color_matrix(loc_sm_card, M)
+            eff_a = pmask_sm_full.copy()
+            out_view = np.clip(view_rgb * (1.0 - eff_a) + patch_rgb * eff_a, 0, 255)
+            new_rgb = orig_rgb.copy()
+            new_rgb[ty:ty + sm_nh, tx:tx + sm_nw] = out_view
+            new_a = orig_a.copy()
+            solid = (eff_a[..., 0] > 0.6) & (loc_sm_card.mean(axis=2) > 20)
+            new_a[ty:ty + sm_nh, tx:tx + sm_nw] = np.where(solid, np.maximum(new_a[ty:ty + sm_nh, tx:tx + sm_nw], 255.0), new_a[ty:ty + sm_nh, tx:tx + sm_nw])
         else:
-            # Fit exact 3x4 affine color matrix (handles muted purple, dimmed, and cyan-disabled frames!).
-            if (not is_small and i in (3, 4, 5, 6, 7, 8)) or (is_small and i == 3):
+            dx = 1 if is_small else 0  # small f3 (108x92) is big f3 (107x92) shifted +1px right
+            frame_view = orig_rgb[:, dx:dx + 107]
+            is_dither_frame = (not is_small) and (i in (0, 1))
+            if is_dither_frame:
+                diff_to_ref = np.abs(frame_view - kr_big_ref).mean(axis=2, keepdims=True)
+                sticker_weight = np.clip(1.0 - (diff_to_ref - 14.0) / 24.0, 0.0, 1.0)
+                eff_a = pmask_full * sticker_weight * 0.85
                 patch_rgb = loc_card
             else:
-                M = _fit_color_matrix(kr_big_ref, frame_view, fit_mask)
-                patch_rgb = _apply_color_matrix(loc_card, M)
-            eff_a = pmask_arr.copy()
+                patch_rgb = loc_card
+                eff_a = pmask_full.copy()
+                # Preserve pure-white KR twinkle sparkles on big f6..f8 (exclude color-cycling burst behind letters).
+                if (not is_small) and i >= 6:
+                    lum_f = frame_view.mean(axis=2, keepdims=True)
+                    lum_r = kr_big_ref.mean(axis=2, keepdims=True)
+                    is_white = frame_view.min(axis=2, keepdims=True) > 225.0
+                    sparkle = (lum_f - lum_r > 45.0) & is_white
+                    sparkle[83:, :, :] = False
+                    eff_a = np.where(sparkle, 0.0, eff_a)
 
-            # Preserve pure-white KR twinkle sparkles on big f6..f8 (exclude color-cycling burst behind letters).
-            if (not is_small) and i >= 6:
-                lum_f = frame_view.mean(axis=2, keepdims=True)
-                lum_r = kr_big_ref.mean(axis=2, keepdims=True)
-                is_white = frame_view.min(axis=2, keepdims=True) > 225.0
-                sparkle = (lum_f - lum_r > 45.0) & is_white
-                sparkle[83:, :, :] = False
-                eff_a = np.where(sparkle, 0.0, eff_a)
-
-        # Blend localized text onto aligned frame view, keeping alpha crisp (binary >=128).
-        out_view = np.clip(frame_view * (1.0 - eff_a) + patch_rgb * eff_a, 0, 255)
-        new_rgb = orig_rgb.copy()
-        new_rgb[:, dx:dx + 107] = out_view
-
-        # Restore crisp opaque alpha inside the solid sticker text contour (except halftone fade).
-        new_a = orig_a.copy()
-        if not is_dither_frame:
-            solid = (eff_a[..., 0] > 0.6) & (loc_card.mean(axis=2) > 20)
-            new_a[:, dx:dx + 107] = np.where(solid, np.maximum(new_a[:, dx:dx + 107], 255.0), new_a[:, dx:dx + 107])
+            out_view = np.clip(frame_view * (1.0 - eff_a) + patch_rgb * eff_a, 0, 255)
+            new_rgb = orig_rgb.copy()
+            new_rgb[:, dx:dx + 107] = out_view
+            new_a = orig_a.copy()
+            if not is_dither_frame:
+                solid = (eff_a[..., 0] > 0.6) & (loc_card.mean(axis=2) > 20)
+                new_a[:, dx:dx + 107] = np.where(solid, np.maximum(new_a[:, dx:dx + 107], 255.0), new_a[:, dx:dx + 107])
 
         out_tile = np.concatenate([new_rgb, new_a[..., None]], axis=2).astype(np.uint8)
         im.paste(Image.fromarray(out_tile, 'RGBA'), (0, y0))
