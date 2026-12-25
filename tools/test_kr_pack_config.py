@@ -802,15 +802,48 @@ class ConfigureTests(unittest.TestCase):
         self.assertEqual(got['Village10'][0], 'Làng 10')
         self.assertEqual(got['Factory07'][0], 'Nhà máy 07')
         self.assertEqual(got['Mine00'][0], 'Mỏ 00')
-        self.assertEqual(got['CaJJ_Camp08'][0], 'Trại 08')
-        self.assertEqual(got['Clover01'][0], 'Cỏ bốn lá 01')
-        # Keep non-truncated _COOP_LABELS and fallback ASCII for maps absent from KR fxdynmapinfo.ssd
+        self.assertEqual(got['CaJJ_Camp08'][0], 'Pro Trại 08')
+        self.assertEqual(got['Clover01'][0], 'Cỏ 4 lá 01')
+        # Keep non-truncated _COOP_LABELS and localize maps absent from KR fxdynmapinfo.ssd
         self.assertEqual(got['MonPen01'][0], 'Cánh cụt 1-1')
-        self.assertEqual(got['RetroFactoryN01'][0], 'RetroFactoryN01')
+        self.assertEqual(got['RetroFactoryN01'][0], 'Cổ Máy 01')
+        # Verify ALL 373 entries never split a 2-byte 949x char at the 12-byte room-card clip boundary
+        from l10n_949x import encode as encode_949x
+        all_disp = json.loads((Path(__file__).resolve().parents[1] / 'server' / 'map-names' / 'map_display_names.json').read_text(encoding='utf-8'))
+        self.assertEqual(len(all_disp), 373)
+        for mname, entry in all_disp.items():
+            raw_vi = encode_949x(entry['vi'])
+            if len(raw_vi) > 12:
+                i = 0
+                while i < len(raw_vi):
+                    if raw_vi[i] >= 0x81 and i + 1 < len(raw_vi):
+                        self.assertNotEqual(i, 11, f'{mname} ({entry["vi"]!r}) splits 949x char at byte 12')
+                        i += 2
+                    else:
+                        i += 1
         # No lockout f2=0100 or mid[5]=01 leaked from fxdynmapinfo.ssd
         for name in maps:
             self.assertEqual(got[name][2], b'\x00\x01', f'{name} f2')
             self.assertEqual(got[name][3][4:6], b'\x00\x00', f'{name} mid[4:6]')
+
+        # Also verify English localization via map_display_names.json
+        en_ssd = Path(__file__).resolve().parents[1] / 'server' / 'map-names' / 'fxdynmapinfo.en.ssd'
+        room_en, _ = self.configure(maps, 'full-game', fxdynmapinfo=en_ssd, map_lang='en')
+        table_en, _, _ = blob(self.read_packet(room_en['packets']['table']))
+        at = 2
+        got_en = {}
+        for _ in range(struct.unpack_from('<H', table_en, 0)[0]):
+            at += 5
+            n0 = struct.unpack_from('<I', table_en, at)[0]; s0 = table_en[at + 4:at + 4 + n0].decode('ascii'); at += 4 + n0
+            n1 = struct.unpack_from('<I', table_en, at)[0]; s1 = decode(table_en[at + 4:at + 4 + n1]); at += 4 + n1
+            at += 2
+            n2 = struct.unpack_from('<I', table_en, at)[0]; at += 4 + n2
+            n3 = struct.unpack_from('<I', table_en, at)[0]; at += 4 + n3
+            at += 16
+            got_en[s0] = s1
+        self.assertEqual(got_en['RetroFactoryN01'], 'Retro Factory 01')
+        self.assertEqual(got_en['CaJJ_Camp08'], 'Pro Camp 08')
+        self.assertEqual(got_en['MonPen01'], 'Penguin 01-1')
 
 
 if __name__ == '__main__':

@@ -490,6 +490,16 @@ def _f3_inputs(cache, maps):
     return choices, chars
 
 
+def _load_map_display_names(fxdynmapinfo):
+    if fxdynmapinfo is None:
+        return {}
+    cand = Path(fxdynmapinfo).with_name('map_display_names.json')
+    if not cand.is_file():
+        return {}
+    data = json.loads(cand.read_text(encoding='utf-8'))
+    return {str(k).lower(): v for k, v in data.items() if isinstance(v, dict)}
+
+
 def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allow_class_c=False,
               coop_room_mode: int | None = None,
               allow_coop_single_team_start: bool | None = None,
@@ -588,6 +598,7 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
         floors[original_name(choice['packets']['start'])] = load(choice['packets']['floor'])[1]
 
     fxdyn_by_name = _load_fxdynmapinfo(fxdynmapinfo) if scope == 'full-game' else {}
+    display_by_name = _load_map_display_names(fxdynmapinfo) if scope == 'full-game' else {}
     rows, alias_rows, choices, floor_kinds = [], [], [], set()
     concrete_meta = []
     present_gt1 = set()
@@ -612,10 +623,15 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
             raise ValueError('Tên map không khớp cache')
         if scope == 'full-game':
             meta = fxdyn_by_name.get(name.lower())
+            disp = display_by_name.get(name.lower())
+            disp_text = disp.get('vi' if map_lang == 'vi' else 'en') if disp else None
             theme, img, gt, tail = _infer_family_meta(name)
             f2 = b'\x01\x01'
             mid = b'\xff\xff\xff\x00\x00\x00\x0b' if name in _PVE_MONSTER_COOP_MAPS else b'\xff\xff\xff\x00\x00\x00\x00'
-            if name in _COOP_LABELS:
+            if disp_text:
+                from l10n_949x import encode as encode_label
+                s1 = encode_label(disp_text)
+            elif name in _COOP_LABELS:
                 s1 = _coop_label(name, short, map_lang)
             elif meta is not None and meta['s1']:
                 s1 = meta['s1']
@@ -646,7 +662,7 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
                 # unset. Normalize `f2 = b'\x00\x01'`, `mid[4:6] = b'\x00\x00'`, and
                 # `gt = b'\x00\xa0'` so all 17 B2 maps stay selectable in `CÀI ĐẶT MAP`
                 # (`CHỌN MAP`), while preserving localized `s1` when available.
-                if meta is None or not meta['s1']:
+                if not disp_text and (meta is None or not meta['s1']):
                     s1 = short
                 f2 = b'\x00\x01'
                 mid = mid[:4] + b'\x00\x00' + mid[6:7]

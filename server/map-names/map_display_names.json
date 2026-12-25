@@ -1,0 +1,1494 @@
+{
+  "Aqua01": {
+    "vi": "Thủy cung 01",
+    "en": "Aqua 01"
+  },
+  "Aqua02": {
+    "vi": "Thủy cung 02",
+    "en": "Aqua 02"
+  },
+  "Aqua03": {
+    "vi": "Thủy cung 03",
+    "en": "Aqua 03"
+  },
+  "Aqua04": {
+    "vi": "Thủy cung 04",
+    "en": "Aqua 04"
+  },
+  "Aqua05": {
+    "vi": "Thủy cung 05",
+    "en": "Aqua 05"
+  },
+  "Aqua06": {
+    "vi": "Thủy cung 06",
+    "en": "Aqua 06"
+  },
+  "Aqua07": {
+    "vi": "Thủy cung 07",
+    "en": "Aqua 07"
+  },
+  "Aqua08": {
+    "vi": "Thủy cung 08",
+    "en": "Aqua 08"
+  },
+  "Aqua09": {
+    "vi": "Thủy cung 09",
+    "en": "Aqua 09"
+  },
+  "BSBigCamp08": {
+    "vi": "Lớn: Trại 08",
+    "en": "Big: Camp 08"
+  },
+  "BSBigPatrit14": {
+    "vi": "Lớn: Pháo đài 14",
+    "en": "Big: Pirate 14"
+  },
+  "BSBigVillage10": {
+    "vi": "Lớn: Làng 10",
+    "en": "Big: Village 10"
+  },
+  "BSSmallCamp08": {
+    "vi": "Nhỏ: Trại 08",
+    "en": "Small: Camp 08"
+  },
+  "BSSmallPatrit14": {
+    "vi": "Nhỏ: Pháo đài 14",
+    "en": "Small: Pirate 14"
+  },
+  "BSSmallVillage10": {
+    "vi": "Nhỏ: Làng 10",
+    "en": "Small: Village 10"
+  },
+  "Baseball03": {
+    "vi": "Bóng chày 03",
+    "en": "Baseball 03"
+  },
+  "Bula00": {
+    "vi": "Bula 00",
+    "en": "Bula 00"
+  },
+  "CAPong01": {
+    "vi": "Bóng bàn 01",
+    "en": "Boom Pong 01"
+  },
+  "CAhero01": {
+    "vi": "Anh hùng 01",
+    "en": "Boom Hero 01"
+  },
+  "CaJJ_CAPong01": {
+    "vi": "Pro Pong 01",
+    "en": "Pro Boom Pong 01"
+  },
+  "CaJJ_CAPong02": {
+    "vi": "Pro Pong 02",
+    "en": "Pro Boom Pong 02"
+  },
+  "CaJJ_CAPong03": {
+    "vi": "Pro Pong 03",
+    "en": "Pro Boom Pong 03"
+  },
+  "CaJJ_CAPong04": {
+    "vi": "Pro Pong 04",
+    "en": "Pro Boom Pong 04"
+  },
+  "CaJJ_CAPong05": {
+    "vi": "Pro Pong 05",
+    "en": "Pro Boom Pong 05"
+  },
+  "CaJJ_Camp08": {
+    "vi": "Pro Trại 08",
+    "en": "Pro Camp 08"
+  },
+  "CaJJ_Clover01": {
+    "vi": "Pro Cỏ lá 01",
+    "en": "Pro Clover 01"
+  },
+  "CaJJ_Clover02": {
+    "vi": "Pro Cỏ lá 02",
+    "en": "Pro Clover 02"
+  },
+  "CaJJ_Clover03": {
+    "vi": "Pro Cỏ lá 03",
+    "en": "Pro Clover 03"
+  },
+  "CaJJ_Clover04": {
+    "vi": "Pro Cỏ lá 04",
+    "en": "Pro Clover 04"
+  },
+  "CaJJ_Clover05": {
+    "vi": "Pro Cỏ lá 05",
+    "en": "Pro Clover 05"
+  },
+  "CaJJ_Factory07": {
+    "vi": "Pro Nhà máy 07",
+    "en": "Pro Factory 07"
+  },
+  "CaJJ_Forest07": {
+    "vi": "Pro Rừng 07",
+    "en": "Pro Forest 07"
+  },
+  "CaJJ_Ocean24": {
+    "vi": "Pro Biển 24",
+    "en": "Pro Ocean 24"
+  },
+  "CaJJ_Patrit14": {
+    "vi": "Pro Pháo đài 14",
+    "en": "Pro Pirate 14"
+  },
+  "CaJJ_RetroCamp08": {
+    "vi": "Pro Cổ Trại 08",
+    "en": "Pro Ret Camp 08"
+  },
+  "CaJJ_RetroFactory07": {
+    "vi": "Pro C.Máy 07",
+    "en": "Pro Ret Factory 07"
+  },
+  "CaJJ_RetroForest07": {
+    "vi": "Pro Cổ Rừng 07",
+    "en": "Pro Ret Forest 07"
+  },
+  "CaJJ_RetroPatrit14": {
+    "vi": "Pro Cổ P.Đài 14",
+    "en": "Pro Ret Pirate 14"
+  },
+  "CaJJ_RetroVillage10": {
+    "vi": "Pro Cổ Làng 10",
+    "en": "Pro Ret Village 10"
+  },
+  "CaJJ_Space02": {
+    "vi": "Đấu tàu vũ trụ",
+    "en": "Pro Ship Battle"
+  },
+  "CaJJ_Space08": {
+    "vi": "Pro Vũ trụ 08",
+    "en": "Pro Space 08"
+  },
+  "CaJJ_Tomb12": {
+    "vi": "Pro Mộ 12",
+    "en": "Pro Tomb 12"
+  },
+  "CaJJ_Village10": {
+    "vi": "Pro Làng 10",
+    "en": "Pro Village 10"
+  },
+  "CaJJ_Wriggle01": {
+    "vi": "Pro Sâu 01",
+    "en": "Pro Wriggle 01"
+  },
+  "CaJJ_Wriggle02": {
+    "vi": "Pro Sâu 02",
+    "en": "Pro Wriggle 02"
+  },
+  "CaJJ_Wriggle03": {
+    "vi": "Pro Sâu 03",
+    "en": "Pro Wriggle 03"
+  },
+  "CaJJ_Wriggle04": {
+    "vi": "Pro Sâu 04",
+    "en": "Pro Wriggle 04"
+  },
+  "CaJJ_Wriggle05": {
+    "vi": "Pro Sâu 05",
+    "en": "Pro Wriggle 05"
+  },
+  "CaJJ_Wriggle06": {
+    "vi": "Pro Sâu 06",
+    "en": "Pro Wriggle 06"
+  },
+  "CaJJ_Wriggle07": {
+    "vi": "Pro Sâu 07",
+    "en": "Pro Wriggle 07"
+  },
+  "Camp01": {
+    "vi": "Trại 01",
+    "en": "Camp 01"
+  },
+  "Camp02": {
+    "vi": "Trại 02",
+    "en": "Camp 02"
+  },
+  "Camp04": {
+    "vi": "Trại 04",
+    "en": "Camp 04"
+  },
+  "Camp05": {
+    "vi": "Trại 05",
+    "en": "Camp 05"
+  },
+  "Camp07": {
+    "vi": "Trại 07",
+    "en": "Camp 07"
+  },
+  "Camp08": {
+    "vi": "Trại 08",
+    "en": "Camp 08"
+  },
+  "Camp12": {
+    "vi": "Trại 12",
+    "en": "Camp 12"
+  },
+  "Camp13": {
+    "vi": "Trại 13",
+    "en": "Camp 13"
+  },
+  "Camp14": {
+    "vi": "Trại 14",
+    "en": "Camp 14"
+  },
+  "Camp15": {
+    "vi": "Trại 15",
+    "en": "Camp 15"
+  },
+  "Camp16": {
+    "vi": "Trại 16",
+    "en": "Camp 16"
+  },
+  "Camp17": {
+    "vi": "Trại 17",
+    "en": "Camp 17"
+  },
+  "Camp18": {
+    "vi": "Trại 18",
+    "en": "Camp 18"
+  },
+  "Cemetery01": {
+    "vi": "Nghĩa trang 01",
+    "en": "Cemetery 01"
+  },
+  "Cemetery02": {
+    "vi": "Nghĩa trang 02",
+    "en": "Cemetery 02"
+  },
+  "Cemetery04": {
+    "vi": "Nghĩa trang 04",
+    "en": "Cemetery 04"
+  },
+  "Cemetery05": {
+    "vi": "Nghĩa trang 05",
+    "en": "Cemetery 05"
+  },
+  "Cemetery19": {
+    "vi": "Nghĩa trang 06",
+    "en": "Cemetery 06"
+  },
+  "Cemetery20": {
+    "vi": "Nghĩa trang 07",
+    "en": "Cemetery 07"
+  },
+  "Cemetery21": {
+    "vi": "Nghĩa trang 08",
+    "en": "Cemetery 08"
+  },
+  "Clover01": {
+    "vi": "Cỏ 4 lá 01",
+    "en": "Clover 01"
+  },
+  "Coloring01": {
+    "vi": "Tô màu 01",
+    "en": "Coloring 01"
+  },
+  "Cookie01": {
+    "vi": "Bánh quy 01",
+    "en": "Cookie 01"
+  },
+  "Cookie02": {
+    "vi": "Bánh quy 02",
+    "en": "Cookie 02"
+  },
+  "Cookie03": {
+    "vi": "Bánh quy 03",
+    "en": "Cookie 03"
+  },
+  "Cookie04": {
+    "vi": "Bánh quy 04",
+    "en": "Cookie 04"
+  },
+  "Cookie05": {
+    "vi": "Bánh quy 05",
+    "en": "Cookie 05"
+  },
+  "Cookie06": {
+    "vi": "Bánh quy 06",
+    "en": "Cookie 06"
+  },
+  "Cookie07": {
+    "vi": "Bánh quy 07",
+    "en": "Cookie 07"
+  },
+  "Desert00": {
+    "vi": "Sa mạc 00",
+    "en": "Desert 00"
+  },
+  "Desert03": {
+    "vi": "Sa mạc 03",
+    "en": "Desert 03"
+  },
+  "Desert04": {
+    "vi": "Sa mạc 04",
+    "en": "Desert 04"
+  },
+  "Desert05": {
+    "vi": "Sa mạc 05",
+    "en": "Desert 05"
+  },
+  "Desert06": {
+    "vi": "Sa mạc 06",
+    "en": "Desert 06"
+  },
+  "Desert07": {
+    "vi": "Sa mạc 07",
+    "en": "Desert 07"
+  },
+  "Desert14": {
+    "vi": "Sa mạc 08",
+    "en": "Desert 08"
+  },
+  "EventCamp00": {
+    "vi": "SK Trại 00",
+    "en": "Ev. Camp 00"
+  },
+  "EventFactory00": {
+    "vi": "SK Nhà máy 00",
+    "en": "Ev. Factory 00"
+  },
+  "EventForest00": {
+    "vi": "SK Rừng 00",
+    "en": "Ev. Forest 00"
+  },
+  "EventOcean00": {
+    "vi": "SK Biển 00",
+    "en": "Ev. Ocean 00"
+  },
+  "EventPatrit00": {
+    "vi": "SK P.Đài 00",
+    "en": "Ev. Pirate 00"
+  },
+  "ExBula01": {
+    "vi": "Bula CT 01",
+    "en": "Sup. Bula 01"
+  },
+  "ExBula02": {
+    "vi": "Bula CT 02",
+    "en": "Sup. Bula 02"
+  },
+  "ExCamp01": {
+    "vi": "Trại CT 01",
+    "en": "Sup. Camp 01"
+  },
+  "ExCamp02": {
+    "vi": "Trại CT 02",
+    "en": "Sup. Camp 02"
+  },
+  "ExFactory01": {
+    "vi": "Nhà máy CT 01",
+    "en": "Sup. Factory 01"
+  },
+  "ExFactory02": {
+    "vi": "Nhà máy CT 02",
+    "en": "Sup. Factory 02"
+  },
+  "ExForest01": {
+    "vi": "Rừng CT 01",
+    "en": "Sup. Forest 01"
+  },
+  "ExPatrit01": {
+    "vi": "Pháo đài CT 01",
+    "en": "Sup. Pirate 01"
+  },
+  "ExPatrit02": {
+    "vi": "Pháo đài CT 02",
+    "en": "Sup. Pirate 02"
+  },
+  "ExTomb01": {
+    "vi": "Lăng mộ CT 01",
+    "en": "Sup. Tomb 01"
+  },
+  "ExTomb02": {
+    "vi": "Lăng mộ CT 02",
+    "en": "Sup. Tomb 02"
+  },
+  "ExVillage01": {
+    "vi": "Làng CT 01",
+    "en": "Sup. Village 01"
+  },
+  "ExVillage02": {
+    "vi": "Làng CT 02",
+    "en": "Sup. Village 02"
+  },
+  "Factory00": {
+    "vi": "Nhà máy 00",
+    "en": "Factory 00"
+  },
+  "Factory07": {
+    "vi": "Nhà máy 07",
+    "en": "Factory 07"
+  },
+  "Factory10": {
+    "vi": "Nhà máy 10",
+    "en": "Factory 10"
+  },
+  "Factory11": {
+    "vi": "Nhà máy 11",
+    "en": "Factory 11"
+  },
+  "Factory19": {
+    "vi": "Nhà máy 12",
+    "en": "Factory 12"
+  },
+  "Factory22": {
+    "vi": "Nhà máy 22",
+    "en": "Factory 22"
+  },
+  "Factory23": {
+    "vi": "Nhà máy 23",
+    "en": "Factory 23"
+  },
+  "Fm_AIBtlDesert05": {
+    "vi": "AI Sa mạc 05",
+    "en": "AI Desert 05"
+  },
+  "Fm_AIBtlForest24": {
+    "vi": "AI Rừng 24",
+    "en": "AI Forest 24"
+  },
+  "Fm_AIBtlPatrit14": {
+    "vi": "AI P.Đài 14",
+    "en": "AI Pirate 14"
+  },
+  "Fm_AIBtlTomb22": {
+    "vi": "AI Lăng mộ 22",
+    "en": "AI Tomb 22"
+  },
+  "Fm_CAPong01": {
+    "vi": "SK Bóng bàn 01",
+    "en": "Ev. Boom Pong 01"
+  },
+  "Fm_CAPong02": {
+    "vi": "SK Bóng bàn 02",
+    "en": "Ev. Boom Pong 02"
+  },
+  "Fm_CAPong03": {
+    "vi": "SK Bóng bàn 03",
+    "en": "Ev. Boom Pong 03"
+  },
+  "Fm_Camp08": {
+    "vi": "SK Trại 08",
+    "en": "Ev. Camp 08"
+  },
+  "Fm_Coloring03": {
+    "vi": "SK Tô màu 03",
+    "en": "Ev. Coloring 03"
+  },
+  "Fm_Patrit14": {
+    "vi": "SK P.Đài 14",
+    "en": "Ev. Pirate 14"
+  },
+  "Fm_RescueET01": {
+    "vi": "SK Cứu ET 01",
+    "en": "Ev. Rescue ET 01"
+  },
+  "Fm_RescueET02": {
+    "vi": "SK Cứu ET 02",
+    "en": "Ev. Rescue ET 02"
+  },
+  "Fm_RescueET03": {
+    "vi": "SK Cứu ET 03",
+    "en": "Ev. Rescue ET 03"
+  },
+  "Fm_Space01": {
+    "vi": "Andromeda (SK)",
+    "en": "Andromeda (Ev)"
+  },
+  "Fm_Space02": {
+    "vi": "SK tàu vũ trụ",
+    "en": "Ev. Ship Battle"
+  },
+  "Fm_Tomb22": {
+    "vi": "SK Lăng mộ 22",
+    "en": "Ev. Tomb 22"
+  },
+  "Fm_Village10": {
+    "vi": "SK Làng 10",
+    "en": "Ev. Village 10"
+  },
+  "Fm_Wriggle02": {
+    "vi": "SK Sâu 02",
+    "en": "Ev. Wriggle 02"
+  },
+  "Fm_Wriggle04": {
+    "vi": "SK Sâu 04",
+    "en": "Ev. Wriggle 04"
+  },
+  "Forest02": {
+    "vi": "Rừng 02",
+    "en": "Forest 02"
+  },
+  "Forest07": {
+    "vi": "Rừng 07",
+    "en": "Forest 07"
+  },
+  "Forest12": {
+    "vi": "Rừng 12",
+    "en": "Forest 12"
+  },
+  "Forest14": {
+    "vi": "Rừng 14",
+    "en": "Forest 14"
+  },
+  "Forest18": {
+    "vi": "Rừng 15",
+    "en": "Forest 15"
+  },
+  "Forest20": {
+    "vi": "Rừng 20",
+    "en": "Forest 20"
+  },
+  "Forest22": {
+    "vi": "Rừng 22",
+    "en": "Forest 22"
+  },
+  "Forest23": {
+    "vi": "Rừng 23",
+    "en": "Forest 23"
+  },
+  "Forest24": {
+    "vi": "Rừng 24",
+    "en": "Forest 24"
+  },
+  "Forest25": {
+    "vi": "Rừng 25",
+    "en": "Forest 25"
+  },
+  "Forest26": {
+    "vi": "Rừng 26",
+    "en": "Forest 26"
+  },
+  "Forest27": {
+    "vi": "Rừng 27",
+    "en": "Forest 27"
+  },
+  "Gumiho01": {
+    "vi": "Hồ ly 01",
+    "en": "Gumiho 01"
+  },
+  "Hamster01": {
+    "vi": "Hamster 01",
+    "en": "Hamster 01"
+  },
+  "Hdn_Alche_Aqua": {
+    "vi": "Ẩn: Thủy cung",
+    "en": "Hid: Aqua"
+  },
+  "Hdn_Alche_Cam": {
+    "vi": "Ẩn: Trại",
+    "en": "Hid: Camp"
+  },
+  "Hdn_Alche_Ceme": {
+    "vi": "Ẩn: Nghĩa địa",
+    "en": "Hid: Cemetery"
+  },
+  "Hdn_Alche_Fac": {
+    "vi": "Ẩn: N.Máy",
+    "en": "Hid: Factory"
+  },
+  "Hdn_Alche_Rab": {
+    "vi": "Ẩn: Thỏ",
+    "en": "Hid: Bunny"
+  },
+  "Hdn_Alice01": {
+    "vi": "Ẩn: Alice 01",
+    "en": "Hid: Alice 01"
+  },
+  "Hdn_BlackLucy07": {
+    "vi": "Ẩn: Hắc Lucy",
+    "en": "Hid: Black Lucy"
+  },
+  "Hdn_Caffe01": {
+    "vi": "Ẩn: Cafe 01",
+    "en": "Hid: Cafe 01"
+  },
+  "Hdn_Camp17": {
+    "vi": "Ẩn: Trại 17",
+    "en": "Hid: Camp 17"
+  },
+  "Hdn_Clover04": {
+    "vi": "Ẩn: Cỏ 4 lá 04",
+    "en": "Hid: Clover 04"
+  },
+  "Hdn_DarkCastle01": {
+    "vi": "Ẩn: Lâu đài tối",
+    "en": "Hid: Dark Castle"
+  },
+  "Hdn_Factory22": {
+    "vi": "Ẩn: N.Máy 22",
+    "en": "Hid: Factory 22"
+  },
+  "Hdn_Ice15": {
+    "vi": "Ẩn: Băng 15",
+    "en": "Hid: Ice 15"
+  },
+  "Hdn_Mine01": {
+    "vi": "Ẩn: Mỏ 01",
+    "en": "Hid: Mine 01"
+  },
+  "Hdn_Mine02": {
+    "vi": "Ẩn: Mỏ 02",
+    "en": "Hid: Mine 02"
+  },
+  "Hdn_Ocean25": {
+    "vi": "Ẩn: Biển 25",
+    "en": "Hid: Ocean 25"
+  },
+  "Hdn_Patrit20": {
+    "vi": "Ẩn: P.Đài 20",
+    "en": "Hid: Pirate 20"
+  },
+  "Hdn_Patrit23": {
+    "vi": "Ẩn: P.Đài 23",
+    "en": "Hid: Pirate 23"
+  },
+  "Hdn_R_Camp08": {
+    "vi": "Ẩn: Trại 08",
+    "en": "Hid: Camp 08"
+  },
+  "Hdn_R_Factory07": {
+    "vi": "Ẩn: N.Máy 07",
+    "en": "Hid: Factory 07"
+  },
+  "Hdn_R_Forest07": {
+    "vi": "Ẩn: Rừng 07",
+    "en": "Hid: Forest 07"
+  },
+  "Hdn_R_Patrit14": {
+    "vi": "Ẩn: P.Đài 14",
+    "en": "Hid: Pirate 14"
+  },
+  "Hdn_R_Village10": {
+    "vi": "Ẩn: Làng 10",
+    "en": "Hid: Village 10"
+  },
+  "Hdn_Smash01": {
+    "vi": "Ẩn: Smash 01",
+    "en": "Hid: Smash 01"
+  },
+  "Hdn_Square01": {
+    "vi": "Ẩn: Quảng trường",
+    "en": "Hid: Square 01"
+  },
+  "Hdn_Tomb02": {
+    "vi": "Ẩn: Lăng mộ 02",
+    "en": "Hid: Tomb 02"
+  },
+  "Hdn_Village09": {
+    "vi": "Ẩn: Làng 09",
+    "en": "Hid: Village 09"
+  },
+  "Hdn_Wriggle02": {
+    "vi": "Ẩn: Sâu 02",
+    "en": "Hid: Wriggle 02"
+  },
+  "Hidden13": {
+    "vi": "Quái ĐB 04-1",
+    "en": "Sp. Mon 04-1"
+  },
+  "Hidden14": {
+    "vi": "Quái ĐB 04-2",
+    "en": "Sp. Mon 04-2"
+  },
+  "Hidden15": {
+    "vi": "Quái ĐB 04-3",
+    "en": "Sp. Mon 04-3"
+  },
+  "Hidden19": {
+    "vi": "Quái ĐB 06-1",
+    "en": "Sp. Mon 06-1"
+  },
+  "Hidden20": {
+    "vi": "Quái ĐB 06-2",
+    "en": "Sp. Mon 06-2"
+  },
+  "Hidden21": {
+    "vi": "Quái ĐB 06-3",
+    "en": "Sp. Mon 06-3"
+  },
+  "HiddenCatchTest00": {
+    "vi": "Tìm điểm khác",
+    "en": "Spot the Diff"
+  },
+  "Ice00": {
+    "vi": "Băng 00",
+    "en": "Ice 00"
+  },
+  "Ice01": {
+    "vi": "Băng 01",
+    "en": "Ice 01"
+  },
+  "Ice06": {
+    "vi": "Băng 06",
+    "en": "Ice 06"
+  },
+  "Ice07": {
+    "vi": "Băng 07",
+    "en": "Ice 07"
+  },
+  "Ice14": {
+    "vi": "Băng 14",
+    "en": "Ice 14"
+  },
+  "Ice15": {
+    "vi": "Băng 15",
+    "en": "Ice 15"
+  },
+  "Ice16": {
+    "vi": "Băng 16",
+    "en": "Ice 16"
+  },
+  "Island01": {
+    "vi": "Đảo 01",
+    "en": "Island 01"
+  },
+  "Island02": {
+    "vi": "Đảo 02",
+    "en": "Island 02"
+  },
+  "Island03": {
+    "vi": "Đảo 03",
+    "en": "Island 03"
+  },
+  "Island04": {
+    "vi": "Đảo 04",
+    "en": "Island 04"
+  },
+  "Island05": {
+    "vi": "Đảo 05",
+    "en": "Island 05"
+  },
+  "Island06": {
+    "vi": "Đảo 06",
+    "en": "Island 06"
+  },
+  "Island07": {
+    "vi": "Đảo 07",
+    "en": "Island 07"
+  },
+  "Island08": {
+    "vi": "Đảo 08",
+    "en": "Island 08"
+  },
+  "Island09": {
+    "vi": "Đảo 09",
+    "en": "Island 09"
+  },
+  "Island10": {
+    "vi": "Đảo 10",
+    "en": "Island 10"
+  },
+  "Island11": {
+    "vi": "Đảo 11",
+    "en": "Island 11"
+  },
+  "Island12": {
+    "vi": "Đảo 12",
+    "en": "Island 12"
+  },
+  "Island13": {
+    "vi": "Đảo 13",
+    "en": "Island 13"
+  },
+  "Island14": {
+    "vi": "Đảo 14",
+    "en": "Island 14"
+  },
+  "Island15": {
+    "vi": "Đảo 15",
+    "en": "Island 15"
+  },
+  "Kfg02": {
+    "vi": "Tiệm gà 02",
+    "en": "KFG 02"
+  },
+  "Kfg03": {
+    "vi": "Tiệm gà 03",
+    "en": "KFG 03"
+  },
+  "Kfg04": {
+    "vi": "Tiệm gà 04",
+    "en": "KFG 04"
+  },
+  "LJ_Camp08": {
+    "vi": "Giải Trại 08",
+    "en": "LJ Camp 08"
+  },
+  "LJ_Factory07": {
+    "vi": "Giải Nhà máy 07",
+    "en": "LJ Factory 07"
+  },
+  "LJ_Forest07": {
+    "vi": "Giải Rừng 07",
+    "en": "LJ Forest 07"
+  },
+  "LJ_Patrit14": {
+    "vi": "Giải Pháo đài 14",
+    "en": "LJ Pirate 14"
+  },
+  "LJ_Tomb12": {
+    "vi": "Giải Lăng mộ 12",
+    "en": "LJ Tomb 12"
+  },
+  "LJ_Village10": {
+    "vi": "Giải Làng 10",
+    "en": "LJ Village 10"
+  },
+  "LovelyRoom01": {
+    "vi": "Phòng xinh 01",
+    "en": "Lovely Rm 01"
+  },
+  "LovelyRoom02": {
+    "vi": "Phòng xinh 02",
+    "en": "Lovely Rm 02"
+  },
+  "LovelyRoom03": {
+    "vi": "Phòng xinh 03",
+    "en": "Lovely Rm 03"
+  },
+  "LovelyRoom04": {
+    "vi": "Phòng xinh 04",
+    "en": "Lovely Rm 04"
+  },
+  "LovelyRoom05": {
+    "vi": "Phòng xinh 05",
+    "en": "Lovely Rm 05"
+  },
+  "LovelyRoom06": {
+    "vi": "Phòng xinh 06",
+    "en": "Lovely Rm 06"
+  },
+  "LovelyRoom07": {
+    "vi": "Phòng xinh 07",
+    "en": "Lovely Rm 07"
+  },
+  "LovelyRoom08": {
+    "vi": "Phòng xinh 08",
+    "en": "Lovely Rm 08"
+  },
+  "LovelyRoom09": {
+    "vi": "Phòng xinh 09",
+    "en": "Lovely Rm 09"
+  },
+  "LovelyRoom10": {
+    "vi": "Phòng xinh 10",
+    "en": "Lovely Rm 10"
+  },
+  "Mine00": {
+    "vi": "Mỏ 00",
+    "en": "Mine 00"
+  },
+  "Mine01": {
+    "vi": "Mỏ 01",
+    "en": "Mine 01"
+  },
+  "Mine02": {
+    "vi": "Mỏ 02",
+    "en": "Mine 02"
+  },
+  "Mine05": {
+    "vi": "Mỏ 05",
+    "en": "Mine 05"
+  },
+  "Mine06": {
+    "vi": "Mỏ 06",
+    "en": "Mine 06"
+  },
+  "Mine21": {
+    "vi": "Mỏ 07",
+    "en": "Mine 07"
+  },
+  "Mine22": {
+    "vi": "Mỏ 08",
+    "en": "Mine 08"
+  },
+  "MonGolem01": {
+    "vi": "Golem 01-1",
+    "en": "Golem 01-1"
+  },
+  "MonPen01": {
+    "vi": "Cánh cụt 1-1",
+    "en": "Penguin 01-1"
+  },
+  "MonSeal01": {
+    "vi": "Hải cẩu 01-1",
+    "en": "Seal 01-1"
+  },
+  "MonSnowBear07": {
+    "vi": "Tuyết 03-1",
+    "en": "Snow Bear 03-1"
+  },
+  "MonTurtle01": {
+    "vi": "Đấu Rùa",
+    "en": "Turtle Clash"
+  },
+  "MonWarsBBR": {
+    "vi": "Đấu Quái",
+    "en": "Monster Wars"
+  },
+  "NL_Camp08": {
+    "vi": "CL Trại 08",
+    "en": "NL Camp 08"
+  },
+  "NL_Factory07": {
+    "vi": "CL Nhà máy 07",
+    "en": "NL Factory 07"
+  },
+  "NL_Forest07": {
+    "vi": "CL Rừng 07",
+    "en": "NL Forest 07"
+  },
+  "NL_Patrit14": {
+    "vi": "CL P.Đài 14",
+    "en": "NL Pirate 14"
+  },
+  "NL_Tomb12": {
+    "vi": "CL Lăng mộ 12",
+    "en": "NL Tomb 12"
+  },
+  "NL_Village10": {
+    "vi": "CL Làng 10",
+    "en": "NL Village 10"
+  },
+  "NXCL_Aqua01": {
+    "vi": "NX Thủy cung 01",
+    "en": "NX Aqua 01"
+  },
+  "NXCL_Camp08": {
+    "vi": "NX Trại 08",
+    "en": "NX Camp 08"
+  },
+  "NXCL_Cookie02": {
+    "vi": "NX Bánh quy 02",
+    "en": "NX Cookie 02"
+  },
+  "NXCL_Desert00": {
+    "vi": "NX Sa mạc 00",
+    "en": "NX Desert 00"
+  },
+  "NXCL_Factory07": {
+    "vi": "NX Nhà máy 07",
+    "en": "NX Factory 07"
+  },
+  "NXCL_Forest07": {
+    "vi": "NX Rừng 07",
+    "en": "NX Forest 07"
+  },
+  "NXCL_Ice13": {
+    "vi": "NX Băng 13",
+    "en": "NX Ice 13"
+  },
+  "NXCL_Mine01": {
+    "vi": "NX Mỏ 01",
+    "en": "NX Mine 01"
+  },
+  "NXCL_Ocean02": {
+    "vi": "NX Biển 02",
+    "en": "NX Ocean 02"
+  },
+  "NXCL_PangLand15": {
+    "vi": "NX PangLand 15",
+    "en": "NX PangLand 15"
+  },
+  "NXCL_Patrit14": {
+    "vi": "NX P.Đài 14",
+    "en": "NX Pirate 14"
+  },
+  "NXCL_Tomb12": {
+    "vi": "NX Lăng mộ 12",
+    "en": "NX Tomb 12"
+  },
+  "NXCL_Village10": {
+    "vi": "NX Làng 10",
+    "en": "NX Village 10"
+  },
+  "NoviceFactory07": {
+    "vi": "Nhà máy TT 07",
+    "en": "Beg. Factory 07"
+  },
+  "NoviceForest07": {
+    "vi": "Rừng TT 07",
+    "en": "Beg. Forest 07"
+  },
+  "NoviceMine21": {
+    "vi": "Mỏ TT 21",
+    "en": "Beg. Mine 21"
+  },
+  "NovicePatrit14": {
+    "vi": "Pháo đài TT 14",
+    "en": "Beg. Pirate 14"
+  },
+  "NoviceVillage10": {
+    "vi": "Làng TT 10",
+    "en": "Beg. Village 10"
+  },
+  "Ocean00": {
+    "vi": "Biển 00",
+    "en": "Ocean 00"
+  },
+  "Ocean01": {
+    "vi": "Biển 01",
+    "en": "Ocean 01"
+  },
+  "Ocean02": {
+    "vi": "Biển 02",
+    "en": "Ocean 02"
+  },
+  "Ocean04": {
+    "vi": "Biển 04",
+    "en": "Ocean 04"
+  },
+  "Ocean08": {
+    "vi": "Biển 08",
+    "en": "Ocean 08"
+  },
+  "Ocean24": {
+    "vi": "Biển 10",
+    "en": "Ocean 10"
+  },
+  "Ocean26": {
+    "vi": "Biển 26",
+    "en": "Ocean 26"
+  },
+  "PangLand00": {
+    "vi": "Pang Land 00",
+    "en": "PangLand 00"
+  },
+  "PangLand02": {
+    "vi": "Pang Land 02",
+    "en": "PangLand 02"
+  },
+  "PangLand03": {
+    "vi": "Pang Land 03",
+    "en": "Pang Land 03"
+  },
+  "PangLand04": {
+    "vi": "Pang Land 04",
+    "en": "Pang Land 04"
+  },
+  "PangLand06": {
+    "vi": "Pang Land 06",
+    "en": "PangLand 06"
+  },
+  "PangLand07": {
+    "vi": "Pang Land 07",
+    "en": "Pang Land 07"
+  },
+  "PangLand11": {
+    "vi": "Pang Land 11",
+    "en": "PangLand 11"
+  },
+  "PangLand12": {
+    "vi": "Pang Land 12",
+    "en": "Pang Land 12"
+  },
+  "PangLand15": {
+    "vi": "Pang Land 15",
+    "en": "PangLand 15"
+  },
+  "PangLand16": {
+    "vi": "Pang Land 16",
+    "en": "Pang Land 16"
+  },
+  "Pangland14": {
+    "vi": "Pang Land 14",
+    "en": "PangLand 14"
+  },
+  "Patrit01": {
+    "vi": "Pháo đài 01",
+    "en": "Pirate 01"
+  },
+  "Patrit14": {
+    "vi": "Pháo đài 14",
+    "en": "Pirate 14"
+  },
+  "Patrit17": {
+    "vi": "Pháo đài 15",
+    "en": "Pirate 15"
+  },
+  "Patrit18": {
+    "vi": "Pháo đài 16",
+    "en": "Pirate 16"
+  },
+  "Patrit21": {
+    "vi": "Pháo đài 21",
+    "en": "Pirate 21"
+  },
+  "Patrit22": {
+    "vi": "Pháo đài 22",
+    "en": "Pirate 22"
+  },
+  "Patrit23": {
+    "vi": "Pháo đài 23",
+    "en": "Pirate 23"
+  },
+  "Patrit24": {
+    "vi": "Pháo đài 24",
+    "en": "Pirate 24"
+  },
+  "PopcadeB01": {
+    "vi": "Popcade B01",
+    "en": "Popcade B01"
+  },
+  "PopcadeC01": {
+    "vi": "Popcade C01",
+    "en": "Popcade C01"
+  },
+  "Rabbit01": {
+    "vi": "Nông trại thỏ 01",
+    "en": "Rabbit 01"
+  },
+  "RescueET01": {
+    "vi": "Cứu ET 01",
+    "en": "Rescue ET 01"
+  },
+  "RetroCampN01": {
+    "vi": "Trại cổ 01",
+    "en": "Retro Camp 01"
+  },
+  "RetroCampN02": {
+    "vi": "Trại cổ 02",
+    "en": "Retro Camp 02"
+  },
+  "RetroCampN03": {
+    "vi": "Trại cổ 03",
+    "en": "Retro Camp 03"
+  },
+  "RetroCampN04": {
+    "vi": "Trại cổ 04",
+    "en": "Retro Camp 04"
+  },
+  "RetroCampN05": {
+    "vi": "Trại cổ 05",
+    "en": "Retro Camp 05"
+  },
+  "RetroCampN06": {
+    "vi": "Trại cổ 06",
+    "en": "Retro Camp 06"
+  },
+  "RetroFactoryN01": {
+    "vi": "Cổ Máy 01",
+    "en": "Retro Factory 01"
+  },
+  "RetroFactoryN02": {
+    "vi": "Cổ Máy 02",
+    "en": "Retro Factory 02"
+  },
+  "RetroFactoryN03": {
+    "vi": "Cổ Máy 03",
+    "en": "Retro Factory 03"
+  },
+  "RetroFactoryN04": {
+    "vi": "Cổ Máy 04",
+    "en": "Retro Factory 04"
+  },
+  "RetroFactoryN05": {
+    "vi": "Cổ Máy 05",
+    "en": "Retro Factory 05"
+  },
+  "RetroFactoryN06": {
+    "vi": "Cổ Máy 06",
+    "en": "Retro Factory 06"
+  },
+  "RetroForestN01": {
+    "vi": "Rừng cổ 01",
+    "en": "Retro Forest 01"
+  },
+  "RetroForestN02": {
+    "vi": "Rừng cổ 02",
+    "en": "Retro Forest 02"
+  },
+  "RetroForestN03": {
+    "vi": "Rừng cổ 03",
+    "en": "Retro Forest 03"
+  },
+  "RetroForestN04": {
+    "vi": "Rừng cổ 04",
+    "en": "Retro Forest 04"
+  },
+  "RetroForestN05": {
+    "vi": "Rừng cổ 05",
+    "en": "Retro Forest 05"
+  },
+  "RetroForestN06": {
+    "vi": "Rừng cổ 06",
+    "en": "Retro Forest 06"
+  },
+  "RetroPatritN01": {
+    "vi": "Pháo đài cổ 01",
+    "en": "Retro Pirate 01"
+  },
+  "RetroPatritN02": {
+    "vi": "Pháo đài cổ 02",
+    "en": "Retro Pirate 02"
+  },
+  "RetroPatritN03": {
+    "vi": "Pháo đài cổ 03",
+    "en": "Retro Pirate 03"
+  },
+  "RetroPatritN04": {
+    "vi": "Pháo đài cổ 04",
+    "en": "Retro Pirate 04"
+  },
+  "RetroPatritN05": {
+    "vi": "Pháo đài cổ 05",
+    "en": "Retro Pirate 05"
+  },
+  "RetroPatritN06": {
+    "vi": "Pháo đài cổ 06",
+    "en": "Retro Pirate 06"
+  },
+  "RetroVillageN01": {
+    "vi": "Làng cổ 01",
+    "en": "Retro Village 01"
+  },
+  "RetroVillageN02": {
+    "vi": "Làng cổ 02",
+    "en": "Retro Village 02"
+  },
+  "RetroVillageN03": {
+    "vi": "Làng cổ 03",
+    "en": "Retro Village 03"
+  },
+  "RetroVillageN04": {
+    "vi": "Làng cổ 04",
+    "en": "Retro Village 04"
+  },
+  "RetroVillageN05": {
+    "vi": "Làng cổ 05",
+    "en": "Retro Village 05"
+  },
+  "RetroVillageN06": {
+    "vi": "Làng cổ 06",
+    "en": "Retro Village 06"
+  },
+  "RetroWriggleN01": {
+    "vi": "Sâu cổ 01",
+    "en": "Retro Wriggle 01"
+  },
+  "RetroWriggleN02": {
+    "vi": "Sâu cổ 02",
+    "en": "Retro Wriggle 02"
+  },
+  "RetroWriggleN03": {
+    "vi": "Sâu cổ 03",
+    "en": "Retro Wriggle 03"
+  },
+  "RetroWriggleN04": {
+    "vi": "Sâu cổ 04",
+    "en": "Retro Wriggle 04"
+  },
+  "RetroWriggleN05": {
+    "vi": "Sâu cổ 05",
+    "en": "Retro Wriggle 05"
+  },
+  "SnowyFields01": {
+    "vi": "Đồng tuyết 01",
+    "en": "Snow Field 01"
+  },
+  "SnowyFields07": {
+    "vi": "Đồng tuyết 07",
+    "en": "Snow Field 07"
+  },
+  "Space01": {
+    "vi": "Andromeda",
+    "en": "Andromeda"
+  },
+  "Space02": {
+    "vi": "Tranh tàu vũ trụ",
+    "en": "Spaceship Battle"
+  },
+  "Space03": {
+    "vi": "Vũ trụ 03",
+    "en": "Space 03"
+  },
+  "Space04": {
+    "vi": "Vũ trụ 04",
+    "en": "Space 04"
+  },
+  "Space05": {
+    "vi": "Vũ trụ 05",
+    "en": "Space 05"
+  },
+  "Space06": {
+    "vi": "Vũ trụ 06",
+    "en": "Space 06"
+  },
+  "Space07": {
+    "vi": "Vũ trụ 07",
+    "en": "Space 07"
+  },
+  "Space08": {
+    "vi": "Vũ trụ 08",
+    "en": "Space 08"
+  },
+  "SuperFighter16": {
+    "vi": "Võ Sĩ 04-1",
+    "en": "Grand Arena 04-1"
+  },
+  "Tomb01": {
+    "vi": "Lăng mộ 01",
+    "en": "Graveyard 01"
+  },
+  "Tomb07": {
+    "vi": "Lăng mộ 07",
+    "en": "Graveyard 07"
+  },
+  "Tomb12": {
+    "vi": "Lăng mộ 12",
+    "en": "Tomb 12"
+  },
+  "Tomb20": {
+    "vi": "Lăng mộ 13",
+    "en": "Graveyard 13"
+  },
+  "Tomb22": {
+    "vi": "Lăng mộ 22",
+    "en": "Graveyard 22"
+  },
+  "Tutorial01": {
+    "vi": "Hướng dẫn 01",
+    "en": "Tutorial 01"
+  },
+  "Village00": {
+    "vi": "Làng 00",
+    "en": "Village 00"
+  },
+  "Village05": {
+    "vi": "Làng 05",
+    "en": "Village 05"
+  },
+  "Village06": {
+    "vi": "Làng 06",
+    "en": "Village 06"
+  },
+  "Village10": {
+    "vi": "Làng 10",
+    "en": "Village 10"
+  },
+  "Village16": {
+    "vi": "Làng 11",
+    "en": "Village 11"
+  },
+  "Village17": {
+    "vi": "Làng 12",
+    "en": "Village 12"
+  },
+  "WL_Camp08": {
+    "vi": "Chuỗi Trại 08",
+    "en": "WL Camp 08"
+  },
+  "WL_Patrit14": {
+    "vi": "Chuỗi Pháo đài 14",
+    "en": "WL Pirate 14"
+  },
+  "WL_Space08": {
+    "vi": "Chuỗi Vũ trụ 08",
+    "en": "WL Space 08"
+  },
+  "WL_Tomb12": {
+    "vi": "Chuỗi Lăng mộ 12",
+    "en": "WL Tomb 12"
+  },
+  "WinningStreak_Patrit14": {
+    "vi": "Chuỗi Pháo đài",
+    "en": "Streak Pirate 14"
+  },
+  "Wriggle01": {
+    "vi": "Sâu 01",
+    "en": "Wriggle 01"
+  },
+  "Xmas01": {
+    "vi": "Noel 01",
+    "en": "Xmas 01"
+  },
+  "Xmas03": {
+    "vi": "Noel 03",
+    "en": "Xmas 03"
+  },
+  "Xmas06": {
+    "vi": "Noel 06",
+    "en": "Xmas 06"
+  },
+  "Xmas09": {
+    "vi": "Noel 09",
+    "en": "Xmas 09"
+  },
+  "Xmas10": {
+    "vi": "Noel 10",
+    "en": "Xmas 10"
+  },
+  "Xmas11": {
+    "vi": "Noel 11",
+    "en": "Xmas 11"
+  },
+  "Xmas12": {
+    "vi": "Noel 12",
+    "en": "Xmas 12"
+  },
+  "Xmas13": {
+    "vi": "Noel 13",
+    "en": "Xmas 13"
+  },
+  "Xmas14": {
+    "vi": "Noel 14",
+    "en": "Xmas 14"
+  },
+  "Xmas15": {
+    "vi": "Noel 15",
+    "en": "Xmas 15"
+  },
+  "Xmas16": {
+    "vi": "Noel 16",
+    "en": "Xmas 16"
+  },
+  "Xmas17": {
+    "vi": "Noel 17",
+    "en": "Xmas 17"
+  },
+  "Xmas18": {
+    "vi": "Noel 18",
+    "en": "Xmas 18"
+  },
+  "Xmas19": {
+    "vi": "Noel 19",
+    "en": "Xmas 19"
+  },
+  "Zombie04": {
+    "vi": "Zombie 04",
+    "en": "Zombie 04"
+  },
+  "Zzolman01": {
+    "vi": "Lính nhỏ 01",
+    "en": "Zzolman 01"
+  },
+  "forest21": {
+    "vi": "Rừng 21",
+    "en": "Forest 21"
+  },
+  "kfg01": {
+    "vi": "Tiệm gà 01",
+    "en": "KFG 01"
+  },
+  "kfg07": {
+    "vi": "Tiệm gà 07",
+    "en": "KFG 07"
+  },
+  "kfg11": {
+    "vi": "Tiệm gà 11",
+    "en": "KFG 11"
+  },
+  "mine23": {
+    "vi": "Mỏ 23",
+    "en": "Mine 23"
+  },
+  "patrit19": {
+    "vi": "Pháo đài 19",
+    "en": "Pirate 19"
+  }
+}

@@ -257,7 +257,7 @@ def build(config, binaries, out, target, source_root=None, *, pack_scope=None,
     if self_host and pack_scope == 'full-game' and (MAP_NAMES / 'fxdynmapinfo.vi.ssd').is_file():
         (out / 'map-names').mkdir(mode=0o700)
         for source in sorted(MAP_NAMES.iterdir()):
-            if source.is_file() and re.fullmatch(r'fxdynmapinfo\.(vi|en)\.ssd', source.name):
+            if source.is_file() and re.fullmatch(r'(fxdynmapinfo\.(vi|en)\.ssd|map_display_names\.json)', source.name):
                 save(source, 'map-names/' + source.name)
         manifest.update(map_names='map-names', files=[rows[key] for key in sorted(rows)])
     if self_host:
