@@ -2131,16 +2131,23 @@ def make_custommap_listbg_empty(reader: PackReader, lang: str) -> Image.Image:
 
 def make_shop_empty_item(reader: PackReader, entry: str, lang: str) -> Image.Image:
     im = reader.load_i16('kr', 'FxStage', entry)[0].copy()
+    stem = entry.split('/')[-1]
+    asset = Path(__file__).resolve().parent / 'assets' / 'shop_empty' / f'{stem}_{lang}.png'
+    if asset.is_file():
+        curated = Image.open(asset).convert('RGBA')
+        if curated.size != im.size:
+            curated = curated.resize(im.size, Image.LANCZOS)
+        curated.putalpha(im.getchannel('A'))
+        return curated
     orig = im.copy()
     opx = orig.load()
     px = im.load()
     bg = opx[20, 20][:3]
-    # 1. Wipe top '상품준비중' text cleanly using exact flat shop panel background
+    # Fallback only if curated asset is missing
     fill_solid_keep_alpha(im, (140, 100, 345, 152), bg)
     top_lbl = 'ĐANG CẬP NHẬT' if lang == 'vi' else 'COMING SOON'
     draw_centered_rgb(im, (120, 106, 360, 146), top_lbl,
                       fill=(108, 178, 252), max_size=16, min_size=11, font_path=FONT_BLACK)
-    # 2. Wipe cart plaque '신나는 비엔비 탐험!' cleanly inside the flat (137, 179, 242) plaque box!
     plaque_ys = [y for y in range(236, 268) if opx[245, y][:3] == (137, 179, 242) or (opx[245, y][2] >= 200 and opx[245, y][1] >= 110)]
     if plaque_ys:
         py0, py1 = min(plaque_ys) + 1, max(plaque_ys)
