@@ -500,14 +500,28 @@ fn real_generic_avatar_rows_use_verified_charte_sets() {
 fn reviewed_shop_rows_keep_their_native_avatar_layers() {
     // These rows are deliberately outside the ordinary avatar tabs.  They
     // were the regression samples for GE-BUG-010: an outfit in Tab 0/6/255
-    // must still render in the outfit layer (10), never as a hat (11).
-    for item_id in [35_779, 36_059, 152_201, 153_028] {
+    // must still render in the outfit layer (10) or full-set layer (12, sc=22
+    // per CA.exe 0x00B34600), never as a hat (11).
+    for item_id in [35_779, 36_059, 152_201] {
         assert_eq!(
             infer_sysitem_fields(19, item_id, b"Item/AvatarDeco", b"", 4, [0, 7]).1,
             10,
-            "outfit row {item_id} was mapped to the hat layer"
+            "outfit row {item_id} was mapped to the wrong layer"
         );
     }
+    assert_eq!(
+        infer_sysitem_fields(19, 153_028, b"Item/AvatarDeco", b"", 4, [0, 7]),
+        (120, 12, 3)
+    );
+    // Visually approved FxDesktop CharDeco_I (`샤샤샥`) and Emotion_C001 (`사랑의 캔디`).
+    assert_eq!(
+        infer_sysitem_fields(12, 152_132, b"Item/MotionBlur", b"", 0, [0, 8]),
+        (0, 8, 26)
+    );
+    assert_eq!(
+        infer_sysitem_fields(3, 375, b"Shop/EmotSmile", b"", 0, [2, 8]),
+        (0, 2, 1)
+    );
 }
 
 #[test]

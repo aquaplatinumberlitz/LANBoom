@@ -151,8 +151,17 @@ def target_tab_for_recovered(item_type: int, field_68: int, cate1: str) -> tuple
     if item_type == 10:
         return {1: (3, 2), 4: (3, 3), 6: (3, 4), 7: (3, 5)}.get(field_68)
     if item_type == 19:
-        # 11=hat (Nón), 10=outfit (Áo), 1=face (Mặt), 5=eyewear/glasses (Mặt)
-        return {11: (2, 4), 10: (2, 5), 1: (2, 6), 5: (2, 6)}.get(field_68)
+        # CA.exe 0x00B34600:
+        #   11 (41)=hat, 4 (40)=wig, 6 (60)=old hat -> Nón (2,4)
+        #   10 (21)=outfit, 2 (20)=old outfit, 12 (22)=full set -> Áo (2,5)
+        #   1 (10)=face, 5 (50)=eyewear/glasses -> Mặt (2,6)
+        #   3 (30)=bag/backpack -> Cánh/phụ kiện lưng (2,7)
+        return {
+            11: (2, 4), 4: (2, 4), 6: (2, 4),
+            10: (2, 5), 2: (2, 5), 12: (2, 5),
+            1: (2, 6), 5: (2, 6),
+            3: (2, 7),
+        }.get(field_68)
     if item_type == 12:
         if cate1 in ('특수효과', '샤샤샥') or field_68 in (6, 8):
             return (2, 9)

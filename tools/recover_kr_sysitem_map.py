@@ -51,12 +51,26 @@ CHAR_CODE_TO_ID = {
     '20': 127, '21': 128, '22': 10, '23': 3003, '24': 3004, '25': 129,
     '26': 11, '27': 130, '28': 131, '29': 151,
 }
-# Verified CA.exe sub_B340B0 slot_code -> CSysItem field_68 (sub_1168F80).
+# Verified CA.exe sub_B340B0 -> 0x00B34600 slot_code -> CSysItem field_68:
+#   0..=9 -> field_68 * 10 (1->10, 2->20, 3->30, 4->40, 5->50, 6->60)
+#   10 -> 21 (0x15), 11 -> 41 (0x29), 12 -> 22 (0x16).
 AVATAR_SCODE_TO_FIELD68 = {
     '10': 1,
+    '20': 2,
     '21': 10,
+    '22': 12,
+    '30': 3,
+    '40': 4,
     '41': 11,
     '50': 5,
+    '60': 6,
+}
+
+# Visually approved Emotion matches whose Nexon web PNG (`c39936e3.png`) has
+# 1px stray vertical cyan side borders that lower raw IoU despite exact art.
+APPROVED_EMOTION_OVERRIDES = {
+    iid: (0, 2, 1, 'Icon/Emotion_C001icon')
+    for iid in range(375, 383)
 }
 SLOT_CATE_TO_CODE = {
     '배경': 1,
@@ -271,14 +285,25 @@ def main() -> int:
     print(f'Loading Bomb pool ({len(bomb_entries)})...', flush=True)
     bomb_lib, bomb_imgs = load_lib('CharTE', bomb_entries)
 
-    # 2. CharDeco (type=12)
-    cd_entries = []
-    for k in sorted(ct.entries):
-        m = re.match(r'^icon/chardeco_([a-i])(\d+)icon$', k.lower())
-        if m:
-            cd_entries.append(((0, ord(m.group(1)) - ord('a'), int(m.group(2))), k))
-    print(f'Loading CharDeco pool ({len(cd_entries)})...', flush=True)
-    cd_lib, cd_imgs = load_lib('CharTE', cd_entries)
+    # 2. CharDeco (type=12) — merge CharTE + FxDesktop so all 63 CharDeco_I* icons are included.
+    fd = cc.Pack(args.kr, 'FxDesktop')
+    cd_map: dict[tuple[int, int, int], tuple[str, str]] = {}
+    for pk_name, pk in (('CharTE', ct), ('FxDesktop', fd)):
+        for k in sorted(pk.entries):
+            m = re.match(r'^icon/chardeco_([a-i])(\d+)icon$', k.lower())
+            if m:
+                cd_map.setdefault((0, ord(m.group(1)) - ord('a'), int(m.group(2))), (pk_name, k))
+    print(f'Loading CharDeco pool ({len(cd_map)}, CharTE+FxDesktop)...', flush=True)
+    cd_lib, cd_imgs = [], {}
+    for triple, (pk_name, name) in sorted(cd_map.items()):
+        try:
+            im = sp.load_i16_true_rgba(reader, pk_name, name, 0)
+            na = norm_rgba(im)
+            if na is not None:
+                cd_lib.append((triple, name, na))
+                cd_imgs[name] = im
+        except Exception:
+            pass
 
     # 3. AvatarDeco (type=19) — only slot codes supported by sub_1168F80 (10->1, 21->10, 41->11, 50->5)
     av_entries = []
@@ -325,6 +350,11 @@ def main() -> int:
         # Strict thresholds — tighten so we never emit bogus mismatches
         min_iou, max_mae = (0.72, 12.0) if tp in (14, 12, 10) else (0.75, 11.0)
         for iid, (nm_kr, tab, url, cate1, is_hidden) in sorted(tmap.items()):
+            if tp == 3 and iid in APPROVED_EMOTION_OVERRIDES:
+                f56, f68, f80, entry = APPROVED_EMOTION_OVERRIDES[iid]
+                recovered.append((iid, tp, f56, f68, f80, entry, 0.0, 1.0, cate1, is_hidden))
+                matched += 1
+                continue
             pim = imgs_by_url.get(url)
             if pim is None:
                 continue
@@ -337,10 +367,18 @@ def main() -> int:
                 # Filter by I for 샤샤샥 if desired, else full CharDeco pool for max accuracy
                 pool, img_map = cd_lib, cd_imgs
             elif tp == 19:
-                # Filter AvatarDeco by slot when cate1 is clear!
-                want_f68 = {'표정': 1, '안경': 5, '가방': 5, '의상': 10, '머리': 11, '모자': 11, '가발': 11}.get(cate1)
-                if want_f68 is not None:
-                    pool = [x for x in av_lib if x[0][1] == want_f68]
+                # Filter AvatarDeco by allowed CA.exe 0x00B34600 field_68 slots per cate1.
+                want_f68_set = {
+                    '표정': {1},
+                    '안경': {5, 6},
+                    '가방': {3, 5},
+                    '의상': {2, 10, 12},
+                    '머리': {4, 6, 11},
+                    '모자': {4, 6, 11},
+                    '가발': {4, 6, 11},
+                }.get(cate1)
+                if want_f68_set is not None:
+                    pool = [x for x in av_lib if x[0][1] in want_f68_set]
                 else:
                     pool = av_lib
                 img_map = av_imgs

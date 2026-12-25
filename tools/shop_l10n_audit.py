@@ -415,7 +415,7 @@ def audit_indirect_icons(
     recovered_count = 0
     if recovered_map_path.is_file():
         rec_data = json.loads(recovered_map_path.read_text(encoding='utf-8'))
-        slot_codes_19 = {1: 10, 5: 50, 10: 21, 11: 41}
+        slot_codes_19 = {1: 10, 2: 20, 3: 30, 4: 40, 5: 50, 6: 60, 10: 21, 11: 41, 12: 22}
         for e in rec_data.get('entries', []):
             recovered_count += 1
             t = e['item_type']
