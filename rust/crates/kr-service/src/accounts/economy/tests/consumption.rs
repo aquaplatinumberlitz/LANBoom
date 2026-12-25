@@ -227,6 +227,7 @@ fn partial_and_full_use_preserve_receipts_for_replay_after_the_match() {
                         slot,
                         outcome: MatchOutcome::Draw,
                         exit: MatchExit::Present,
+                        pickup_lucci: 0,
                     })
                     .to_vec(),
             },

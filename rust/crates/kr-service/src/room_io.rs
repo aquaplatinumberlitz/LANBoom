@@ -2224,6 +2224,7 @@ impl Runtime {
                 journal.begin(start)?;
             }
             if let Some(result) = outcome {
+                journal.set_pickup_lucci(self.model.pickups.lucci_by_slot());
                 match result {
                     crate::four_results::Outcome::Team(team) => journal.finish(team)?,
                     crate::four_results::Outcome::TimedWin(team) => journal.timed_win(team)?,

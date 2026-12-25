@@ -65,7 +65,7 @@ fn infer_avatar_slot_kind(name: &[u8]) -> u32 {
 pub const MAX_BAG_PAGES: u16 = 40;
 pub fn bag_page_increment(sys_id: u32) -> u16 {
     match sys_id {
-        10_016 => 1,
+        10_006 | 10_016 => 1,
         152_703 => 5,
         152_689 => 10,
         _ => 0,
@@ -580,6 +580,7 @@ fn reviewed_chardeco_rows_keep_motionblur_wing_and_glasses_layers() {
 
 #[test]
 fn reviewed_bag_expansion_rows_are_the_only_page_increments() {
+    assert_eq!(bag_page_increment(10_006), 1);
     assert_eq!(bag_page_increment(10_016), 1);
     assert_eq!(bag_page_increment(152_703), 5);
     assert_eq!(bag_page_increment(152_689), 10);

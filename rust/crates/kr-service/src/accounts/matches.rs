@@ -67,12 +67,17 @@ impl MatchEndReason {
         )
     }
 }
+fn is_zero_u32(v: &u32) -> bool {
+    *v == 0
+}
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MatchPlayerFinish {
     pub slot: u8,
     pub outcome: MatchOutcome,
     pub exit: MatchExit,
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub pickup_lucci: u32,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -175,6 +180,8 @@ impl MatchFinish {
                 .all(|p| p.outcome == MatchOutcome::Loss);
         for (finish, begun) in value.players.iter().zip(&start.players) {
             if finish.slot != begun.slot
+                || finish.pickup_lucci > 999_999
+                || (value.reason.cancelled() && finish.pickup_lucci != 0)
                 || (!recovery && finish.exit == MatchExit::Unknown)
                 || (value.reason.cancelled() != (finish.outcome == MatchOutcome::Cancelled))
                 || (value.reason == MatchEndReason::AllDead
@@ -327,6 +334,7 @@ pub(super) fn cancel_running(tx: &Transaction<'_>, now: i64) -> Result<()> {
                     slot: p.slot,
                     outcome: MatchOutcome::Cancelled,
                     exit: MatchExit::Unknown,
+                    pickup_lucci: 0,
                 })
                 .collect(),
         };
@@ -467,11 +475,13 @@ mod tests {
                     slot: 0,
                     outcome: MatchOutcome::Win,
                     exit: MatchExit::Present,
+                    pickup_lucci: 0,
                 },
                 MatchPlayerFinish {
                     slot: 2,
                     outcome: MatchOutcome::Loss,
                     exit: MatchExit::Disconnected,
+                    pickup_lucci: 0,
                 },
             ],
         }
@@ -850,11 +860,13 @@ mod tests {
                     slot: 0,
                     outcome: MatchOutcome::Win,
                     exit: MatchExit::Present,
+                    pickup_lucci: 0,
                 },
                 MatchPlayerFinish {
                     slot: 2,
                     outcome: MatchOutcome::Win,
                     exit: MatchExit::Present,
+                    pickup_lucci: 0,
                 },
             ],
         };

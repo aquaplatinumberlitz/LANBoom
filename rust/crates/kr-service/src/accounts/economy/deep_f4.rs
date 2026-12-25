@@ -479,6 +479,8 @@ use kr_wire::kr00967::f4_shop_mypage::{MAX_BAG_PAGES, bag_page_increment};
 // from 00967 so an earlier purchase remains effective after a sale ends.
 pub(crate) fn bag_pages_for_key(key: u32) -> u16 {
     bag_page_increment(match key {
+        // `10_006` (확장 슬롯 / Ô mở rộng, Item/ItemBag). Exclude coupon dummy `1_601_415` (사용못함).
+        80_224 | 1_600_280 => 10_006,
         1211 | 1_501_511 | 1_501_783 | 1_600_017 | 1_600_519 | 1_601_416 | 1_601_820
         | 1_601_823 => 10_016,
         1_601_690 | 1_601_821 | 1_601_824 | 1_601_844 | 1_601_846 | 1_700_026 => 152_703,
@@ -5418,6 +5420,11 @@ mod tests {
         assert_eq!(buy(&first, "initial").unwrap().profile.lucci, 9700);
         assert_eq!(store.native_bag_pages(id, 122).unwrap(), 40);
         assert_eq!(buy(&[line(1_601_823, 1)], "full"), Err(Error::InvalidInput));
+        // Slot expansion (10_006 / 1_600_280 / 80_224) shares the same page cap; coupon dummy stays disabled.
+        assert_eq!(bag_pages_for_key(1_600_280), 1);
+        assert_eq!(bag_pages_for_key(80_224), 1);
+        assert_eq!(bag_pages_for_key(1_601_415), 0);
+        assert_eq!(buy(&[line(1_600_280, 1)], "full-slot"), Err(Error::InvalidInput));
     }
 
     #[test]

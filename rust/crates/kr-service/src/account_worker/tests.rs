@@ -949,11 +949,13 @@ fn persistence_jobs_are_bounded_cancel_queued_work_retry_committed_events_and_ke
                     slot: 0,
                     outcome: MatchOutcome::Win,
                     exit: MatchExit::Present,
+                    pickup_lucci: 0,
                 },
                 MatchPlayerFinish {
                     slot: 1,
                     outcome: MatchOutcome::Loss,
                     exit: MatchExit::Present,
+                    pickup_lucci: 0,
                 },
             ],
         };

@@ -262,6 +262,7 @@ async fn persist(client: &Client, event: &Event) -> io::Result<Commit> {
 struct Round {
     start: MatchStart,
     exits: BTreeMap<u8, MatchExit>,
+    pickup_lucci: BTreeMap<u8, u32>,
     finished: bool,
 }
 pub(crate) struct Owner {
@@ -303,6 +304,7 @@ impl Owner {
         self.current = Some(Round {
             start,
             exits: BTreeMap::new(),
+            pickup_lucci: BTreeMap::new(),
             finished: false,
         });
         self.ticket = Some(ticket);
@@ -313,6 +315,13 @@ impl Owner {
             && !round.finished
         {
             round.exits.entry(slot).or_insert(exit);
+        }
+    }
+    pub(crate) fn set_pickup_lucci(&mut self, pickup_lucci: &BTreeMap<u8, u32>) {
+        if let Some(round) = &mut self.current
+            && !round.finished
+        {
+            round.pickup_lucci = pickup_lucci.clone();
         }
     }
     pub(crate) fn finish(&mut self, winner: u8) -> io::Result<()> {
@@ -371,6 +380,7 @@ impl Owner {
                     slot: p.slot,
                     outcome: outcome(p.team),
                     exit: *round.exits.get(&p.slot).unwrap_or(&MatchExit::Present),
+                    pickup_lucci: round.pickup_lucci.get(&p.slot).copied().unwrap_or(0),
                 })
                 .collect(),
         };
@@ -399,6 +409,7 @@ impl Owner {
                     slot: p.slot,
                     outcome: MatchOutcome::Cancelled,
                     exit: *round.exits.get(&p.slot).unwrap_or(&MatchExit::Present),
+                    pickup_lucci: 0,
                 })
                 .collect(),
         };
