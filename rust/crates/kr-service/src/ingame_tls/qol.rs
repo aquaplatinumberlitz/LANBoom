@@ -4,7 +4,12 @@
 //! They expose only bounded, server-owned summaries and never echo credentials,
 //! addresses, database paths, or raw diagnostics.
 
-use crate::{accounts::MatchRecord, bot_ai::BotRoomSnapshot, monitoring::Lobby};
+use crate::{accounts::MatchRecord, bot_ai::BotRoomSnapshot, monitoring::Lobby, platform};
+use rusqlite::{Connection, OptionalExtension, params};
+use std::{
+    io,
+    path::{Path, PathBuf},
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Command {
@@ -133,6 +138,98 @@ pub(crate) fn shop_denial_notice(reason: &str) -> Option<String> {
     Some(format!("[Shop] {message}"))
 }
 
+pub(crate) fn remember_map(
+    database: Option<&Path>,
+    player_id: i64,
+    mode: Option<u8>,
+    map_code: u16,
+    map_name: &str,
+) -> io::Result<()> {
+    let Some(database) = database else {
+        return Ok(());
+    };
+    if player_id <= 0 || map_name.is_empty() || map_name.len() > 64 {
+        return Err(io::Error::other("QOL map preference bounds"));
+    }
+    let path = sidecar_path(database);
+    ensure_sidecar(&path)?;
+    let conn = Connection::open(&path).map_err(io::Error::other)?;
+    conn.busy_timeout(std::time::Duration::from_millis(250))
+        .map_err(io::Error::other)?;
+    conn.execute(
+        "INSERT INTO qol_map_preferences(player_id, mode, map_code, map_name, updated_at)
+         VALUES (?1, ?2, ?3, ?4, strftime('%s','now'))
+         ON CONFLICT(player_id, mode) DO UPDATE SET
+           map_code=excluded.map_code, map_name=excluded.map_name,
+           updated_at=excluded.updated_at",
+        params![player_id, i64::from(mode.unwrap_or(0)), map_code, map_name],
+    )
+    .map_err(io::Error::other)?;
+    Ok(())
+}
+
+pub(crate) fn last_map(
+    database: Option<&Path>,
+    player_id: i64,
+    mode: Option<u8>,
+) -> io::Result<Option<(u16, String)>> {
+    let Some(database) = database else {
+        return Ok(None);
+    };
+    if player_id <= 0 {
+        return Ok(None);
+    }
+    let path = sidecar_path(database);
+    ensure_sidecar(&path)?;
+    let conn = Connection::open(&path).map_err(io::Error::other)?;
+    conn.busy_timeout(std::time::Duration::from_millis(250))
+        .map_err(io::Error::other)?;
+    conn.query_row(
+        "SELECT map_code, map_name FROM qol_map_preferences WHERE player_id=?1 AND mode=?2",
+        params![player_id, i64::from(mode.unwrap_or(0))],
+        |row| Ok((row.get::<_, u16>(0)?, row.get::<_, String>(1)?)),
+    )
+    .optional()
+    .map_err(io::Error::other)
+}
+
+fn sidecar_path(database: &Path) -> PathBuf {
+    let mut value = database.as_os_str().to_os_string();
+    value.push(".qol-preferences.sqlite");
+    PathBuf::from(value)
+}
+
+fn ensure_sidecar(path: &Path) -> io::Result<()> {
+    if let Some(parent) = path.parent() {
+        platform::provision_private_dir(parent)?;
+    }
+    match platform::private_options()
+        .write(true)
+        .create_new(true)
+        .open(path)
+    {
+        Ok(_) => {}
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+            platform::private_file(path)?;
+        }
+        Err(error) => return Err(error),
+    }
+    let conn = Connection::open(path).map_err(io::Error::other)?;
+    conn.execute_batch(
+        "PRAGMA journal_mode=WAL;
+         PRAGMA synchronous=FULL;
+         CREATE TABLE IF NOT EXISTS qol_map_preferences(
+           player_id INTEGER NOT NULL CHECK(player_id > 0),
+           mode INTEGER NOT NULL CHECK(mode BETWEEN 0 AND 255),
+           map_code INTEGER NOT NULL CHECK(map_code BETWEEN 0 AND 65535),
+           map_name TEXT NOT NULL CHECK(length(map_name) BETWEEN 1 AND 64),
+           updated_at INTEGER NOT NULL,
+           PRIMARY KEY(player_id, mode)
+         ) STRICT;",
+    )
+    .map_err(io::Error::other)
+}
+
 fn format_stats(lobby: Option<&Lobby>, room: Option<&BotRoomSnapshot>) -> String {
     match (lobby, room) {
         (Some(lobby), Some(room)) => format!(
@@ -200,5 +297,30 @@ mod tests {
             Some("[Shop] Không đủ Lucci/Cash để mua món này.")
         );
         assert_eq!(shop_denial_notice("item_key_123"), None);
+    }
+
+    #[test]
+    fn map_preferences_are_scoped_by_player_and_mode() {
+        let root = std::env::temp_dir().join(format!("kr-qol-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        let db = root.join("accounts.sqlite");
+        remember_map(Some(&db), 7, Some(15), 278, "Forest07").unwrap();
+        remember_map(Some(&db), 7, Some(0), 501, "Village00").unwrap();
+        assert_eq!(
+            last_map(Some(&db), 7, Some(15)).unwrap(),
+            Some((278, "Forest07".into()))
+        );
+        assert_eq!(
+            last_map(Some(&db), 7, Some(0)).unwrap(),
+            Some((501, "Village00".into()))
+        );
+        assert_eq!(last_map(Some(&db), 8, Some(15)).unwrap(), None);
+        let _ = std::fs::remove_dir_all(root);
     }
 }

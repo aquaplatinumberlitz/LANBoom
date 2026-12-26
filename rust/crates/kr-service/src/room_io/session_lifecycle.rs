@@ -13,6 +13,10 @@ impl Session {
         self.shared.lock().ok()?.public_key
     }
 
+    pub(crate) fn waiting_mode(&self) -> Option<u8> {
+        self.shared.lock().ok()?.room_mode()
+    }
+
     pub(crate) fn room_password(&self) -> io::Result<Vec<u8>> {
         Ok(self
             .shared

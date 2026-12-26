@@ -652,6 +652,35 @@ impl State {
                     self.exchange_ready_sent = false;
                     self.sessions = sessions;
                     if let Some(session) = self.sessions.first() {
+                        if opcode == 81 && resources.player_full_game_mode {
+                            if let Some(owner) = driver.authorities().first() {
+                                let database = resources.database.clone();
+                                let player_id = owner.player().player_id;
+                                let mode = session.waiting_mode();
+                                let remembered = tokio::task::spawn_blocking(move || {
+                                    super::qol::last_map(database.as_deref(), player_id, mode)
+                                })
+                                .await
+                                .map_err(io::Error::other)??;
+                                if let Some((code, _name)) = remembered {
+                                    if let Ok((code, name, _)) =
+                                        session.host_select_map_by_name(&code.to_string())
+                                    {
+                                        emit_room_gate(
+                                            resources,
+                                            session,
+                                            stream_id,
+                                            serde_json::json!({
+                                                "event": "native_tls_qol_last_map_applied",
+                                                "map_code": code,
+                                                "map_name": name,
+                                                "mode": mode,
+                                            }),
+                                        );
+                                    }
+                                }
+                            }
+                        }
                         if opcode == 81
                             && resources.player_full_game_mode
                             && driver.selected_channel_idx() == 4
@@ -836,6 +865,20 @@ impl State {
                         .map_err(Driver::authority_error)?;
                     let msg = match self.sessions[0].host_select_map_by_name(arg) {
                         Ok((code, name, is_random)) => {
+                            let database = resources.database.clone();
+                            let player_id = driver.authorities()[0].player().player_id;
+                            let mode = self.sessions[0].waiting_mode();
+                            let remembered_name = name.clone();
+                            let _ = tokio::task::spawn_blocking(move || {
+                                super::qol::remember_map(
+                                    database.as_deref(),
+                                    player_id,
+                                    mode,
+                                    code,
+                                    &remembered_name,
+                                )
+                            })
+                            .await;
                             emit_room_gate(
                                 resources,
                                 &self.sessions[0],
