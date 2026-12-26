@@ -430,6 +430,24 @@ impl Store {
             .map(|id| read_record(&self.db, id))
             .collect()
     }
+
+    /// Player-facing bounded history. This keeps the QOL read path scoped to
+    /// the authenticated account instead of manufacturing an operator grant.
+    pub fn player_match_history(&self, account: i64, limit: u8) -> Result<Vec<MatchRecord>> {
+        if account <= 0 || !(1..=20).contains(&limit) {
+            return Err(Error::InvalidInput);
+        }
+        let ids: Vec<_> = self
+            .db
+            .prepare(
+                "SELECT match_id FROM match_players WHERE account_id=?1 ORDER BY match_id DESC LIMIT ?2",
+            )?
+            .query_map(params![account, limit], |r| r.get(0))?
+            .collect::<std::result::Result<_, _>>()?;
+        ids.into_iter()
+            .map(|id| read_record(&self.db, id))
+            .collect()
+    }
 }
 
 #[cfg(test)]

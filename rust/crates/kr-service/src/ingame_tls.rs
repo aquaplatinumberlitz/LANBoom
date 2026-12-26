@@ -38,6 +38,7 @@ pub(crate) mod live_fullgame;
 pub(crate) mod lobby_chat;
 mod pets;
 use pets::build_mypage_pet_sync_packets;
+mod qol;
 mod deep_f4;
 mod stream;
 use stream::stream;

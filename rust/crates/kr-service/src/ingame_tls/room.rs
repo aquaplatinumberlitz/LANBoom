@@ -766,6 +766,56 @@ impl State {
                 return Ok(true);
             }
             if resources.player_full_game_mode
+                && let Ok(chat_utf8) = kr_wire::kr00967::room_chat18(input.body())
+                && let Some(command) = super::qol::parse(&chat_utf8)
+            {
+                driver.inspect().await?;
+                let owner = driver
+                    .authorities()
+                    .first()
+                    .ok_or_else(|| io::Error::other("native QOL chat has no owner"))?
+                    .clone();
+                owner
+                    .authorize_activity()
+                    .await
+                    .map_err(Driver::authority_error)?;
+                let primary = self.sessions.first();
+                let room = primary.and_then(|session| {
+                    let key = session.public_room_key()?;
+                    resources
+                        .hub
+                        .as_ref()?
+                        .bot_room_snapshot_by_number(key.session)
+                        .ok()?
+                });
+                let reply = match command {
+                    super::qol::Command::Stats | super::qol::Command::Last => {
+                        let database = resources.database.clone();
+                        let account = owner.player().account_id;
+                        let player_id = owner.player().player_id;
+                        let history = tokio::task::spawn_blocking(move || {
+                            let Some(database) = database else {
+                                return Ok(Vec::new());
+                            };
+                            crate::accounts::Store::open_existing(&database)
+                                .map_err(|error| io::Error::other(error.to_string()))?
+                                .player_match_history(account, 20)
+                                .map_err(|error| io::Error::other(error.to_string()))
+                        })
+                        .await
+                        .map_err(io::Error::other)??;
+                        super::qol::history_notice(command, &history, player_id)
+                    }
+                    _ => {
+                        let lobby = resources.hub.as_ref().and_then(|hub| hub.health().ok());
+                        super::qol::notice(command, lobby.as_ref(), room.as_ref())
+                    }
+                };
+                let reply_28 = kr_wire::kr00967::room_chat28_literal(&reply)?;
+                driver.lobby_reply(lane, send, 28, &reply_28).await?;
+                return Ok(true);
+            }
+            if resources.player_full_game_mode
                 && self.in_waiting_room()
                 && let Ok(chat_utf8) = kr_wire::kr00967::room_chat18(input.body())
             {
