@@ -72,7 +72,7 @@ pub(crate) fn notice(
             None => "[QOL] Bạn chưa ở trong phòng.".into(),
         },
         Command::Ping => {
-            "[QOL] Pong từ server. Hãy dùng thời gian hiển thị ở client để đọc RTT; server không giả lập số ping.".into()
+            "[QOL] Pong từ server. Server không giả lập số ping; xem RTT tại client.".into()
         }
         Command::Stats => format_stats(lobby, room),
         Command::Last => "[QOL] Chưa có trận nào được lưu cho tài khoản này.".into(),

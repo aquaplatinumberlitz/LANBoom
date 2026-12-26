@@ -3097,6 +3097,7 @@ impl Session {
             return Err(error);
         }
         let mut selected_map_info = None;
+        let mut selected_map_is_random = false;
         if let Some((chosen, revision)) = map_choice {
             let waiting_mode = r.model.waiting.mode;
             r.model.clear_custom_map_solo_start(waiting_mode);
@@ -3113,6 +3114,7 @@ impl Session {
             };
             r.floor_catalog = floor;
             selected_map_info = map_info;
+            selected_map_is_random = r.model.waiting.random_map;
         }
         for key in new_keys {
             r.last_visits.insert(key.identity, key.visit);
@@ -3156,6 +3158,7 @@ impl Session {
             f3_monhost,
             hc_lucci_reward: 0,
             selected_map_info,
+            selected_map_is_random,
         })
     }
 }

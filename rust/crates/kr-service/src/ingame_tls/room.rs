@@ -663,8 +663,8 @@ impl State {
                                 .await
                                 .map_err(io::Error::other)??;
                                 if let Some((code, _name)) = remembered {
-                                    if let Ok((code, name, _)) =
-                                        session.host_select_map_by_name(&code.to_string())
+                                    if let Ok((code, name)) =
+                                        session.apply_initial_map_by_code(code)
                                     {
                                         emit_room_gate(
                                             resources,
@@ -693,7 +693,17 @@ impl State {
                                 .await
                                 .map_err(io::Error::other)??;
                                 if remember_no_items {
-                                    let _ = session.host_set_no_items(Some(true));
+                                    let _ = session.set_initial_no_items(true);
+                                    emit_room_gate(
+                                        resources,
+                                        session,
+                                        stream_id,
+                                        serde_json::json!({
+                                            "event": "native_tls_qol_no_items_applied",
+                                            "enabled": true,
+                                            "mode": mode,
+                                        }),
+                                    );
                                 }
                             }
                         }
@@ -1440,10 +1450,28 @@ impl State {
             );
         }
         if let Some((map_code, map_name)) = &observation.selected_map_info {
+            let mut remembered = false;
+            if !observation.selected_map_is_random
+                && resources.player_full_game_mode
+                && resources.database.is_some()
+            {
+                let database = resources.database.clone();
+                let player_id = owner.player().player_id;
+                let mode = session.waiting_mode();
+                let code = *map_code;
+                let name = map_name.clone();
+                remembered = tokio::task::spawn_blocking(move || {
+                    super::qol::remember_map(database.as_deref(), player_id, mode, code, &name)
+                })
+                .await
+                .is_ok_and(|res| res.is_ok());
+            }
             let _ = resources.events.try_send(serde_json::json!({
                 "event": "native_tls_room_map_selected",
                 "map_code": map_code,
                 "map_name": map_name,
+                "random": observation.selected_map_is_random,
+                "qol_remembered": remembered,
             }));
         }
         if opcode == kr_wire::kr00967::hidden_catch::HC_C2S_CLICK_238

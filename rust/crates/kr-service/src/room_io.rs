@@ -830,6 +830,7 @@ pub struct Observation {
     pub f3_monhost: Option<F3MonhostObservation>,
     pub(crate) hc_lucci_reward: u64,
     pub(crate) selected_map_info: Option<(u16, String)>,
+    pub(crate) selected_map_is_random: bool,
 }
 pub struct Session {
     shared: Shared,

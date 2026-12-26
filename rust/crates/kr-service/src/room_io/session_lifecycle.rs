@@ -1109,6 +1109,64 @@ impl Session {
         Ok(())
     }
 
+    pub(crate) fn apply_initial_map_by_code(&self, code: u16) -> io::Result<(u16, String)> {
+        let mut r = self.shared.lock().map_err(|_| err("room unavailable"))?;
+        if !r.rules.c2_c3.utilities || r.model.phase != Phase::Idle {
+            return Err(err("initial map requires idle C2 room"));
+        }
+        let host = r.member(self.identity, self.connection)?;
+        let mut next = r.model.clone();
+        let catalog = r
+            .maps
+            .as_ref()
+            .ok_or_else(|| err("initial map requires a map catalog"))?;
+        let found = catalog
+            .choices
+            .iter()
+            .position(|choice| choice.code == code)
+            .ok_or_else(|| err("unknown initial map code"))?;
+        if next.members.len() > catalog.choices[found].spawn_count {
+            return Err(err("roster exceeds selected map spawns"));
+        }
+        let mut effects = Vec::new();
+        let (selected_idx, revision) =
+            r.select_waiting_map(&mut next, host.key, found, &mut effects)?;
+        next.waiting.random_map = false;
+        next.waiting.random_theme_gt1 = None;
+        let (map_code, map_name, floor, map117_body) = {
+            let choice = &r.maps.as_ref().expect("catalog").choices[selected_idx];
+            let name = choice
+                .bodies
+                .get(&Template::Start121)
+                .and_then(|b| wire::start121_map_context(b).ok())
+                .map(|ctx| String::from_utf8_lossy(&ctx.name).into_owned())
+                .unwrap_or_else(|| format!("Map{}", choice.code));
+            (
+                choice.code,
+                name,
+                choice.floor.clone(),
+                choice.bodies[&Template::Map117].clone(),
+            )
+        };
+        if effects.is_empty() {
+            let mut batch = Runtime::member_batch(
+                host.key,
+                None,
+                0,
+                vec![("selected117".into(), packet(117, map117_body))],
+            );
+            batch.map_revision = Some(revision);
+            effects.push((host.key.identity, batch));
+        }
+        r.publish(next, effects)?;
+        let waiting_mode = r.model.waiting.mode;
+        r.model.clear_custom_map_solo_start(waiting_mode);
+        r.selected_map = selected_idx;
+        r.map_revision = revision;
+        r.floor_catalog = floor;
+        Ok((map_code, map_name))
+    }
+
     pub(crate) fn host_set_no_items(&self, explicit: Option<bool>) -> io::Result<bool> {
         let mut r = self.shared.lock().map_err(|_| err("room unavailable"))?;
         if !r.rules.c2_c3.utilities {

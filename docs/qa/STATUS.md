@@ -6483,6 +6483,35 @@ và không sửa hàng loạt trong lô QOL ngắn.
 Không nâng mục nào thành runtime PASS từ lô này; đây là điểm dừng bounded theo
 yêu cầu kiểm nhanh và chính xác.
 
+### QOL Wine runtime QA · `qa1226-qol-runtime-r2..r4` · 26/12/2026
+
+Gói kiểm mới nhất (đã rebuild sau `f0c663bd` + vá 3 bug thật bắt trực tiếp trong
+Wine):
+- Server: `local/runs/qa1226-merged-server-pack/BoomServer-Linux.tar.gz` (`sha256: b4c657afdf6ec423b981a93e51c5c01d8d500f84af0c86d37c0cbe2e6d433039`)
+- Player: `local/runs/qa1226-qol-pack/LANBoom-Linux.tar.gz` (`sha256: 8e927561e35fc3c3c868cffc269e908a704cb14ed1d7934d4b6266f6b736e444`, gồm 26 tên shop VI + `Bom`/`Cảm` + 53 mô tả map đã wrap, `verify_player_release_pack.py` `"ok": true`)
+
+**3 lỗi thật phát hiện & đã vá sạch khi chạy Wine live:**
+1. **Q10 (`shop.rs:817,823`):** `data/payload/languages/vi/shop_categories.ini` đã có `Bom`/`Cảm`, nhưng server `kr-service` gửi opcode `675` từ hằng dự phòng `DEFAULT_VI949X_SHOP_CATEGORIES` vẫn là `Boom`/`B.cảm` → đã sửa thành `Bom`/`Cảm`, ảnh live `08_shop_cat2_bom_cam_bar.png` xác nhận hiển thị `T.cả | Bom | NV | Nón | Áo | Mặt | Cánh | Cảm | H.ứng`.
+2. **Q03 (`qol.rs:75`):** câu trả lời `!ping` dài bị ngắt giữa từ `giả l / ập` → rút gọn thành `[QOL] Pong từ server. Server không giả lập số ping; xem RTT tại client.` (1 dòng sạch).
+3. **Q04/Q05 (`room.rs`, `room_io.rs`, `session_packets.rs`, `session_lifecycle.rs`):** khi vừa tạo phòng (`opcode == 81`), `host_select_map_by_name` / `host_set_no_items` bị fail âm thầm do `host_utility` bắt buộc `member.setup == true`; đồng thời GUI map-select (`observation.selected_map_info`) chưa gọi `remember_map`, và gói map ngẫu nhiên tự động (`code = 0xFFFF`) lúc mở phòng ghi đè map đã lưu. Đã thêm `apply_initial_map_by_code`, gọi `set_initial_no_items(true)` và lọc `!selected_map_is_random`; lượt `r4` xác nhận sidecar `maps=[(2,0,1127,'Xmas03')]`, `rooms=[(2,0,1)]`, `native_tls_qol_last_map_applied`, `native_tls_qol_no_items_applied`, và phòng `S03` tự hiện `Noel 03`.
+
+| QOL | Verdict sau `r2..r4` | Bằng chứng & phần còn mở |
+|---|---|---|
+| Q01 | **PASS runtime (1 máy)** | `r2`: lobby ẩn `!room`, phòng hiện `!room` + `!bot help`, `!room` ngoài phòng báo riêng, chat thường không bị nuốt. |
+| Q02 | **PARTIAL runtime** | `r2`: lobby/room tách người & Bot đúng ở ca 1 máy (`1 người, 0 Bot`); chưa chạy soak nhiều máy (vào/rời/đổi chủ/mất kết nối). |
+| Q03 | **PARTIAL runtime** | `r2`: trả lời pong 1 dòng sạch không ngắt từ (`03_lobby_ping.png`); chưa báo RTT đơn vị `ms` từ server. |
+| Q04 | **PASS runtime (tạo lại cùng mode)** | `r4`: `!map Xmas03` → rời phòng → tạo lại `S03` tự khôi phục `Noel 03` (`19_room_recreated_q04_q05.png`, `native_tls_qol_last_map_applied`, random `Factory19` không ghi đè). Đổi mode/tài khoản/map bị gỡ: mới có unit test. |
+| Q05 | **PARTIAL runtime** | `r4`: `!noitem on` lưu `qol_room_preferences=(2,0,1)` và phát `native_tls_qol_no_items_applied` khi tạo lại `S03`. BotOptions/đổi chủ: chưa test live. |
+| Q06 | STATIC PASS / runtime NOT TESTED | `kr-player` unit tests **44/44 + 4/4 + 7/7 PASS**; chưa test Alt+Tab Wine/Windows live. |
+| Q07 | STATIC PASS / runtime NOT TESTED | `kr-player` unit tests PASS; chưa tiêm ma trận lỗi kết nối/phiên/tx VI/EN/KO live. |
+| Q08 | STATIC PASS / runtime NOT TESTED | `kr-player` `diag.rs` redaction unit tests PASS; chưa bấm xuất file GUI live. |
+| Q09 | STATIC PASS / runtime NOT TESTED | `kr-server-gui` **2/2 PASS**; chưa test tray thu/hiện GUI live. |
+| Q10 | **PASS runtime (`cat=2` `Bom`/`Cảm` + linter/audit)** | `r2`/`r4`: `08_shop_cat2_bom_cam_bar.png` hiện đúng `Bom`/`Cảm`, `l10n_ui_linter.py` 0 lỗi, `shop_l10n_audit.py` `"ok": true`. Chưa chụp cuộn riêng từng thẻ của cả 26 món đổi tên. |
+| Q11 | **PARTIAL runtime** | `r3`: mua hợp lệ live PASS (`Tim bùm bùm plus`, `487,200 → 475,200` Xu, `15b_shop_after_buy.png`, `native_tls_f4_shop_506_replied`); denial mapping có unit test `5/5`, chưa chạy ma trận thiếu tiền/đầy túi/món trùng live. |
+| Q12 | **PASS runtime (sổ thắng)** | `r2`: `07_lobby_normal_chat.png` khớp sổ (`2 trận: thắng 2, thua 0, hòa 0, hủy 0`; `MonGolem01 · map 501 · kết quả win`). Empty-history có `gm_tests` unit test; thua/hòa/thoát chưa chạy trận mới. |
+
+Static checks đi kèm: `kr-service --lib qol` **5/5 PASS**, `kr-player` **44/44 + 4/4 + 7/7 PASS**, `kr-server-gui` **2/2 PASS**, `shop_l10n_audit.py` **`"ok": true`**, `l10n_ui_linter.py` **0 lỗi**, `check_docs.py` **OK**.
+
 ## Cập nhật phiên QA 16/12/2026
 
 - T1 `qa1216-t1-qol` trên HEAD `889034c7`: `RUST` **PASS** 46 hồi quy Rust;
