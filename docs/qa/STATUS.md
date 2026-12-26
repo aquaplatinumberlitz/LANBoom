@@ -30,6 +30,28 @@ verdict. Vì vậy ba ID vẫn mở (Nitro/Fuel `BLOCKED`, GE-BUG-004 `NOT TESTE
 không có PASS giả hoặc thay đổi candidate table. `tools.test_run_qa` 82/82,
 F2 fail-closed Rust test 1/1 và `check_docs.py` PASS; không phát hành.
 
+### Trap peer-trigger follow-up · `qa1228-trap-peer-route-lower-r1` · 27/12/2026
+
+Đã chạy một route mới, bounded, trong namespace/prefix Wine riêng bằng archive
+`trap-forest07-qa-r5.tar.gz` (SHA-256
+`b63c79d1784cdd1d53e60730277b1d66283b9ad23d15c7edd59decb6cac62745`). Route
+để khách rời ô bẫy trước khi chủ đi vào; vì vậy lần này quan sát được trigger
+đúng phía peer: `C→S 127/subtype=17`, `S→C 170/subtype=17` trên stream khách,
+và `trigger_peer_packets` có `159`, `158`, `170`. Hai ảnh
+`027-A-bond-trap-triggered.png` và `028-B-bond-trap-peer-triggered.png` đều
+giữ bong bóng `HELP!`. Report SHA-256
+`6b5c8ba6020c8691aa8d52ed7fca2ef22633e40669d579174f54d3ed114c2046`,
+observation SHA-256
+`34b403b177381a0a2deade5edbff6bb1eba8fe8d8c93dacfb3c78f27a2feba36`.
+
+Kết hợp với Bond self-probe `qa1224-item-bond-pass-r4` (8/8: placement,
+duplicate block, peer visibility, `126`, slow effect, expiry và 3-charge
+exhaustion), nhóm đã có bằng chứng runtime cho Bond đầy đủ và Trap placement,
+peer trigger/effect. `ITEM-BOND-TRAP-RUNTIME` vẫn **BLOCKED** đúng acceptance:
+chưa có Trap charge thứ hai `x01→0` và round reset/relogin riêng. Không retry
+thêm cùng topology; nếu cần đóng ca này phải có ô Trap thứ hai reachable hoặc
+capture KR tương đương.
+
 ### GE-BUG-005 Wriggle01 Larva route · `qa1227-own-wriggle-larva-route-r3` · 27/12/2026
 
 Đã chạy một route bounded mới trên archive tự build, chọn đúng `Wriggle01`

@@ -2852,6 +2852,7 @@ class Batch:
                     guest.snap(f"bond-trap-departure-{key.lower()}")
             departure_rows = self.events()[departure:]
         trigger_rows = []
+        trigger_capture = []
         if route and not self_probe:
             trigger = self.mark(host.name, "bond-trap-trigger")
             for key, duration in route:
@@ -2861,6 +2862,27 @@ class Batch:
                     host.hold(key, float(duration))
                 if key in {"Up", "Down", "Left", "Right"}:
                     host.snap(f"bond-trap-route-{key.lower()}")
+                # Trap activation is a short window: C→S subtype 17 arrives
+                # before the later death/result packets. Capture both seats as
+                # soon as that authoritative report is visible so the raw run
+                # retains the peer-effect UI instead of only the room after
+                # settlement. This is observational; it does not synthesize
+                # an event or change the route.
+                current_rows = self.events()[trigger:]
+                if any(
+                    e.get("event") == "native_tls_room_request"
+                    and e.get("opcode") == 127
+                    and e.get("subtype") == 17
+                    for e in current_rows
+                ):
+                    host.snap("bond-trap-triggered")
+                    guest.snap("bond-trap-peer-triggered")
+                    trigger_capture = [
+                        e for e in current_rows
+                        if e.get("event") in {"native_tls_room_request", "native_tls_room_s2c"}
+                        and (e.get("subtype") == 17 or e.get("label") == "life170-17")
+                    ]
+                    break
             host.snap("bond-trap-trigger-after")
             trigger_rows = self.events()[trigger:]
         save(self.dest / "bond-trap-observation.json", {
@@ -2872,6 +2894,7 @@ class Batch:
             "guest_departure": guest_departure if not self_probe else None,
             "departure_events": departure_rows,
             "trigger_events": trigger_rows,
+            "trigger_capture": trigger_capture,
             "trigger_requests": [e for e in trigger_rows if e.get("event") == "native_tls_room_request"],
             "trigger_peer_packets": [e for e in trigger_rows if e.get("event") == "native_tls_room_s2c"],
             "expected": {"kinds": [224, 225, 226, 227], "placement_kind": expected_place_kind, "place_opcode": 139,

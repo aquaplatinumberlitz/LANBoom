@@ -9,8 +9,8 @@
   {
     "id": "ITEM-BOND-TRAP-RUNTIME",
     "status": "BLOCKED",
-    "scope": "qa1224-item-bond-pass-r4, qa1225-trap-runtime-r4, qa1226-trap225-live-r2, qa1226-trap225-exhaust-r6",
-    "reason": "Root cause of Trap 225 C2S 139 disconnect (errorcode=10) fixed in tools/kr_pack_config.py (moved 146, 224, 225 from _EXTENDED to _AUX so packs enable report_derived_f1b_aux). Live 2P Wine qa1226-trap225-live-r2 and qa1226-trap225-exhaust-r6 verified Trap 225 pickup (124->165, x02), charge #1 placement (139, 127/sub0 kind=225, x02->x01), duplicate block, both-client visibility, trigger (126->168 -> HELP! bubble -> 127/17 -> 127/19 -> 127/21x3 -> rank175). Retained BLOCKED strictly because Trap charge #2 (x01->0) and peer-triggered Trap remain unverified (place_2 on (0,11) emitted 0 packets; deferred to Dec 29).",
-    "evidence": "local/runs/qa1226-trap225-exhaust-r6/case/actions.jsonl"
+    "scope": "qa1224-item-bond-pass-r4, qa1225-trap-runtime-r4, qa1226-trap225-live-r2, qa1226-trap225-exhaust-r6, qa1228-trap-peer-route-lower-r1",
+    "reason": "Bond self-probe qa1224-item-bond-pass-r4 verified placement, duplicate block, peer visibility, C→S 126, two-client slow effect, expiry and 3-charge exhaustion. Trap runs verified pickup, charge #1 placement (139, 127/subtype=17 kind=225, x02→x01), duplicate block, visibility, and a real peer trigger in qa1228-trap-peer-route-lower-r1 (C→S 127/subtype=17, S→C 170/subtype=17, peer packets 159/158/170 and HELP! on both captures). Retained BLOCKED strictly because Trap charge #2 (x01→0) and an independent round reset/relogin oracle remain unverified; no PASS is inferred from packet presence alone.",
+    "evidence": "local/runs/qa1228-trap-peer-route-lower-r1/qa_report.json; local/runs/qa1224-item-bond-pass-r4/qa_report.json"
   }
 ]
