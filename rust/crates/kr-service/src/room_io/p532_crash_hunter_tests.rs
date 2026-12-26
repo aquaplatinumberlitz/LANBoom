@@ -423,3 +423,50 @@ fn full_game_soft_guards_ignore_bad_124_wrong_phase_127_and_unknown_opcode() {
     shared.lock().unwrap().rules.c2_c3.utilities = false;
     assert!(host.packet(262, &[1, 2, 3]).is_err());
 }
+
+#[test]
+fn full_game_soft_guards_unmeasured_life_action127_shape_in_armed_round() {
+    let (shared, mut host, _guest) = full_game_two_player_room();
+    while host.inbox.try_recv().is_ok() {}
+    {
+        let mut rt = shared.lock().unwrap();
+        rt.rules.life = rules::LifePolicy::TeamReports;
+        rt.rules.life_actions = crate::life_actions::Policy::NeedleRescue;
+        rt.rules.item_policy = pickups::Policy::ReportDerivedFullGame;
+        let gkey = rt.model.members[&2].key;
+        let hkey = rt.model.members[&1].key;
+        rt.model.choose(gkey, None, Some(1)).unwrap();
+        rt.model.ready(gkey).unwrap();
+        let round = rt.model.begin(hkey).unwrap();
+        rt.model.ack(hkey, round).unwrap();
+        assert!(rt.model.ack(gkey, round).unwrap());
+    }
+    // 22-byte 127/sub0 body with kind=148 (Spring) and body[17]=1 so item_use127 rejects it,
+    // reproducing the live Xmas13/Mine22 disconnect caught in qa1227-item-matrix-r2.
+    let mut spring_sub0 = Vec::with_capacity(22);
+    for (v, w) in [
+        (0u64, Width::U8), // subtype 0
+        (0, Width::U8),    // slot 0
+        (100, Width::U16), // x
+        (100, Width::U16), // y
+        (1, Width::U32),   // tick
+        (1, Width::U32),   // pad/header
+        (1, Width::U8),    // flag
+        (148, Width::U16), // Spring kind
+        (1, Width::U8),    // non-zero byte rejecting item_use127
+        (0, Width::U32),   // tail
+    ] {
+        spring_sub0.extend(kr_wire::write_uint(v, w).unwrap());
+    }
+    assert_eq!(spring_sub0.len(), 22);
+    let obs = host
+        .packet(127, &spring_sub0)
+        .expect("unmeasured 127/sub0 shape must be soft-guarded in full-game mode");
+    assert_eq!(
+        obs.soft_guard_ignored,
+        Some(("life_action127_shape", 127, 22, Some(148)))
+    );
+    // Strict mode keeps disconnecting on unmeasured life-action127 shape.
+    shared.lock().unwrap().rules.c2_c3.utilities = false;
+    assert!(host.packet(127, &spring_sub0).is_err());
+}

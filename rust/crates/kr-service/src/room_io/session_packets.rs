@@ -2937,22 +2937,46 @@ impl Session {
                             || (report.subtype == 18 && r.rules.life_actions.rescue());
                         let mut action_forward = None;
                         let decision = if action_enabled {
-                            let action = crate::life_actions::Action::parse(&report, body)?;
-                            let solo = next.solo_round();
-                            if solo {
-                                next.members
-                                    .get_mut(&self.identity)
-                                    .expect("current source")
-                                    .life
-                                    .solo_needle_action(
-                                        m.slot,
-                                        &report,
-                                        action,
-                                        r.rules.life_actions,
-                                    )
-                            } else {
-                                let eligible =
-                                    if let crate::life_actions::Action::Rescue(aux, _) = &action {
+                            let parsed = crate::life_actions::Action::parse(&report, body);
+                            let action = match parsed {
+                                Ok(action) => Some(action),
+                                Err(_) if r.rules.c2_c3.utilities => {
+                                    let kind_hint = (body.len() >= 17)
+                                        .then(|| {
+                                            read_uint(&body[15..17], Width::U16)
+                                                .ok()
+                                                .map(|v| v as u16)
+                                        })
+                                        .flatten();
+                                    soft_guard_ignored = Some((
+                                        "life_action127_shape",
+                                        opcode,
+                                        body.len(),
+                                        kind_hint,
+                                    ));
+                                    None
+                                }
+                                Err(error) => return Err(error),
+                            };
+                            if let Some(action) = action {
+                                let solo = next.solo_round();
+                                if solo {
+                                    next.members
+                                        .get_mut(&self.identity)
+                                        .expect("current source")
+                                        .life
+                                        .solo_needle_action(
+                                            m.slot,
+                                            &report,
+                                            action,
+                                            r.rules.life_actions,
+                                        )
+                                } else {
+                                    let eligible = if let crate::life_actions::Action::Rescue(
+                                        aux,
+                                        _,
+                                    ) = &action
+                                    {
                                         next.members.values().any(|peer| {
                                             peer.key != m.key
                                                 && peer.slot == *aux
@@ -2962,27 +2986,30 @@ impl Session {
                                     } else {
                                         false
                                     };
-                                let targets: Vec<_> = next
-                                    .members
-                                    .values()
-                                    .filter(|p| p.key != m.key)
-                                    .map(|p| p.key)
-                                    .collect();
-                                let (decision, forward) = next
-                                    .members
-                                    .get_mut(&self.identity)
-                                    .expect("current source")
-                                    .life
-                                    .action(
-                                        m.slot,
-                                        &report,
-                                        action,
-                                        r.rules.life_actions,
-                                        eligible,
-                                        &targets,
-                                    );
-                                action_forward = forward;
-                                decision
+                                    let targets: Vec<_> = next
+                                        .members
+                                        .values()
+                                        .filter(|p| p.key != m.key)
+                                        .map(|p| p.key)
+                                        .collect();
+                                    let (decision, forward) = next
+                                        .members
+                                        .get_mut(&self.identity)
+                                        .expect("current source")
+                                        .life
+                                        .action(
+                                            m.slot,
+                                            &report,
+                                            action,
+                                            r.rules.life_actions,
+                                            eligible,
+                                            &targets,
+                                        );
+                                    action_forward = forward;
+                                    decision
+                                }
+                            } else {
+                                report.decision("unmeasured_life_action", false)
                             }
                         } else {
                             if r.rules.life_enabled() && !matches!(report.subtype, 17 | 19 | 21) {
