@@ -23,6 +23,13 @@ fn encode_literal28(text: &str) -> Vec<u8> {
     kr_wire::kr00967::room_chat28_literal(text).unwrap()
 }
 
+fn decode_literal28(body: &[u8]) -> String {
+    let length = read_uint(&body[..2], Width::U16).unwrap() as usize;
+    assert_eq!(body.len(), length + 3, "style-0 literal reply shape");
+    let bytes = kr_wire::kr00967::decode_bytes(&body[2..2 + length]).unwrap();
+    kr_wire::kr00967::text949x::decode(&bytes).unwrap()
+}
+
 fn encode_player_echo28(sender_name: &str, text: &str) -> Vec<u8> {
     let mut bytes = kr_wire::kr00967::text949x::encode_name(sender_name).unwrap();
     bytes.extend_from_slice(b" : ");
@@ -130,6 +137,14 @@ fn ingame_gm_blocks_non_gm_without_leak_executes_all_commands_and_revokes_live()
                 directory.clone(),
                 events.clone(),
             );
+            // Exercise the same full-game gate used by the player-facing QOL
+            // route for the normal lobby client.  Keep the GM/room peers on
+            // their original profile so this regression remains focused.
+            if login == "NormalBeta" {
+                Arc::get_mut(&mut res)
+                    .expect("test resources must be uniquely owned")
+                    .player_full_game_mode = true;
+            }
             let listener = server.clone();
             let stop_rx = stop.clone();
             let permit = Arc::new(Semaphore::new(1)).acquire_owned().await.unwrap();
@@ -166,6 +181,30 @@ fn ingame_gm_blocks_non_gm_without_leak_executes_all_commands_and_revokes_live()
             .send(585, &write_uint(0, Width::U32).unwrap())
             .await;
         room_cli.requestless(117).await;
+        // Full-game lobby admission emits one status-16 frame after the
+        // channel transition; consume it before asserting the QOL reply.
+        norm_cli.requestless(16).await;
+        norm_cli.requestless(273).await;
+
+        // QOL commands are private S->C 28 replies.  They must not enter the
+        // ordinary room/lobby broadcast path.  Cover every chat command in the
+        // lobby, including the empty-history branches for !stats and !last.
+        for (command, marker) in [
+            ("!help", "[QOL] Lệnh khả dụng:"),
+            ("!online", "[QOL] Online:"),
+            ("!room", "[QOL] Bạn chưa ở trong phòng."),
+            ("!ping", "[QOL] Pong từ server."),
+            ("!stats", "[QOL] Chưa có trận nào được lưu"),
+            ("!last", "[QOL] Chưa có trận nào được lưu"),
+        ] {
+            norm_cli.send(18, &encode_chat18(command)).await;
+            let reply = norm_cli.requestless(28).await;
+            assert!(
+                decode_literal28(&reply.payload).starts_with(marker),
+                "unexpected QOL reply for {command}: {}",
+                decode_literal28(&reply.payload)
+            );
+        }
 
         // --- PART 1: Non-GM (`is_gm = false`) in Lobby AND Waiting Room ---
         // NormUser in Lobby attempts /gm notice, /gm grant, /gm kick (rapidly, testing zero rate-limit disconnect & zero leak!)
