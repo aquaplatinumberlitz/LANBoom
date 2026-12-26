@@ -378,6 +378,46 @@ mod tests {
     }
 
     #[test]
+    fn history_notices_are_bounded_and_distinguish_empty_history() {
+        assert!(history_notice(Command::Last, &[], 7).contains("Chưa có trận"));
+        let record = MatchRecord {
+            id: 1,
+            start: crate::accounts::MatchStart {
+                key: crate::accounts::MatchKey {
+                    boot_epoch: 1,
+                    room_session: 1,
+                    room_id: 1,
+                    room_generation: 1,
+                    round: 1,
+                },
+                map_code: 278,
+                map_name: "Forest07".into(),
+                started_at: 1,
+                players: vec![crate::accounts::MatchParticipant {
+                    account_id: 7,
+                    player_id: 7,
+                    slot: 0,
+                    character_key: 1,
+                    team: 0,
+                }],
+            },
+            finish: Some(crate::accounts::MatchFinish {
+                ended_at: 2,
+                reason: crate::accounts::MatchEndReason::Elimination,
+                players: vec![crate::accounts::MatchPlayerFinish {
+                    slot: 0,
+                    outcome: crate::accounts::MatchOutcome::Win,
+                    exit: crate::accounts::MatchExit::Present,
+                    pickup_lucci: 0,
+                }],
+            }),
+            reward_per_player: 0,
+        };
+        assert!(history_notice(Command::Last, &[record.clone()], 7).contains("Forest07"));
+        assert!(history_notice(Command::Stats, &[record], 7).contains("thắng 1"));
+    }
+
+    #[test]
     fn map_preferences_are_scoped_by_player_and_mode() {
         let root = std::env::temp_dir().join(format!("kr-qol-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
