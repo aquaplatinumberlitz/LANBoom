@@ -30,6 +30,24 @@ verdict. Vì vậy ba ID vẫn mở (Nitro/Fuel `BLOCKED`, GE-BUG-004 `NOT TESTE
 không có PASS giả hoặc thay đổi candidate table. `tools.test_run_qa` 82/82,
 F2 fail-closed Rust test 1/1 và `check_docs.py` PASS; không phát hành.
 
+### GE-BUG-005 Wriggle01 Larva route · `qa1227-own-wriggle-larva-route-r3` · 27/12/2026
+
+Đã chạy một route bounded mới trên archive tự build, chọn đúng `Wriggle01`
+(`map_code=1115`) ở cả hai client. Fixture ghim bốn ô Larva trong package và
+đã thực hiện route Up → Right + bomb → Left → Down ở host, đối xứng ở guest;
+raw observation SHA-256 `477ac5b460f26ad3817700af85a5ee31440c99c93b90d55c1efec62a8e1e0cad`.
+Runtime chỉ ghi lifecycle/bomb (`C→S 99,104,118,127,142,167,190` và
+`S→C 158,159,196,198`), không có objective `C→S 262` hoặc `S→C 93`
+(`objective_event_count=0`). Report SHA-256
+`ca2c5cd091089d88054594258e9396f858054466a4fd130fc52c783e98d34df9`.
+Giữ `GE-BUG-005` **NOT TESTED**: route chưa tạo authoritative objective,
+score, winner, timeout hoặc reset event; không quy lỗi gameplay từ lượt này.
+
+Static RE bổ sung vẫn giữ nguyên giới hạn: `CA.exe` `0x67B920` phát event nội
+bộ `0x5d/93`, còn `0x67BC90` phát `C→S 262` với cặp `[kind,slot]`; server chưa
+có handler 262. Không thêm handler đoán protocol khi chưa có capture/objective
+semantics authoritative.
+
 ### Independent Wine lane audit · `qa1227-trap225-*` · 27/12/2026
 
 Đã chạy Wine bằng namespace, prefix và lock riêng qua `KR_WINE_RUNTIME_LOCK`; không
