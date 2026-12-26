@@ -6453,6 +6453,34 @@ Kiểm tra tại checkpoint: `cargo test -p kr-service --lib qol --locked` 4/4,
 cho cả hai crate đều PASS. Chưa có bằng chứng Wine/Windows cho Q01–Q12; tiếp tục
 giữ trạng thái `NOT TESTED`/`BLOCKED` cho runtime cho tới khi có gói và ca hợp lệ.
 
+### QOL quick audit · 26/12/2026
+
+Lô kiểm bounded không mở soak: `kr-service` QOL **4/4 PASS**, `kr-player`
+**44/44 PASS**, `kr-server-gui` **2/2 PASS**, `tools/check_docs.py` **PASS**.
+`tools/l10n_ui_linter.py` vẫn **FAIL 27 lỗi nền** (1 thanh category và 26 tên
+Shop VI vượt 126 px); `tools/shop_l10n_audit.py` vẫn **FAIL** ở parity icon
+Rust hiện hành, trong khi icon hỏng trực tiếp, tên Hangul/raw key, pet ability
+và bundle rỗng đều bằng 0. Hai lỗi static này không được chuyển thành PASS Q10/Q11
+và không sửa hàng loạt trong lô QOL ngắn.
+
+| QOL | Verdict lô nhanh | Bằng chứng |
+|---|---|---|
+| Q01 | STATIC PASS / runtime NOT TESTED | parser, reply riêng và help filter |
+| Q02 | STATIC PASS / runtime NOT TESTED | lobby/room formatter, tách người/Bot |
+| Q03 | STATIC PASS / runtime NOT TESTED | ping route và notice bounded |
+| Q04 | STATIC PASS / runtime NOT TESTED | map sidecar theo player + mode |
+| Q05 | STATIC PASS / runtime NOT TESTED | No-Item preset và BotOptions persistence |
+| Q06 | STATIC PASS / runtime NOT TESTED | focus transition helper + VI/EN/KO |
+| Q07 | STATIC PASS / runtime NOT TESTED | actionable error strings và mapping |
+| Q08 | STATIC PASS / runtime NOT TESTED | redacted support summary test |
+| Q09 | STATIC PASS / runtime NOT TESTED | launcher/server GUI state tests |
+| Q10 | BLOCKED static | linter/audit còn lỗi nền, chưa có ảnh golden mới |
+| Q11 | STATIC PASS / runtime NOT TESTED | denial mapping an toàn; Shop audit còn parity gap |
+| Q12 | STATIC PASS / runtime NOT TESTED | bounded match-history formatter |
+
+Không nâng mục nào thành runtime PASS từ lô này; đây là điểm dừng bounded theo
+yêu cầu kiểm nhanh và chính xác.
+
 ## Cập nhật phiên QA 16/12/2026
 
 - T1 `qa1216-t1-qol` trên HEAD `889034c7`: `RUST` **PASS** 46 hồi quy Rust;
