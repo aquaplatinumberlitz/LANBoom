@@ -193,6 +193,60 @@ pub(crate) fn last_map(
     .map_err(io::Error::other)
 }
 
+pub(crate) fn remember_no_items(
+    database: Option<&Path>,
+    player_id: i64,
+    mode: Option<u8>,
+    enabled: bool,
+) -> io::Result<()> {
+    let Some(database) = database else {
+        return Ok(());
+    };
+    if player_id <= 0 {
+        return Ok(());
+    }
+    let path = sidecar_path(database);
+    ensure_sidecar(&path)?;
+    let conn = Connection::open(&path).map_err(io::Error::other)?;
+    conn.busy_timeout(std::time::Duration::from_millis(250))
+        .map_err(io::Error::other)?;
+    conn.execute(
+        "INSERT INTO qol_room_preferences(player_id, mode, no_items, updated_at)
+         VALUES (?1, ?2, ?3, strftime('%s','now'))
+         ON CONFLICT(player_id, mode) DO UPDATE SET
+           no_items=excluded.no_items, updated_at=excluded.updated_at",
+        params![player_id, i64::from(mode.unwrap_or(0)), i64::from(enabled)],
+    )
+    .map_err(io::Error::other)?;
+    Ok(())
+}
+
+pub(crate) fn last_no_items(
+    database: Option<&Path>,
+    player_id: i64,
+    mode: Option<u8>,
+) -> io::Result<bool> {
+    let Some(database) = database else {
+        return Ok(false);
+    };
+    if player_id <= 0 {
+        return Ok(false);
+    }
+    let path = sidecar_path(database);
+    ensure_sidecar(&path)?;
+    let conn = Connection::open(&path).map_err(io::Error::other)?;
+    conn.busy_timeout(std::time::Duration::from_millis(250))
+        .map_err(io::Error::other)?;
+    conn.query_row(
+        "SELECT no_items FROM qol_room_preferences WHERE player_id=?1 AND mode=?2",
+        params![player_id, i64::from(mode.unwrap_or(0))],
+        |row| Ok(row.get::<_, i64>(0)? != 0),
+    )
+    .optional()
+    .map(|value| value.unwrap_or(false))
+    .map_err(io::Error::other)
+}
+
 fn sidecar_path(database: &Path) -> PathBuf {
     let mut value = database.as_os_str().to_os_string();
     value.push(".qol-preferences.sqlite");
@@ -223,6 +277,13 @@ fn ensure_sidecar(path: &Path) -> io::Result<()> {
            mode INTEGER NOT NULL CHECK(mode BETWEEN 0 AND 255),
            map_code INTEGER NOT NULL CHECK(map_code BETWEEN 0 AND 65535),
            map_name TEXT NOT NULL CHECK(length(map_name) BETWEEN 1 AND 64),
+           updated_at INTEGER NOT NULL,
+           PRIMARY KEY(player_id, mode)
+         ) STRICT;
+         CREATE TABLE IF NOT EXISTS qol_room_preferences(
+           player_id INTEGER NOT NULL CHECK(player_id > 0),
+           mode INTEGER NOT NULL CHECK(mode BETWEEN 0 AND 255),
+           no_items INTEGER NOT NULL CHECK(no_items IN (0, 1)),
            updated_at INTEGER NOT NULL,
            PRIMARY KEY(player_id, mode)
          ) STRICT;",
@@ -321,6 +382,9 @@ mod tests {
             Some((501, "Village00".into()))
         );
         assert_eq!(last_map(Some(&db), 8, Some(15)).unwrap(), None);
+        remember_no_items(Some(&db), 7, Some(15), true).unwrap();
+        assert!(last_no_items(Some(&db), 7, Some(15)).unwrap());
+        assert!(!last_no_items(Some(&db), 7, Some(0)).unwrap());
         let _ = std::fs::remove_dir_all(root);
     }
 }

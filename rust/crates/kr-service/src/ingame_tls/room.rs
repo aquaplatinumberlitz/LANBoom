@@ -679,6 +679,22 @@ impl State {
                                         );
                                     }
                                 }
+                                let remember_no_items = tokio::task::spawn_blocking({
+                                    let database = resources.database.clone();
+                                    let player_id = owner.player().player_id;
+                                    move || {
+                                        super::qol::last_no_items(
+                                            database.as_deref(),
+                                            player_id,
+                                            mode,
+                                        )
+                                    }
+                                })
+                                .await
+                                .map_err(io::Error::other)??;
+                                if remember_no_items {
+                                    let _ = session.host_set_no_items(Some(true));
+                                }
                             }
                         }
                         if opcode == 81
@@ -917,6 +933,18 @@ impl State {
                         .map_err(Driver::authority_error)?;
                     let msg = match self.sessions[0].host_set_no_items(explicit) {
                         Ok(enabled) => {
+                            let database = resources.database.clone();
+                            let player_id = driver.authorities()[0].player().player_id;
+                            let mode = self.sessions[0].waiting_mode();
+                            let _ = tokio::task::spawn_blocking(move || {
+                                super::qol::remember_no_items(
+                                    database.as_deref(),
+                                    player_id,
+                                    mode,
+                                    enabled,
+                                )
+                            })
+                            .await;
                             emit_room_gate(
                                 resources,
                                 &self.sessions[0],
