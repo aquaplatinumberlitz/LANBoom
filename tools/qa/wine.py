@@ -165,7 +165,14 @@ class Batch:
         return Path(self.stack.enter_context(tempfile.TemporaryDirectory(prefix="lq-", dir=parent)))
 
     def prepare(self, local, server):
-        lock = local / "research/codex/.kr-wine-runtime.lock"
+        # Allow an explicitly isolated Wine lane when another approved
+        # session owns the default checkout lock.  The default remains the
+        # shared lock so ordinary QA runs still serialize; callers that use a
+        # separate namespace, prefix and server may opt into a private lock.
+        lock = Path(os.environ.get(
+            "KR_WINE_RUNTIME_LOCK",
+            str(local / "research/codex/.kr-wine-runtime.lock"),
+        ))
         lock.parent.mkdir(exist_ok=True, parents=True)
         fcntl.flock(self.stack.enter_context(lock.open("a")), fcntl.LOCK_EX | fcntl.LOCK_NB)
         # Keep the 150 GiB reserve *after* staging (~6.4 GiB exclusive for six clients).
@@ -2825,6 +2832,18 @@ class Batch:
             }
         # A fixture may provide a bounded peer route through the placed cell.
         route = oracle.get("bond_trap_host_route") if isinstance(oracle, dict) else None
+        guest_departure = oracle.get("bond_trap_guest_departure") if isinstance(oracle, dict) else None
+        departure_rows = []
+        if guest_departure and not self_probe:
+            departure = self.mark(guest.name, "bond-trap-departure")
+            for key, duration in guest_departure:
+                if key == "sleep":
+                    time.sleep(float(duration))
+                else:
+                    guest.hold(key, float(duration))
+                if key in {"Up", "Down", "Left", "Right"}:
+                    guest.snap(f"bond-trap-departure-{key.lower()}")
+            departure_rows = self.events()[departure:]
         trigger_rows = []
         if route and not self_probe:
             trigger = self.mark(host.name, "bond-trap-trigger")
@@ -2843,6 +2862,8 @@ class Batch:
             "peer_packets": [e for e in rows if e.get("event") == "native_tls_room_s2c"],
             "self_probe": probe,
             "trigger_route": route if not self_probe else None,
+            "guest_departure": guest_departure if not self_probe else None,
+            "departure_events": departure_rows,
             "trigger_events": trigger_rows,
             "trigger_requests": [e for e in trigger_rows if e.get("event") == "native_tls_room_request"],
             "trigger_peer_packets": [e for e in trigger_rows if e.get("event") == "native_tls_room_s2c"],
