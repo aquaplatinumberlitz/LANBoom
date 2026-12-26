@@ -1,5 +1,5 @@
 //! Map localized stock rows to the native SysItem fields used by Shop and MyPage.
-use super::{SysItemCatalogRecord, visit_fxstock_records};
+use super::{SysItemCatalogRecord, fxstock::visit_fxstock_records};
 use std::io;
 
 fn parse_trailing_digits(bytes: &[u8]) -> Option<u32> {
@@ -202,7 +202,8 @@ fn infer_sysitem_fields(
         14 => {
             if let Some(bomb_idx) = stock_bomb_index(icon) {
                 (0, 0, bomb_idx)
-            } else if let Some(fields) = super::kr_sysitem_map::lookup_recovered_sysitem(14, item_id)
+            } else if let Some(fields) =
+                super::kr_sysitem_map::lookup_recovered_sysitem(14, item_id)
             {
                 fields
             } else {
@@ -277,7 +278,8 @@ fn infer_sysitem_fields(
             {
                 return (0, u32::from(letter - b'A'), num);
             }
-            if let Some(fields) = super::kr_sysitem_map::lookup_recovered_sysitem(item_type, item_id)
+            if let Some(fields) =
+                super::kr_sysitem_map::lookup_recovered_sysitem(item_type, item_id)
             {
                 return fields;
             }
@@ -314,8 +316,11 @@ fn infer_sysitem_fields(
         // Emoticons (`cat = 3`): `sub_1168C90` -> `"Icon/Emotion_%c%03dIcon"`.
         // Prefer exact recovered Nexon CDN mapping; fallback stays within
         // contiguous `Emotion_H000..=067` (`H068..079` do not exist in EmoTE.idx).
-        3 => super::kr_sysitem_map::lookup_recovered_sysitem(3, item_id)
-            .unwrap_or((0, 7, item_id % 68)),
+        3 => super::kr_sysitem_map::lookup_recovered_sysitem(3, item_id).unwrap_or((
+            0,
+            7,
+            item_id % 68,
+        )),
         // Fanfare (`cat = 4`): `sub_1169310(field_56)`.
         4 => (parse_trailing_digits(icon).unwrap_or(0), 0, 0),
         // GradeDeco (`cat = 28`, `CA.exe 0x11e024b -> 0x116a600`):
@@ -642,7 +647,9 @@ fn generic_chardeco_i_and_emotion_stay_within_verified_idx_ranges() {
         (0, 8, 3)
     );
     // Regression: `Emotion_H068..079` do not exist in KR 00967 `EmoTE.idx`.
-    for id in [79u32, 308, 309, 1_029, 1_030, 1_036, 31_110, 31_117, 999_079] {
+    for id in [
+        79u32, 308, 309, 1_029, 1_030, 1_036, 31_110, 31_117, 999_079,
+    ] {
         let (_, _, seq) = infer_sysitem_fields(3, id, b"Shop/EmotSmile", b"", 0, [2, 8]);
         assert!(seq < 68, "emotion {id} mapped to missing H{seq:03}");
     }
