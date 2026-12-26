@@ -38,7 +38,7 @@ class ShopL10nAuditTest(unittest.TestCase):
         self.assertEqual(audit.normalize_kr00967_icon(14, 7_024, 'Item/Bomb015'), 'Item/Bomb015')
 
     def test_rust_normalization_parity(self):
-        rust_file = audit.REPO / 'rust/crates/kr-wire/src/kr00967/f4_shop_mypage.rs'
+        rust_file = audit.REPO / 'rust/crates/kr-wire/src/kr00967/f4_shop_mypage/fxstock.rs'
         self.assertEqual(audit.check_rust_parity(rust_file), [])
 
     @unittest.skipUnless(KR_ROOT.is_dir(), 'local KR 00967 client not present')

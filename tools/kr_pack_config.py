@@ -74,11 +74,13 @@ _THEME_RANDOM_GROUPS = (
     (0xa0, (b'ForestRandom', b'Forest', b'none', 'Rừng', 'Forest', b'\x01\x00', b'\x01\x00\x00\x00\x00')),
     (0x78, (b'CampRandom', b'Camp', b'none', 'Trại', 'Camp', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
     (0xaa, (b'IceRandom', b'Ice', b'none', 'Băng', 'Ice', b'\x01\x00', b'\x01\x00\x00\x00\x00')),
-    (0xdc, (b'PatritRandom', b'Patrit', b'none', 'Pháo đài', 'Patrit', b'\x01\x00', b'\x01\x00\x00\x00\x00')),
+    (0xab, (b'XmasRandom', b'Xmas', b'none', 'Noel', 'Xmas', b'\x01\x00', b'\x01\x00\x00\x00\x00')),
+    (0xdc, (b'PatritRandom', b'Patrit', b'none', 'Pháo đài', 'Pirate', b'\x01\x00', b'\x01\x00\x00\x00\x00')),
     (0x8c, (b'DesertRandom', b'Desert', b'none', 'Sa mạc', 'Desert', b'\x01\x00', b'\x01\x00\x00\x00\x00')),
     (0x96, (b'FactoryRandom', b'Factory', b'none', 'Nhà máy', 'Factory', b'\x01\x00', b'\x01\x00\x00\x00\x00')),
     (0xc8, (b'MineRandom', b'Mine', b'none', 'Hầm mỏ', 'Mine', b'\x01\x00', b'\x01\x00\x00\x00\x00')),
     (0xd2, (b'OceanRandom', b'Ocean', b'none', 'Biển', 'Ocean', b'\x01\x00', b'\x01\x00\x00\x00\x00')),
+    (0xd3, (b'IslandRandom', b'Island', b'none', 'Đảo', 'Island', b'\x01\x00', b'\x01\x00\x00\x00\x00')),
     (0xe6, (b'TombRandom', b'Tomb', b'none', 'Lăng mộ', 'Tomb', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
     (0x94, (b'SpaceRandom', b'space', b'space', 'Vũ trụ', 'Space', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
     (0xee, (b'AquaRandom', b'Aqua', b'Aqua', 'Thủy cung', 'Aqua', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
@@ -90,7 +92,14 @@ _THEME_RANDOM_GROUPS = (
     (0x67, (b'CloverRandom', b'Clover', b'none', 'Cỏ 4 lá', 'Clover', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
     (0x6e, (b'BulaRandom', b'Bula', b'none', 'Bula', 'Bula', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
     (0x95, (b'ColoringRandom', b'Coloring', b'Coloring', 'Tô màu', 'Coloring', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
-    (0x97, (b'Fm_BigBattleRandom', b'BigBattle', b'none', 'Kho báu', 'BigBattle', b'\x00\x1b', b'\x05\x00\x00\x00\x00')),
+    (0xf3, (b'ZombieRandom', b'Zombie', b'none', 'Zombie', 'Zombie', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0xf5, (b'RabbitRandom', b'Rabbit', b'none', 'Trại thỏ', 'Bunny', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0xa5, (b'SuperFighterRandom', b'SuperFighter', b'SuperFighter', 'Võ Sĩ', 'Arena', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0xa1, (b'LovelyRoomRandom', b'LovelyRoom', b'none', 'Phòng xinh', 'Lovely Rm', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0xa4, (b'GumihoRandom', b'Gumiho', b'none', 'Hồ ly', 'Gumiho', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0xa3, (b'MiniGameRandom', b'CAPong', b'none', 'MiniGame', 'MiniGame', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0x8a, (b'HiddenRandom', b'Hidden', b'none', 'Tìm điểm', 'Hidden', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0xa6, (b'Fm_BigBattleRandom', b'BigBattle', b'none', 'Kho báu', 'BigBattle', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
 )
 
 
@@ -128,10 +137,10 @@ _FAMILY_THEME_META = (
     ('Fm_AIBtlForest', (b'Forest', b'Forest', b'\x00\xa0', b'\x03\x00\x00\x00\x00')),
     ('Fm_AIBtlPatrit', (b'Patrit', b'Patrit', b'\x00\xdc', b'\x04\x00\x00\x00\x00')),
     ('Fm_AIBtlTomb', (b'Tomb', b'Tomb', b'\x00\xe6', b'\x04\x00\x00\x00\x00')),
-    ('HiddenCatch', (b'Forest', b'Forest', b'\x00\x8a', b'\x02\x00\x00\x00\x00')),
-    ('Hdn_', (b'Forest', b'Forest', b'\x00\x8a', b'\x02\x00\x00\x00\x00')),
-    ('Hidden', (b'Forest', b'Forest', b'\x00\x8a', b'\x02\x00\x00\x00\x00')),
-    ('BSBig', (b'BigBattle', b'BigBattle', b'\x00\x97', b'\x03\x00\x00\x00\x00')),
+    ('HiddenCatch', (b'Hidden', b'Hidden', b'\x00\x8a', b'\x02\x00\x00\x00\x00')),
+    ('Hdn_', (b'Hidden', b'Hidden', b'\x00\x8a', b'\x02\x00\x00\x00\x00')),
+    ('Hidden', (b'Hidden', b'Hidden', b'\x00\x8a', b'\x02\x00\x00\x00\x00')),
+    ('BSBig', (b'BigBattle', b'BigBattle', b'\x00\xa6', b'\x03\x00\x00\x00\x00')),
     ('Aqua', (b'Aqua', b'Aqua', b'\x00\xee', b'\x01\x00\x00\x00\x00')),
     ('Space', (b'space', b'space', b'\x00\x94', b'\x02\x00\x00\x00\x00')),
     ('PangLand', (b'PangLand', b'PangLand', b'\x00\x64', b'\x02\x00\x00\x00\x00')),
@@ -140,8 +149,21 @@ _FAMILY_THEME_META = (
     ('Coloring', (b'Coloring', b'Coloring', b'\x00\x95', b'\x02\x00\x00\x00\x00')),
     ('Clover', (b'Clover', b'Clover', b'\x00\x67', b'\x02\x00\x00\x00\x00')),
     ('Rabbit', (b'Rabbit', b'Rabbit', b'\x00\xf5', b'\x02\x00\x00\x00\x00')),
-    ('SuperFighter', (b'SuperFighter', b'SuperFighter', b'\x00\x6d', b'\x03\x00\x00\x00\x00')),
+    ('SuperFighter', (b'SuperFighter', b'SuperFighter', b'\x00\xa5', b'\x03\x00\x00\x00\x00')),
     ('Zombie', (b'Zombie', b'Zombie', b'\x00\xf3', b'\x02\x00\x00\x00\x00')),
+    ('LovelyRoom', (b'LovelyRoom', b'LovelyRoom', b'\x00\xa1', b'\x02\x00\x00\x00\x00')),
+    ('Gumiho', (b'Gumiho', b'Gumiho', b'\x00\xa4', b'\x02\x00\x00\x00\x00')),
+    ('CAPong', (b'CAPong', b'CAPong', b'\x00\xa3', b'\x02\x00\x00\x00\x00')),
+    ('RescueET', (b'RescueAliens', b'RescueAliens', b'\x00\xa3', b'\x02\x00\x00\x00\x00')),
+    ('Baseball', (b'Baseball', b'Baseball', b'\x00\xa3', b'\x02\x00\x00\x00\x00')),
+    ('Hamster', (b'Hamster', b'Hamster', b'\x00\xa3', b'\x02\x00\x00\x00\x00')),
+    ('Zzolman', (b'Zzolman', b'Zzolman', b'\x00\xa3', b'\x02\x00\x00\x00\x00')),
+    ('Popcade', (b'Popcade', b'Popcade', b'\x00\xa3', b'\x02\x00\x00\x00\x00')),
+    ('EventCamp', (b'EventCamp', b'Camp', b'\x00\x78', b'\x03\x00\x00\x00\x00')),
+    ('EventFactory', (b'EventFactory', b'Factory', b'\x00\x96', b'\x03\x00\x00\x00\x00')),
+    ('EventForest', (b'EventForest', b'Forest', b'\x00\xa0', b'\x03\x00\x00\x00\x00')),
+    ('EventOcean', (b'EventOcean', b'Ocean', b'\x00\xd2', b'\x03\x00\x00\x00\x00')),
+    ('EventPatrit', (b'EventPatrit', b'Patrit', b'\x00\xdc', b'\x03\x00\x00\x00\x00')),
     ('ExBula', (b'ExBula', b'Bula', b'\x03\x6e', b'\x03\x00\x00\x00\x00')),
     ('Bula', (b'Bula', b'Bula', b'\x00\x6e', b'\x02\x00\x00\x00\x00')),
     ('ExCamp', (b'ExCamp', b'Camp', b'\x03\x78', b'\x03\x00\x00\x00\x00')),
@@ -158,9 +180,9 @@ _FAMILY_THEME_META = (
     ('Forest', (b'Forest', b'Forest', b'\x00\xa0', b'\x03\x00\x00\x00\x00')),
     ('forest', (b'Forest', b'Forest', b'\x00\xa0', b'\x03\x00\x00\x00\x00')),
     ('Ice', (b'Ice', b'Ice', b'\x00\xaa', b'\x03\x00\x00\x00\x00')),
-    ('Snowy', (b'Ice', b'Ice', b'\x00\xaa', b'\x02\x00\x00\x00\x00')),
-    ('Xmas', (b'Ice', b'Ice', b'\x00\xaa', b'\x02\x00\x00\x00\x00')),
-    ('Island', (b'Ocean', b'Ocean', b'\x00\xd2', b'\x03\x00\x00\x00\x00')),
+    ('Snowy', (b'SnowyFields', b'Ice', b'\x00\xaa', b'\x02\x00\x00\x00\x00')),
+    ('Xmas', (b'Xmas', b'Xmas', b'\x00\xab', b'\x02\x00\x00\x00\x00')),
+    ('Island', (b'Island', b'Island', b'\x00\xd3', b'\x03\x00\x00\x00\x00')),
     ('Ocean', (b'Ocean', b'Ocean', b'\x00\xd2', b'\x03\x00\x00\x00\x00')),
     ('Kfg', (b'KFG', b'KFG', b'\x00\xbe', b'\x03\x00\x00\x00\x00')),
     ('kfg', (b'KFG', b'KFG', b'\x00\xbe', b'\x03\x00\x00\x00\x00')),
@@ -626,6 +648,8 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
             disp = display_by_name.get(name.lower())
             disp_text = disp.get('vi' if map_lang == 'vi' else 'en') if disp else None
             theme, img, gt, tail = _infer_family_meta(name)
+            if meta is not None and meta.get('tail'):
+                tail = meta['tail']
             f2 = b'\x01\x01'
             mid = b'\xff\xff\xff\x00\x00\x00\x0b' if name in _PVE_MONSTER_COOP_MAPS else b'\xff\xff\xff\x00\x00\x00\x00'
             if disp_text:
@@ -657,16 +681,15 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
             elif name in _B2_SPECIAL_MAPS:
                 # 17 B2 Special Maps load their live component (`CColoringComponent`,
                 # `CZombieComponent`, `CCAPongComponent`, `CGumihoComponent`, `CBulaComponent`)
-                # directly from `FxMap.idd` (`0xE79988..0xE79A4B`), while `0xE06860` hides
-                # event-gated `gt[1]` (`0x95`, `0xF3`, `0x6E`) when `[CPlayerMgr + 0x2A8]` is
-                # unset. Normalize `f2 = b'\x00\x01'`, `mid[4:6] = b'\x00\x00'`, and
-                # `gt = b'\x00\xa0'` so all 17 B2 maps stay selectable in `CÀI ĐẶT MAP`
-                # (`CHỌN MAP`), while preserving localized `s1` when available.
+                # directly from `FxMap.idd` (`0xE79988..0xE79A4B`). Keep their family `gt[1]`
+                # (for separate theme folders, verified live in `CA.exe`) with `gt[0] = 0`,
+                # `f2 = b'\x00\x01'`, and `mid[4:6] = b'\x00\x00'` so they stay selectable.
                 if not disp_text and (meta is None or not meta['s1']):
                     s1 = short
+                if gt[0] == 1:
+                    gt = bytes((0, gt[1]))
                 f2 = b'\x00\x01'
                 mid = mid[:4] + b'\x00\x00' + mid[6:7]
-                gt = b'\x00\xa0'
             else:
                 # Ensure every concrete catalog map stays selectable (f2[1]=1, required_grade<=1)
                 # and never carries a Random-group gt[0]==0x01 placeholder that triggers

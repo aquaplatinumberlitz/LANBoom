@@ -309,7 +309,8 @@ def check_rust_stock_items_parity(
         issues.append('stock_items.rs does not handle cat=20 (MotionBlur plus) alongside cat=12')
     if 'b"bc "' not in src:
         issues.append('stock_items.rs infer_avatar_slot_kind missing Vietnamese "bc " face prefix')
-    if 'unwrap_or((0, 7, item_id % 68))' not in src and '3 => (0, 7, item_id % 68)' not in src:
+    collapsed = re.sub(r'\s+', '', src).replace(',)', ')')
+    if 'unwrap_or((0,7,item_id%68))' not in collapsed and '3=>(0,7,item_id%68)' not in collapsed:
         issues.append('stock_items.rs type=3 Emotion must use % 68 fallback (Emotion_H068..079 missing in EmoTE.idx)')
     for t_check in ('lookup_recovered_sysitem(10, item_id)', 'lookup_recovered_sysitem(14, item_id)', 'lookup_recovered_sysitem(19, item_id)', 'lookup_recovered_sysitem(item_type, item_id)', 'lookup_recovered_sysitem(3, item_id)'):
         if t_check not in src:
@@ -443,7 +444,7 @@ def audit_shop_and_pet_l10n(
     kr_root: Path = DEFAULT_KR,
     srv_dir: Path = DEFAULT_SRV,
     overrides_path: Path = DEFAULT_OVERRIDES,
-    rust_file: Path | None = REPO / 'rust/crates/kr-wire/src/kr00967/f4_shop_mypage.rs',
+    rust_file: Path | None = REPO / 'rust/crates/kr-wire/src/kr00967/f4_shop_mypage/fxstock.rs',
     stock_items_file: Path | None = REPO / 'rust/crates/kr-wire/src/kr00967/f4_shop_mypage/stock_items.rs',
 ) -> dict:
     if str(TOOLS) not in sys.path:

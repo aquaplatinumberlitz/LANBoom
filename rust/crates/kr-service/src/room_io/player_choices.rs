@@ -172,7 +172,10 @@ impl Session {
                     };
                     (None, Some(team))
                 };
-                // Room controls can be clickable before the final setup write.
+                // Room controls can race Start121 into Loading or fire before final setup.
+                if next.phase != Phase::Idle {
+                    return Ok(ControlFlow::Break(()));
+                }
                 if next.waiting.ai_battle && team.is_some_and(|t| t != member.team) {
                     return Ok(ControlFlow::Break(()));
                 }

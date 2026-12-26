@@ -845,6 +845,48 @@ class ConfigureTests(unittest.TestCase):
         self.assertEqual(got_en['CaJJ_Camp08'], 'Pro Camp 08')
         self.assertEqual(got_en['MonPen01'], 'Penguin 01-1')
 
+    def test_separated_themes_and_real_hot_stars(self):
+        from kr_pack_config import _THEME_RANDOM_GROUPS, _infer_family_meta
+        hdr_ids = {gt1 for gt1, _ in _THEME_RANDOM_GROUPS}
+        for name, expected_gt1, expected_theme in (
+            ('Xmas06', 0xab, b'Xmas'),
+            ('Ice07', 0xaa, b'Ice'),
+            ('Island01', 0xd3, b'Island'),
+            ('Ocean04', 0xd2, b'Ocean'),
+            ('LovelyRoom02', 0xa1, b'LovelyRoom'),
+            ('Gumiho01', 0xa4, b'Gumiho'),
+            ('CAPong01', 0xa3, b'CAPong'),
+            ('RescueET01', 0xa3, b'RescueAliens'),
+            ('Zombie04', 0xf3, b'Zombie'),
+            ('Rabbit01', 0xf5, b'Rabbit'),
+            ('SuperFighter16', 0xa5, b'SuperFighter'),
+            ('Hdn_DarkCastle01', 0x8a, b'Hidden'),
+            ('BSBigCamp08', 0xa6, b'BigBattle'),
+            ('Forest07', 0xa0, b'Forest'),
+        ):
+            self.assertIn(expected_gt1, hdr_ids, f'missing header for {name}')
+            theme, _img, gt, _tail = _infer_family_meta(name)
+            self.assertEqual((gt[1], theme), (expected_gt1, expected_theme), name)
+        # Verify real KR Hot stars (tail[0] == 5 for Village10/Forest07) are preserved in Table238
+        ssd = Path(__file__).resolve().parents[1] / 'server' / 'map-names' / 'fxdynmapinfo.vi.ssd'
+        maps = ['Village10', 'Forest07', 'Xmas06', 'Island01']
+        for i, name in enumerate(maps):
+            self.write_map(name, code=200 + i)
+        room, _ = self.configure(maps, 'full-game', fxdynmapinfo=ssd, map_lang='vi')
+        table, _, _ = blob(self.read_packet(room['packets']['table']))
+        at = 2
+        tails = {}
+        for _ in range(struct.unpack_from('<H', table, 0)[0]):
+            at += 5
+            n0 = struct.unpack_from('<I', table, at)[0]; s0 = table[at + 4:at + 4 + n0].decode('ascii'); at += 4 + n0
+            n1 = struct.unpack_from('<I', table, at)[0]; at += 4 + n1 + 2
+            n2 = struct.unpack_from('<I', table, at)[0]; at += 4 + n2
+            n3 = struct.unpack_from('<I', table, at)[0]; at += 4 + n3
+            at += 11  # f2 (2) + mid (7) + code (2)
+            tails[s0] = table[at:at + 5]; at += 5
+        self.assertEqual(tails['Village10'][0], 5)
+        self.assertEqual(tails['Forest07'][0], 5)
+
 
 if __name__ == '__main__':
     unittest.main()
