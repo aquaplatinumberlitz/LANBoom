@@ -107,42 +107,59 @@ def crop_vn_glyph(imgs, fr):
 
 def assemble_banner(vn_entries, name: str, order, dys, gaps, guide_y: int,
                     kr_x: list[int], center_x: int, slice_groups: list[tuple[int, int]],
-                    split_last_excl: bool = False):
-    """Assemble baseline-locked Boom VN banner into 1 atlas image + KR-matched frame records."""
+                    split_last_excl: bool = False,
+                    target_h: int = 59, max_w: int = 402):
+    """Assemble baseline-locked Boom VN banner, scaled to match KR's exact 59px height
+    and top-aligned to KR's y=0..59 slot so it never overlaps the result summary table."""
     imgs, frames = vn_entries[name]
     glyphs = [crop_vn_glyph(imgs, frames[i]) for i in order]
-    h = max(dy + g.height for dy, g in zip(dys, glyphs)) + 2
+    h_raw = max(dy + g.height for dy, g in zip(dys, glyphs)) + 2
     xs = []
     x = 1
     for gi, g in enumerate(glyphs):
         xs.append((x, x + g.width))
         x += g.width + (gaps[gi] if gi < len(gaps) else 0)
-    w = x + 1
-    atlas = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    w_raw = x + 1
+    atlas_raw = Image.new('RGBA', (w_raw, h_raw), (0, 0, 0, 0))
     for (x0, _x1), dy, g in zip(xs, dys, glyphs):
-        atlas.alpha_composite(g, (x0, dy))
+        atlas_raw.alpha_composite(g, (x0, dy))
 
-    # Build exact pixel slice ranges (cover 0..w with zero overlap and zero gap loss)
-    slices = []
+    # Build raw slice x boundaries before scaling
+    raw_slices = []
     if split_last_excl:
-        # Split the final '!!' glyph cleanly into two '!' slices
         excl_x0, excl_x1 = xs[-1]
         mid = (excl_x0 + excl_x1) // 2
         for g0, g1 in slice_groups:
             sx0 = 0 if g0 == 0 else xs[g0][0]
             sx1 = xs[g1][1]
-            slices.append((sx0, sx1))
-        slices.append((excl_x0, mid))
-        slices.append((mid, w))
+            raw_slices.append((sx0, sx1))
+        raw_slices.append((excl_x0, mid))
+        raw_slices.append((mid, w_raw))
     else:
         for gi, (g0, g1) in enumerate(slice_groups):
-            sx0 = 0 if gi == 0 else slices[-1][1]
-            sx1 = w if gi == len(slice_groups) - 1 else xs[g1][1] + (gaps[g1] if g1 < len(gaps) else 0) // 2
-            slices.append((sx0, sx1))
+            sx0 = 0 if gi == 0 else raw_slices[-1][1]
+            sx1 = w_raw if gi == len(slice_groups) - 1 else xs[g1][1] + (gaps[g1] if g1 < len(gaps) else 0) // 2
+            raw_slices.append((sx0, sx1))
+
+    # Crop tight vertically so top pixel sits cleanly at y=0, then scale proportionally to KR height/width
+    bb = atlas_raw.getchannel('A').getbbox()
+    bx0, by0, bx1, by1 = bb if bb else (0, 0, w_raw, h_raw)
+    cropped = atlas_raw.crop((0, by0, w_raw, by1))
+    scale = min(target_h / cropped.height, max_w / max(1, bx1 - bx0), 1.0)
+    w = max(1, int(round(cropped.width * scale)))
+    h = max(1, int(round(cropped.height * scale)))
+    atlas = snap_1bit(cropped.resize((w, h), Image.Resampling.LANCZOS), edge_rgb=(14, 16, 20), thresh=88)
+
+    slices = []
+    for gi, (rx0, rx1) in enumerate(raw_slices):
+        sx0 = 0 if gi == 0 else slices[-1][1]
+        sx1 = w if gi == len(raw_slices) - 1 else max(sx0 + 1, min(w - 1, int(round(rx1 * scale))))
+        slices.append((sx0, sx1))
 
     assert len(slices) == len(kr_x), f'{name}: {len(slices)} slices vs {len(kr_x)} kr_x'
     start_x = center_x - w // 2
-    oy = 59 - guide_y  # aligns banner baseline directly to KR baseline (y=3..62 -> drop y=103..162)
+    # Center vertically inside KR's exact 0..59 slot (never hanging below y=59 into summary table!)
+    oy = -(max(0, (target_h - h) // 2))
 
     recs = []
     for (sx0, sx1), kx in zip(slices, kr_x):
@@ -150,7 +167,7 @@ def assemble_banner(vn_entries, name: str, order, dys, gaps, guide_y: int,
         ox = kx - (start_x + sx0)
         dw = sx1 - sx0
         recs.append(struct.pack('<12i', ox, oy, -1, 0, sx0, 0, sx1, h, dw, h, 0, 0))
-    print(f'  {name}: atlas={w}x{h} start_x={start_x} oy={oy} slices={slices}')
+    print(f'  {name}: raw={w_raw}x{by1 - by0} scale={scale:.3f} -> atlas={w}x{h} start_x={start_x} oy={oy} slices={slices}')
     return atlas, recs
 
 
@@ -167,6 +184,8 @@ def main():
             kr_x=[178, 277, 306, 381],
             center_x=307,
             slice_groups=[(0, 1), (2, 2), (3, 4), (5, 5)],
+            target_h=58,
+            max_w=258,
         ),
         'Game/Lose': dict(
             order=[0, 1, 2, 3, 4, 5, 6, 7],
@@ -174,8 +193,10 @@ def main():
             gaps=[1, 1, 22, 1, 1, 1, 2],
             guide_y=66,
             kr_x=[153, 220, 293, 363, 432],
-            center_x=305,
+            center_x=321,
             slice_groups=[(0, 1), (2, 2), (3, 4), (5, 6), (7, 7)],
+            target_h=58,
+            max_w=336,
         ),
         'Game/Draw': dict(
             order=[0, 1, 2, 3],
@@ -186,6 +207,8 @@ def main():
             center_x=305,
             slice_groups=[(0, 0), (1, 1), (2, 2)],
             split_last_excl=True,
+            target_h=58,
+            max_w=362,
         ),
         'Game/Perfect': dict(
             order=[0, 1, 2, 3, 4, 5, 6, 7],
@@ -195,6 +218,8 @@ def main():
             kr_x=[104, 158, 208, 261, 310, 360, 410, 459],
             center_x=305,
             slice_groups=[(i, i) for i in range(8)],
+            target_h=58,
+            max_w=402,
         ),
     }
 

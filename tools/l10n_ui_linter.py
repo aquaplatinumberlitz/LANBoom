@@ -180,7 +180,7 @@ DEFAULT_SHOP_CATEGORIES = {
         (1, 0, 'Trò chơi'), (1, 1, 'Tất cả'), (1, 2, 'Chủ'), (1, 3, 'Kim'),
         (1, 4, 'Tiện ích'), (1, 5, 'Cá'), (1, 6, 'Đôi'), (1, 7, 'Pet'),
         (2, 0, 'Nhân vật'), (2, 1, 'T.cả'), (2, 2, 'Bom'), (2, 3, 'NV'),
-        (2, 4, 'Nón'), (2, 5, 'Áo'), (2, 6, 'Mặt'), (2, 7, 'Cánh'), (2, 8, 'Cảm'), (2, 9, 'H.ứng'),
+        (2, 4, 'Nón'), (2, 5, 'Áo'), (2, 6, 'Mặt'), (2, 7, 'Cánh'), (2, 8, 'B.cảm'), (2, 9, 'H.ứng'),
         (3, 0, 'Trang trí'), (3, 1, 'Tất cả'), (3, 2, 'Nền'), (3, 3, 'Cờ'),
         (3, 4, 'Sàn'), (3, 5, 'H.ứng'), (3, 6, 'ID'), (3, 7, 'Cấp'), (3, 8, 'Khác'),
         (6, 0, 'Bộ đồ'), (6, 1, 'Bộ đồ'),
@@ -198,7 +198,7 @@ DEFAULT_SHOP_CATEGORIES = {
     ),
 }
 
-SHOP_SUBBAR_MAX_PX = 360  # < 368px Sort dropdown button boundary
+SHOP_SUBBAR_MAX_PX = 390  # Live Wine measurement (08_shop_cat2_bom_cam_bar.png): Sort dropdown left edge is x=425px (text starts x=25px -> 400px span)
 MAP_DISPLAY_MAX_PX = 114
 STOCK_NAME_MAX_PX = 126
 PET_BUBBLE_MAX_PX = 76
