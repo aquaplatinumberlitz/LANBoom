@@ -2,6 +2,34 @@
 
 ### Hợp nhất nhánh & bàn giao 29/12 cho Codex · 26/12/2026
 
+### Independent self-built Wine/server lane · `qa1227-own-*` · 27/12/2026
+
+Để không chạm phiên agy (`user-live-1226-qol`, server PID `1476785`), đã build
+binary `boom-server` riêng từ HEAD trong `rust/target/release` (SHA-256
+`1dc3ca1dce9652bd2c8e81fab5cc20f8098d9067e0d0368205fe4b53c872f46c`) và đóng
+archive Kart riêng `own-kart-current-r3.tar.gz` (SHA-256
+`9771df966e4d6d7554a837634105c7ee5ccef38a49b19caee5050ce673132147`). Wine
+được chạy dưới `unshare -Urn` với prefix/display/lock riêng; không có process
+chung với agy.
+
+- `ITEM-NITRO-RUNTIME`: CATALOG PASS; exploratory run `qa1227-own-nitro-explore-r3`
+  xác nhận mount `C→S124`/peer `S→C165` nhưng `0/3` request
+  `C→S127/sub0 kind=153`. Report SHA-256
+  `b8c05144ca04f8b1f5efad427f1ecf9df37a39598fa6f37cc9c0355a3fab7702`.
+- `ITEM-FUEL-RUNTIME`: cùng archive/lane, mount có nhưng `0/1`
+  `C→S127/sub0 kind=154`; report SHA-256
+  `3abcc6311ccf1058005bf990826c34c534fb7794cfc8981665b4fa4d6e3bcd98`.
+- `GE-BUG-004`: readiness trên đúng catalog archive đạt static PASS cho
+  `Baseball03`/`Kart02`, nhưng vẫn thiếu fixture tương tác bounded và oracle
+  lap/baseball/result-reset; report SHA-256
+  `4ff8447e5feec989ceac91e229579b5853b834a3b01dcb6b540d518982433621`.
+
+Hai lượt Nitro/Fuel là exploratory bounded runs dùng cờ bypass tạm thời và
+fixture oracle placeholder chỉ để đo input/packet; không dùng chúng để nâng
+verdict. Vì vậy ba ID vẫn mở (Nitro/Fuel `BLOCKED`, GE-BUG-004 `NOT TESTED`),
+không có PASS giả hoặc thay đổi candidate table. `tools.test_run_qa` 82/82,
+F2 fail-closed Rust test 1/1 và `check_docs.py` PASS; không phát hành.
+
 ### Independent Wine lane audit · `qa1227-trap225-*` · 27/12/2026
 
 Đã chạy Wine bằng namespace, prefix và lock riêng qua `KR_WINE_RUNTIME_LOCK`; không

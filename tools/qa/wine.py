@@ -2680,7 +2680,14 @@ class Batch:
         """Probe the group-11 placement path and retain unresolved semantics."""
         self._item_start(host, guest)
         try:
-            self._item_pickup(guest, "bond-trap", seconds=.45)
+            oracle = self.cfg.get("semantic_oracle")
+            pickup_route = oracle.get("bond_trap_pickup_route") if isinstance(oracle, dict) else None
+            self._item_pickup(
+                guest,
+                "bond-trap",
+                seconds=.45,
+                route=pickup_route,
+            )
         except TimeoutError:
             self._item_quit_if_match_visible(guest, "bond-trap")
             self._item_quit_if_match_visible(host, "bond-trap")
