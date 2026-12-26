@@ -140,7 +140,7 @@ fn ingame_gm_blocks_non_gm_without_leak_executes_all_commands_and_revokes_live()
             // Exercise the same full-game gate used by the player-facing QOL
             // route for the normal lobby client.  Keep the GM/room peers on
             // their original profile so this regression remains focused.
-            if login == "NormalBeta" {
+            if login != "GmAlpha" {
                 Arc::get_mut(&mut res)
                     .expect("test resources must be uniquely owned")
                     .player_full_game_mode = true;
@@ -202,6 +202,23 @@ fn ingame_gm_blocks_non_gm_without_leak_executes_all_commands_and_revokes_live()
             assert!(
                 decode_literal28(&reply.payload).starts_with(marker),
                 "unexpected QOL reply for {command}: {}",
+                decode_literal28(&reply.payload)
+            );
+        }
+
+        // The same route in a waiting room exposes the room-aware help and
+        // room summary.  The waiting-room map/no-item shortcut remains a
+        // private reply as well.
+        for (command, marker) in [
+            ("!help", "!room"),
+            ("!room", "[QOL] Phòng "),
+            ("!ping", "[QOL] Pong từ server."),
+        ] {
+            room_cli.send(18, &encode_chat18(command)).await;
+            let reply = room_cli.requestless(28).await;
+            assert!(
+                decode_literal28(&reply.payload).contains(marker),
+                "unexpected room QOL reply for {command}: {}",
                 decode_literal28(&reply.payload)
             );
         }

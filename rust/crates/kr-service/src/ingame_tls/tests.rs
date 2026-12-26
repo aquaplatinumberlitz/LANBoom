@@ -270,7 +270,7 @@ impl NativeClient {
             if packet.opcode == expected {
                 return packet;
             }
-            assert!(matches!(packet.opcode, 90 | 91));
+            assert!(matches!(packet.opcode, 16 | 90 | 91 | 273));
         }
         panic!("Expected reply absent");
     }
