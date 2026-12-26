@@ -6433,6 +6433,8 @@ Q08 xuất `support-summary.txt` đã lọc bí mật; Q09 giữ trạng thái l
 nhất quán; Q10 có baseline/golden sprite hiện hành. Commit mới `e21be12c` bổ
 sung Q06 và tách số kết nối/Bot cho `!online` và `!room`. Đây chỉ là bằng chứng
 code/static/unit, chưa nâng ca nào thành PASS runtime.
+Commit `ffb98c11` tinh chỉnh câu trả lời thành số **người** và số **Bot** riêng,
+không để người chơi phải tự trừ tổng kết nối.
 
 ### QOL implementation checkpoint · `feat/qol-pack` · 26/12/2026
 
