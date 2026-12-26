@@ -6426,13 +6426,14 @@ qua nhãn nhưng sai 7 Nón; cả hai còn lỗi Pet, Back và thời hạn thu�
 rớt chủ khi thay bot (#1133), giữ Space (#1131). Chưa nghiệm thu Windows 10 sạch
 2K/DPI/D3D9/CEF/IME, M8 và Internet thật. Chưa phát hành. [Quy trình](README.md).
 
-**[QOL đã duyệt](README.md#qol-đã-duyệt-trước-open-beta) · 0/12 nghiệm thu runtime**, tối đa 15% sau P0.
+**[QOL đã duyệt](README.md#qol-đã-duyệt-trước-open-beta) · 4/12 PASS runtime, 4/12 PARTIAL runtime, 4/12 static/not tested**, tối đa 15% sau P0.
 Trên branch `feat/qol-pack`, mã Q01–Q05 và Q11–Q12 đã có route server/unit;
 Q06 có cảnh báo focus launcher đa ngôn ngữ; Q07 có chuỗi lỗi có hướng xử lý;
 Q08 xuất `support-summary.txt` đã lọc bí mật; Q09 giữ trạng thái launcher/Server
 nhất quán; Q10 có baseline/golden sprite hiện hành. Commit mới `e21be12c` bổ
-sung Q06 và tách số kết nối/Bot cho `!online` và `!room`. Đây chỉ là bằng chứng
-code/static/unit, chưa nâng ca nào thành PASS runtime.
+sung Q06 và tách số kết nối/Bot cho `!online` và `!room`. Ở thời điểm
+ checkpoint này, đây chỉ là bằng chứng code/static/unit; các verdict runtime mới
+ được ghi ở mục Wine phía dưới.
 Commit `ffb98c11` tinh chỉnh câu trả lời thành số **người** và số **Bot** riêng,
 không để người chơi phải tự trừ tổng kết nối.
 
@@ -6452,10 +6453,14 @@ không để người chơi phải tự trừ tổng kết nối.
 
 Kiểm tra tại checkpoint: `cargo test -p kr-service --lib qol --locked` 4/4,
 `cargo test -p kr-player --bin kr-player --locked` 44/44, và `cargo check`
-cho cả hai crate đều PASS. Chưa có bằng chứng Wine/Windows cho Q01–Q12; tiếp tục
-giữ trạng thái `NOT TESTED`/`BLOCKED` cho runtime cho tới khi có gói và ca hợp lệ.
+cho cả hai crate đều PASS. Đây là snapshot trước khi có gói Wine r2–r4; không dùng
+đoạn này thay cho verdict runtime hiện hành.
 
-### QOL quick audit · 26/12/2026
+### QOL quick audit lịch sử · 26/12/2026
+
+Mục này giữ snapshot trước lượt Wine r2–r4. Verdict hiện hành nằm ở mục
+`QOL Wine runtime QA` ngay bên dưới; không dùng bảng lịch sử này để suy ra trạng
+thái hiện tại của Q10/Q11.
 
 Lô kiểm bounded không mở soak: `kr-service` QOL **5/5 PASS**, `kr-player`
 **44/44 PASS**, `kr-server-gui` **2/2 PASS**, `tools/check_docs.py` **PASS**.
