@@ -1646,6 +1646,12 @@ pub(super) async fn stream(
                                             )
                                             .await?;
                                     }
+                                    if let Some(reason) = ev["reason"].as_str()
+                                        && let Some(message) = super::qol::shop_denial_notice(reason)
+                                    {
+                                        let notice = kr_wire::kr00967::room_chat28_literal(&message)?;
+                                        driver.lobby_reply(&mut lane, &mut send, 28, &notice).await?;
+                                    }
                                     ev
                                 } else if opcode == 506 {
                                     handle_f4_shop_506(
@@ -1938,6 +1944,12 @@ pub(super) async fn stream(
                         driver
                             .lobby_reply(&mut lane, &mut send, reply_op, &reply_body)
                             .await?;
+                    }
+                    if let Some(reason) = ev["reason"].as_str()
+                        && let Some(message) = super::qol::shop_denial_notice(reason)
+                    {
+                        let notice = kr_wire::kr00967::room_chat28_literal(&message)?;
+                        driver.lobby_reply(&mut lane, &mut send, 28, &notice).await?;
                     }
                     let _ = resources.events.try_send(ev);
                 }

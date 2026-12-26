@@ -117,6 +117,22 @@ pub(crate) fn history_notice(command: Command, history: &[MatchRecord], player_i
     }
 }
 
+pub(crate) fn shop_denial_notice(reason: &str) -> Option<String> {
+    let message = match reason {
+        "insufficient_funds" | "insufficient_lucci" => "Không đủ Lucci/Cash để mua món này.",
+        "bag_limit" => "Túi đồ đã đầy hoặc chưa mở đủ ô.",
+        "unknown_item_key" | "no_catalog" => "Món đồ này hiện không còn trong Shop.",
+        "unsupported_currency" => "Loại tiền này không được dùng cho món đồ.",
+        "invalid_recipient" => "Không thể tặng món đồ cho người nhận này.",
+        "not_owned" => "Bạn chưa sở hữu món đồ cần dùng.",
+        "purchase_failed" | "backend_error" => {
+            "Giao dịch chưa hoàn tất; hãy kiểm tra túi và số dư trước khi thử lại."
+        }
+        _ => return None,
+    };
+    Some(format!("[Shop] {message}"))
+}
+
 fn format_stats(lobby: Option<&Lobby>, room: Option<&BotRoomSnapshot>) -> String {
     match (lobby, room) {
         (Some(lobby), Some(room)) => format!(
@@ -175,5 +191,14 @@ mod tests {
         assert!(!notice(Command::Help, None, None, false).contains("!room"));
         assert!(notice(Command::Help, None, None, true).contains("!bot help"));
         assert!(notice(Command::Ping, None, None, false).contains("RTT"));
+    }
+
+    #[test]
+    fn shop_denial_notice_maps_only_safe_bounded_reasons() {
+        assert_eq!(
+            shop_denial_notice("insufficient_funds").as_deref(),
+            Some("[Shop] Không đủ Lucci/Cash để mua món này.")
+        );
+        assert_eq!(shop_denial_notice("item_key_123"), None);
     }
 }
