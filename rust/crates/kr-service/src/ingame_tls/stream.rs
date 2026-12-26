@@ -684,7 +684,15 @@ pub(super) async fn stream(
                 continue;
             }
             let room_packet = match room
-                .packet(&input, driver, &mut lane, &mut send, &resources, id)
+                .packet(
+                    &input,
+                    driver,
+                    &mut lane,
+                    &mut send,
+                    &resources,
+                    id,
+                    &transport,
+                )
                 .await
             {
                 Ok(value) => value,

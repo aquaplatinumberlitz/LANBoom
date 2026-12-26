@@ -193,7 +193,7 @@ fn ingame_gm_blocks_non_gm_without_leak_executes_all_commands_and_revokes_live()
             ("!help", "[QOL] Lệnh khả dụng:"),
             ("!online", "[QOL] Online:"),
             ("!room", "[QOL] Bạn chưa ở trong phòng."),
-            ("!ping", "[QOL] Pong từ server."),
+            ("!ping", "[QOL] Pong"),
             ("!stats", "[QOL] Chưa có trận nào được lưu"),
             ("!last", "[QOL] Chưa có trận nào được lưu"),
         ] {
@@ -212,7 +212,7 @@ fn ingame_gm_blocks_non_gm_without_leak_executes_all_commands_and_revokes_live()
         for (command, marker) in [
             ("!help", "!room"),
             ("!room", "[QOL] Phòng "),
-            ("!ping", "[QOL] Pong từ server."),
+            ("!ping", "[QOL] Pong"),
         ] {
             room_cli.send(18, &encode_chat18(command)).await;
             let reply = room_cli.requestless(28).await;

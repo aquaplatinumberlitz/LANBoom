@@ -9,6 +9,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use std::{
     io,
     path::{Path, PathBuf},
+    time::Duration,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,6 +42,7 @@ pub(crate) fn notice(
     bot_enabled: bool,
     bot_count: usize,
     room_bot_count: usize,
+    rtt: Option<Duration>,
 ) -> String {
     match command {
         Command::Help => help_notice(room.is_some(), bot_enabled),
@@ -71,9 +73,13 @@ pub(crate) fn notice(
             }
             None => "[QOL] Bạn chưa ở trong phòng.".into(),
         },
-        Command::Ping => {
-            "[QOL] Pong từ server. Server không giả lập số ping; xem RTT tại client.".into()
-        }
+        Command::Ping => match rtt {
+            Some(rtt) => format!(
+                "[QOL] Pong · {} ms.",
+                rtt.as_millis().min(u128::from(u64::MAX))
+            ),
+            None => "[QOL] Pong từ server.".into(),
+        },
         Command::Stats => format_stats(lobby, room),
         Command::Last => "[QOL] Chưa có trận nào được lưu cho tài khoản này.".into(),
     }
@@ -353,10 +359,21 @@ mod tests {
 
     #[test]
     fn help_and_ping_are_safe_static_notices() {
-        assert!(notice(Command::Help, None, None, false, 0, 0).contains("!online"));
-        assert!(!notice(Command::Help, None, None, false, 0, 0).contains("!room"));
-        assert!(notice(Command::Help, None, None, true, 0, 0).contains("!bot help"));
-        assert!(notice(Command::Ping, None, None, false, 0, 0).contains("RTT"));
+        assert!(notice(Command::Help, None, None, false, 0, 0, None).contains("!online"));
+        assert!(!notice(Command::Help, None, None, false, 0, 0, None).contains("!room"));
+        assert!(notice(Command::Help, None, None, true, 0, 0, None).contains("!bot help"));
+        assert_eq!(
+            notice(
+                Command::Ping,
+                None,
+                None,
+                false,
+                0,
+                0,
+                Some(Duration::from_millis(7))
+            ),
+            "[QOL] Pong · 7 ms."
+        );
         let lobby = Lobby {
             online_players: 4,
             room_count: 2,
@@ -364,17 +381,58 @@ mod tests {
             active_rounds: 1,
             loading_rounds: 0,
         };
-        let online = notice(Command::Online, Some(&lobby), None, true, 2, 0);
+        let online = notice(Command::Online, Some(&lobby), None, true, 2, 0, None);
         assert!(online.contains("2 người") && online.contains("2 Bot"));
     }
 
     #[test]
     fn shop_denial_notice_maps_only_safe_bounded_reasons() {
+        for reason in [
+            "insufficient_funds",
+            "insufficient_lucci",
+            "bag_limit",
+            "unknown_item_key",
+            "no_catalog",
+            "unsupported_currency",
+            "invalid_recipient",
+            "not_owned",
+            "purchase_failed",
+            "backend_error",
+        ] {
+            assert!(shop_denial_notice(reason).is_some(), "missing safe mapping: {reason}");
+        }
         assert_eq!(
             shop_denial_notice("insufficient_funds").as_deref(),
             Some("[Shop] Không đủ Lucci/Cash để mua món này.")
         );
         assert_eq!(shop_denial_notice("item_key_123"), None);
+    }
+
+    #[test]
+    fn room_notice_separates_humans_and_bots() {
+        let room = BotRoomSnapshot {
+            key: crate::room_registry::RoomKey {
+                id: crate::room_registry::RoomId(3),
+                session: 9,
+                generation: 1,
+            },
+            in_waiting_room: true,
+            host_identity: Some(1),
+            open_slots: 2,
+            password: Vec::new(),
+            team_mode: false,
+            coop_single_team: false,
+            ai_battle: false,
+            player_choices: true,
+            member_teams: vec![(0, 1, 0), (1, 0xB001, 1), (2, 0xB002, 0)],
+            admitted_characters: Vec::new(),
+            existing_characters: Vec::new(),
+            host_display_name: Some("Host".into()),
+            room_title: "Room".into(),
+        };
+        let text = notice(Command::Room, None, Some(&room), true, 2, 2, None);
+        assert!(text.contains("1 người") && text.contains("2 Bot"));
+        assert!(text.contains("còn 2 ô") && text.contains("chờ"));
     }
 
     #[test]
@@ -415,6 +473,55 @@ mod tests {
         };
         assert!(history_notice(Command::Last, &[record.clone()], 7).contains("Forest07"));
         assert!(history_notice(Command::Stats, &[record], 7).contains("thắng 1"));
+    }
+
+    #[test]
+    fn history_stats_cover_loss_draw_and_cancelled_outcomes() {
+        fn record(id: i64, outcome: crate::accounts::MatchOutcome) -> MatchRecord {
+            MatchRecord {
+                id,
+                start: crate::accounts::MatchStart {
+                    key: crate::accounts::MatchKey {
+                        boot_epoch: 1,
+                        room_session: id as u16,
+                        room_id: id as u32,
+                        room_generation: 1,
+                        round: 1,
+                    },
+                    map_code: 501,
+                    map_name: "Village00".into(),
+                    started_at: id,
+                    players: vec![crate::accounts::MatchParticipant {
+                        account_id: 7,
+                        player_id: 7,
+                        slot: 0,
+                        character_key: 1,
+                        team: 0,
+                    }],
+                },
+                finish: Some(crate::accounts::MatchFinish {
+                    ended_at: id + 1,
+                    reason: crate::accounts::MatchEndReason::Elimination,
+                    players: vec![crate::accounts::MatchPlayerFinish {
+                        slot: 0,
+                        outcome,
+                        exit: crate::accounts::MatchExit::Present,
+                        pickup_lucci: 0,
+                    }],
+                }),
+                reward_per_player: 0,
+            }
+        }
+        let text = history_notice(
+            Command::Stats,
+            &[
+                record(1, crate::accounts::MatchOutcome::Loss),
+                record(2, crate::accounts::MatchOutcome::Draw),
+                record(3, crate::accounts::MatchOutcome::Cancelled),
+            ],
+            7,
+        );
+        assert!(text.contains("thua 1") && text.contains("hòa 1") && text.contains("hủy 1"));
     }
 
     #[test]

@@ -6504,7 +6504,7 @@ Wine):
 |---|---|---|
 | Q01 | **PASS runtime (1 máy)** | `r2`: lobby ẩn `!room`, phòng hiện `!room` + `!bot help`, `!room` ngoài phòng báo riêng, chat thường không bị nuốt. |
 | Q02 | **PARTIAL runtime** | `r2`: lobby/room tách người & Bot đúng ở ca 1 máy (`1 người, 0 Bot`); chưa chạy soak nhiều máy (vào/rời/đổi chủ/mất kết nối). |
-| Q03 | **PARTIAL runtime** | `r2`: trả lời pong 1 dòng sạch không ngắt từ (`03_lobby_ping.png`); chưa báo RTT đơn vị `ms` từ server. |
+| Q03 | **PARTIAL runtime** | `r2`: trả lời pong 1 dòng sạch không ngắt từ (`03_lobby_ping.png`); HEAD hiện tại đã trả RTT thật dạng ngắn `Pong · N ms.` và native TLS test PASS, cần chụp lại client để nâng runtime. |
 | Q04 | **PASS runtime (tạo lại cùng mode)** | `r4`: `!map Xmas03` → rời phòng → tạo lại `S03` tự khôi phục `Noel 03` (`19_room_recreated_q04_q05.png`, `native_tls_qol_last_map_applied`, random `Factory19` không ghi đè). Đổi mode/tài khoản/map bị gỡ: mới có unit test. |
 | Q05 | **PARTIAL runtime** | `r4`: `!noitem on` lưu `qol_room_preferences=(2,0,1)` và phát `native_tls_qol_no_items_applied` khi tạo lại `S03`. BotOptions/đổi chủ: chưa test live. |
 | Q06 | STATIC PASS / runtime NOT TESTED | `kr-player` unit tests **44/44 + 4/4 + 7/7 PASS**; chưa test Alt+Tab Wine/Windows live. |
@@ -6512,10 +6512,10 @@ Wine):
 | Q08 | STATIC PASS / runtime NOT TESTED | `kr-player` `diag.rs` redaction unit tests PASS; chưa bấm xuất file GUI live. |
 | Q09 | STATIC PASS / runtime NOT TESTED | `kr-server-gui` **2/2 PASS**; chưa test tray thu/hiện GUI live. |
 | Q10 | **PASS runtime (`cat=2` `Bom`/`Cảm` + linter/audit)** | `r2`/`r4`: `08_shop_cat2_bom_cam_bar.png` hiện đúng `Bom`/`Cảm`, `l10n_ui_linter.py` 0 lỗi, `shop_l10n_audit.py` `"ok": true`. Chưa chụp cuộn riêng từng thẻ của cả 26 món đổi tên. |
-| Q11 | **PARTIAL runtime** | `r3`: mua hợp lệ live PASS (`Tim bùm bùm plus`, `487,200 → 475,200` Xu, `15b_shop_after_buy.png`, `native_tls_f4_shop_506_replied`); denial mapping có unit test `5/5`, chưa chạy ma trận thiếu tiền/đầy túi/món trùng live. |
-| Q12 | **PASS runtime (sổ thắng)** | `r2`: `07_lobby_normal_chat.png` khớp sổ (`2 trận: thắng 2, thua 0, hòa 0, hủy 0`; `MonGolem01 · map 501 · kết quả win`). Empty-history có `gm_tests` unit test; thua/hòa/thoát chưa chạy trận mới. |
+| Q11 | **PARTIAL runtime** | `r3`: mua hợp lệ live PASS (`Tim bùm bùm plus`, `487,200 → 475,200` Xu, `15b_shop_after_buy.png`, `native_tls_f4_shop_506_replied`); unit test hiện bao phủ toàn bộ reason denial an toàn, chưa chạy ma trận thiếu tiền/đầy túi/món trùng live. |
+| Q12 | **PASS runtime (sổ thắng)** | `r2`: `07_lobby_normal_chat.png` khớp sổ (`2 trận: thắng 2, thua 0, hòa 0, hủy 0`; `MonGolem01 · map 501 · kết quả win`). Unit test hiện bao phủ empty-history và thắng/thua/hòa/hủy; chưa chạy trận runtime mới cho các kết quả còn lại. |
 
-Static checks đi kèm: `kr-service --lib qol` **5/5 PASS**, `kr-player` **44/44 + 4/4 + 7/7 PASS**, `kr-server-gui` **2/2 PASS**, `shop_l10n_audit.py` **`"ok": true`**, `l10n_ui_linter.py` **0 lỗi**, `check_docs.py` **OK**.
+Static checks đi kèm: `kr-service --lib qol` **7/7 PASS**, native TLS exact QOL **1/1 PASS**, `kr-player` **44/44 + 4/4 + 7/7 PASS**, `kr-server-gui` **2/2 PASS**, `shop_l10n_audit.py` **`"ok": true`**, `l10n_ui_linter.py` **0 lỗi**, `check_docs.py` **OK**.
 
 ## Cập nhật phiên QA 16/12/2026
 

@@ -256,6 +256,7 @@ impl State {
         send: &mut quinn::SendStream,
         resources: &Resources,
         stream_id: u64,
+        transport: &quinn::Connection,
     ) -> io::Result<bool> {
         if !lane.in_lobby() {
             return Ok(false);
@@ -883,6 +884,7 @@ impl State {
                             bot_enabled,
                             bot_count,
                             room_bot_count,
+                            Some(transport.rtt()),
                         )
                     }
                 };
