@@ -531,6 +531,9 @@ impl Player {
                     self.config.is_some().then_some(Message::RepairFromHome),
                 ));
         }
+        if let Some(notice) = self.focus_notice {
+            body = body.push(text(self.t(notice)).size(13).color(look::SUN));
+        }
         if let Some(notice) = self
             .friends_notice
             .or((!hosting).then_some(Copy::FriendsNoHost))
@@ -626,6 +629,9 @@ impl Player {
             );
         } else if let Some(notice) = self.server_notice {
             body = body.push(text(self.t(notice)).size(13).color(look::CORAL));
+        }
+        if let Some(notice) = self.focus_notice {
+            body = body.push(text(self.t(notice)).size(13).color(look::SUN));
         }
         body = body
             .push(primary)

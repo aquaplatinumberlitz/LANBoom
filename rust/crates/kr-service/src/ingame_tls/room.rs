@@ -853,10 +853,27 @@ impl State {
                     }
                     _ => {
                         let lobby = resources.hub.as_ref().and_then(|hub| hub.health().ok());
-                        let bot_enabled = resources.bot_manager.as_ref().is_some_and(|manager| {
-                            manager.bot_mode() != crate::bot_ai::BotMode::Off
-                        });
-                        super::qol::notice(command, lobby.as_ref(), room.as_ref(), bot_enabled)
+                        let (bot_enabled, bot_count, room_bot_count) = resources
+                            .bot_manager
+                            .as_ref()
+                            .map(|manager| {
+                                (
+                                    manager.bot_mode() != crate::bot_ai::BotMode::Off,
+                                    manager.total_active_bots(),
+                                    room.as_ref().map_or(0, |snapshot| {
+                                        manager.active_bot_count_in_room(snapshot.key.session)
+                                    }),
+                                )
+                            })
+                            .unwrap_or((false, 0, 0));
+                        super::qol::notice(
+                            command,
+                            lobby.as_ref(),
+                            room.as_ref(),
+                            bot_enabled,
+                            bot_count,
+                            room_bot_count,
+                        )
                     }
                 };
                 let reply_28 = kr_wire::kr00967::room_chat28_literal(&reply)?;

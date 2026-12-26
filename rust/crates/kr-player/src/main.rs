@@ -89,6 +89,10 @@ fn should_restore_after_game(auto_minimized: bool, closing: bool) -> bool {
     auto_minimized && !closing
 }
 
+fn should_warn_on_focus_return(focused: bool, session_active: bool, focus_was_lost: bool) -> bool {
+    focused && session_active && focus_was_lost
+}
+
 #[derive(Clone)]
 enum Message {
     Language(Language),
@@ -154,6 +158,7 @@ enum Message {
     DesktopDone(desktop::Action, bool),
     Stop,
     Close,
+    WindowFocus(bool),
 }
 
 #[derive(Default)]
@@ -243,6 +248,8 @@ struct Player {
     session: Option<Session>,
     closing: bool,
     launch_error: Option<Copy>,
+    focus_notice: Option<Copy>,
+    game_focus_lost: bool,
     preference_error: bool,
     initial_repair_attempted: bool,
     modal_notice: Option<(Copy, bool)>,
@@ -490,6 +497,8 @@ impl Player {
             session: None,
             closing: false,
             launch_error: None,
+            focus_notice: None,
+            game_focus_lost: false,
             preference_error: false,
             initial_repair_attempted: false,
             modal_notice: None,
@@ -1209,6 +1218,8 @@ impl Player {
                 match result {
                     Ok(session) => {
                         self.session = Some(session);
+                        self.focus_notice = None;
+                        self.game_focus_lost = false;
                         if self.closing {
                             self.stop_game();
                         } else {
@@ -1216,6 +1227,8 @@ impl Player {
                         }
                     }
                     Err(error) => {
+                        self.focus_notice = None;
+                        self.game_focus_lost = false;
                         self.launch_error = Some(match error {
                             StartError::Integrity => Copy::FilesBad,
                             StartError::WritableFiles => Copy::WriteBad,
@@ -1536,6 +1549,8 @@ impl Player {
             }
             Message::Stop => {
                 self.auto_minimized = false;
+                self.focus_notice = None;
+                self.game_focus_lost = false;
                 self.stop_game();
                 self.friends_host = None;
                 self.friends_notice = None;
@@ -1543,6 +1558,8 @@ impl Player {
             Message::Close => {
                 self.closing = true;
                 self.auto_minimized = false;
+                self.focus_notice = None;
+                self.game_focus_lost = false;
                 self.stop_game();
                 self.friends_host = None;
                 if !self.starting && self.session.is_none() && self.files != Files::Checking {
@@ -1555,6 +1572,20 @@ impl Player {
                 return self.hide_to_tray();
             }
             Message::MinimizedState(_) => {}
+            Message::WindowFocus(focused) => {
+                if focused {
+                    if should_warn_on_focus_return(
+                        focused,
+                        self.session.is_some(),
+                        self.game_focus_lost,
+                    ) {
+                        self.focus_notice = Some(Copy::GameFocusHint);
+                        self.game_focus_lost = false;
+                    }
+                } else if self.session.is_some() {
+                    self.game_focus_lost = true;
+                }
+            }
             Message::Tick => {
                 self.tick = self.tick.wrapping_add(1);
                 let mut tasks = Vec::new();
@@ -1632,6 +1663,8 @@ impl Player {
                 let finished = self.session.as_ref().and_then(|s| s.0.lock().ok()?.poll());
                 if let Some(end) = finished {
                     self.session = None;
+                    self.focus_notice = None;
+                    self.game_focus_lost = false;
                     self.minimize_at = None;
                     self.friends_host = None;
                     self.paint = self.paint.wrapping_add(1);
@@ -1817,6 +1850,14 @@ fn keys(event: Event, status: event::Status, _: window::Id) -> Option<Message> {
     None
 }
 
+fn window_focus(event: Event, _: event::Status, _: window::Id) -> Option<Message> {
+    match event {
+        Event::Window(window::Event::Focused) => Some(Message::WindowFocus(true)),
+        Event::Window(window::Event::Unfocused) => Some(Message::WindowFocus(false)),
+        _ => None,
+    }
+}
+
 #[cfg(unix)]
 fn terminate() -> Subscription<Message> {
     Subscription::run(|| {
@@ -1851,6 +1892,7 @@ fn main() -> iced::Result {
                 window::close_requests().map(|_| Message::Close),
                 window::resize_events().map(|(_, size)| Message::Resize(size)),
                 event::listen_with(keys),
+                event::listen_with(window_focus),
             ])
         })
         .run()
@@ -2057,6 +2099,25 @@ mod tests {
     }
 
     #[test]
+    fn recovery_errors_keep_an_actionable_translation_in_all_languages() {
+        for lang in Language::ALL {
+            for copy in [
+                Copy::FilesBad,
+                Copy::StartBad,
+                Copy::WriteBad,
+                Copy::GameClosedUnexpectedly,
+                Copy::SessionEnded,
+                Copy::FriendsUnavailable,
+                Copy::InviteUnavailable,
+                Copy::AccountBad,
+                Copy::GameFocusHint,
+            ] {
+                assert!(!lang.get(copy).trim().is_empty());
+            }
+        }
+    }
+
+    #[test]
     fn auto_minimize_defaults_on_persists_and_respects_closing() {
         assert!(should_minimize_for_game(true, false));
         assert!(!should_minimize_for_game(false, false));
@@ -2078,5 +2139,16 @@ mod tests {
         assert!(save_preference(root, AUTO_MINIMIZE_FILE, true));
         assert!(read_preference::<bool>(root, AUTO_MINIMIZE_FILE).unwrap_or(true));
         fs::remove_dir_all(path).unwrap();
+    }
+
+    #[test]
+    fn focus_return_warning_requires_a_running_game_and_a_real_focus_loss() {
+        assert!(!should_warn_on_focus_return(false, true, true));
+        assert!(!should_warn_on_focus_return(true, false, true));
+        assert!(!should_warn_on_focus_return(true, true, false));
+        assert!(should_warn_on_focus_return(true, true, true));
+        for language in Language::ALL {
+            assert!(!language.get(Copy::GameFocusHint).is_empty());
+        }
     }
 }

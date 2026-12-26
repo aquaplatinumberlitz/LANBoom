@@ -39,24 +39,32 @@ pub(crate) fn notice(
     lobby: Option<&Lobby>,
     room: Option<&BotRoomSnapshot>,
     bot_enabled: bool,
+    bot_count: usize,
+    room_bot_count: usize,
 ) -> String {
     match command {
         Command::Help => help_notice(room.is_some(), bot_enabled),
         Command::Online => match lobby {
             Some(lobby) => format!(
-                "[QOL] Online: {} người, {} phòng ({} đang chơi, {} đang tải).",
-                lobby.online_players, lobby.room_count, lobby.active_rounds, lobby.loading_rounds
+                "[QOL] Online: {} kết nối, {} Bot, {} phòng ({} đang chơi, {} đang tải).",
+                lobby.online_players,
+                bot_count,
+                lobby.room_count,
+                lobby.active_rounds,
+                lobby.loading_rounds
             ),
             None => "[QOL] Chưa lấy được trạng thái sảnh.".into(),
         },
         Command::Room => match room {
             Some(room) => {
                 let phase = if room.in_waiting_room { "chờ" } else { "đang chơi" };
+                let members = room.member_teams.len().saturating_sub(room_bot_count);
                 format!(
-                    "[QOL] Phòng {}: {} · {} người · còn {} ô · {}.",
+                    "[QOL] Phòng {}: {} · {} người, {} Bot · còn {} ô · {}.",
                     room.key.session,
                     room.room_title,
-                    room.member_teams.len(),
+                    members,
+                    room_bot_count,
                     room.open_slots,
                     phase
                 )
@@ -345,10 +353,19 @@ mod tests {
 
     #[test]
     fn help_and_ping_are_safe_static_notices() {
-        assert!(notice(Command::Help, None, None, false).contains("!online"));
-        assert!(!notice(Command::Help, None, None, false).contains("!room"));
-        assert!(notice(Command::Help, None, None, true).contains("!bot help"));
-        assert!(notice(Command::Ping, None, None, false).contains("RTT"));
+        assert!(notice(Command::Help, None, None, false, 0, 0).contains("!online"));
+        assert!(!notice(Command::Help, None, None, false, 0, 0).contains("!room"));
+        assert!(notice(Command::Help, None, None, true, 0, 0).contains("!bot help"));
+        assert!(notice(Command::Ping, None, None, false, 0, 0).contains("RTT"));
+        let lobby = Lobby {
+            online_players: 4,
+            room_count: 2,
+            rooms: Vec::new(),
+            active_rounds: 1,
+            loading_rounds: 0,
+        };
+        let online = notice(Command::Online, Some(&lobby), None, true, 2, 0);
+        assert!(online.contains("4 kết nối") && online.contains("2 Bot"));
     }
 
     #[test]
