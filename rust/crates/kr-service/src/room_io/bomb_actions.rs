@@ -191,6 +191,22 @@ impl Session {
                         wire::REMOTE_BOMB_KIND,
                     )
                 {
+                    if r.rules.c2_c3.utilities {
+                        return Ok(Some(Observation {
+                            bomb: Some(BombObservation {
+                                accepted: false,
+                                id: None,
+                                reason: "remote_charge_missing",
+                            }),
+                            soft_guard_ignored: Some((
+                                "remote_charge_missing",
+                                118,
+                                body.len(),
+                                Some(wire::REMOTE_BOMB_KIND),
+                            )),
+                            ..Observation::default()
+                        }));
+                    }
                     return Err(err("remote bomb charge disappeared"));
                 }
                 let spawn = packet(159, request.spawn159(ticket.id)?);

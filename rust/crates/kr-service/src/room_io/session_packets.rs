@@ -1,5 +1,9 @@
 use super::*;
 
+fn hex_preview(body: &[u8]) -> String {
+    body.iter().take(32).map(|b| format!("{b:02x}")).collect()
+}
+
 impl Session {
     pub(super) fn packet_owned(
         &self,
@@ -2189,16 +2193,39 @@ impl Session {
             123 => {
                 let m = r.member(self.identity, self.connection)?;
                 if body.len() != 10 {
-                    return Err(err("opaque123 measured size"));
-                }
-                if matches!(next.phase, Phase::Ending { .. }) {
-                    next.observe_closed(m.key)?;
-                    dropped_after_abort = true;
+                    if r.rules.c2_c3.utilities {
+                        soft_guard_ignored = Some(("opaque123_size", opcode, body.len(), None));
+                        soft_guard_hex = Some(hex_preview(body));
+                    } else {
+                        return Err(err("opaque123 measured size"));
+                    }
+                } else if matches!(next.phase, Phase::Ending { .. }) {
+                    match next.observe_closed(m.key) {
+                        Ok(()) => dropped_after_abort = true,
+                        Err(_) if r.rules.c2_c3.utilities => {
+                            soft_guard_ignored =
+                                Some(("opaque123_closed_budget", opcode, body.len(), None));
+                        }
+                        Err(e) => return Err(e),
+                    }
                 } else if next.phase == Phase::Idle {
-                    next.observe_after_abort(m.key)?;
-                    dropped_after_abort = true;
+                    match next.observe_after_abort(m.key) {
+                        Ok(()) => dropped_after_abort = true,
+                        Err(_) if r.rules.c2_c3.utilities => {
+                            soft_guard_ignored =
+                                Some(("opaque123_idle", opcode, body.len(), None));
+                        }
+                        Err(e) => return Err(e),
+                    }
                 } else {
-                    next.observe_opaque123(m.key)?;
+                    match next.observe_opaque123(m.key) {
+                        Ok(()) => {}
+                        Err(_) if r.rules.c2_c3.utilities => {
+                            soft_guard_ignored =
+                                Some(("opaque123_budget", opcode, body.len(), None));
+                        }
+                        Err(e) => return Err(e),
+                    }
                 }
             }
             122 => {
@@ -2285,19 +2312,45 @@ impl Session {
                         {
                             return Err(err("unsupported f3 bomb report122 variant"));
                         }
+                    } else if r.rules.c2_c3.utilities {
+                        soft_guard_ignored =
+                            Some(("report122_disabled", opcode, body.len(), None));
+                        soft_guard_hex = Some(hex_preview(body));
+                        dropped_after_abort = true;
                     } else {
                         return Err(err("map report122 disabled"));
                     }
-                    // No claimed bomb ID, serial or epoch is available in this
-                    // measured variant. Observation cannot affect any allocation.
-                    if matches!(next.phase, Phase::Ending { .. }) {
-                        next.observe_closed(member.key)?;
-                        dropped_after_abort = true;
-                    } else if next.phase == Phase::Idle {
-                        next.observe_after_abort(member.key)?;
-                        dropped_after_abort = true;
-                    } else {
-                        next.observe_bomb122(member.key)?;
+                    if soft_guard_ignored.is_none() {
+                        // No claimed bomb ID, serial or epoch is available in this
+                        // measured variant. Observation cannot affect any allocation.
+                        if matches!(next.phase, Phase::Ending { .. }) {
+                            match next.observe_closed(member.key) {
+                                Ok(()) => dropped_after_abort = true,
+                                Err(_) if r.rules.c2_c3.utilities => {
+                                    soft_guard_ignored =
+                                        Some(("report122_closed_budget", opcode, body.len(), None));
+                                }
+                                Err(e) => return Err(e),
+                            }
+                        } else if next.phase == Phase::Idle {
+                            match next.observe_after_abort(member.key) {
+                                Ok(()) => dropped_after_abort = true,
+                                Err(_) if r.rules.c2_c3.utilities => {
+                                    soft_guard_ignored =
+                                        Some(("report122_idle", opcode, body.len(), None));
+                                }
+                                Err(e) => return Err(e),
+                            }
+                        } else {
+                            match next.observe_bomb122(member.key) {
+                                Ok(()) => {}
+                                Err(_) if r.rules.c2_c3.utilities => {
+                                    soft_guard_ignored =
+                                        Some(("report122_budget", opcode, body.len(), None));
+                                }
+                                Err(e) => return Err(e),
+                            }
+                        }
                     }
                 }
             }
@@ -2619,8 +2672,17 @@ impl Session {
                 if !r.rules.item_policy.f1b_aux() {
                     return Err(err("unsupported trigger126 without F1-b aux policy"));
                 }
-                let trig = wire::trigger_item126(body)?;
-                if trig.slot == m.slot
+                let trig = match wire::trigger_item126(body) {
+                    Ok(v) => Some(v),
+                    Err(_) if r.rules.c2_c3.utilities => {
+                        soft_guard_ignored = Some(("trigger126_shape", opcode, body.len(), None));
+                        soft_guard_hex = Some(hex_preview(body));
+                        None
+                    }
+                    Err(e) => return Err(e),
+                };
+                if let Some(trig) = trig
+                    && trig.slot == m.slot
                     && let Phase::Armed { round } = next.phase
                 {
                     let result = next.pickups.trigger_cell(round, trig.row, trig.col);
@@ -2651,8 +2713,17 @@ impl Session {
                 if !r.rules.item_policy.f1b_aux() {
                     return Err(err("unsupported dart138 without F1-b aux policy"));
                 }
-                let dart = wire::dart138(body)?;
-                if let Phase::Armed { round } = next.phase
+                let dart = match wire::dart138(body) {
+                    Ok(v) => Some(v),
+                    Err(_) if r.rules.c2_c3.utilities => {
+                        soft_guard_ignored = Some(("dart138_shape", opcode, body.len(), None));
+                        soft_guard_hex = Some(hex_preview(body));
+                        None
+                    }
+                    Err(e) => return Err(e),
+                };
+                if let Some(dart) = dart
+                    && let Phase::Armed { round } = next.phase
                     && !next.members[&self.identity].life.blocked_pickup()
                     && next
                         .pickups
@@ -2676,8 +2747,17 @@ impl Session {
                 if !r.rules.item_policy.f1b_aux() {
                     return Err(err("unsupported place139 without F1-b aux policy"));
                 }
-                let place = wire::place_item139(body)?;
-                if place.slot == m.slot
+                let place = match wire::place_item139(body) {
+                    Ok(v) => Some(v),
+                    Err(_) if r.rules.c2_c3.utilities => {
+                        soft_guard_ignored = Some(("place139_shape", opcode, body.len(), None));
+                        soft_guard_hex = Some(hex_preview(body));
+                        None
+                    }
+                    Err(e) => return Err(e),
+                };
+                if let Some(place) = place
+                    && place.slot == m.slot
                     && let Phase::Armed { round } = next.phase
                     && !next.members[&self.identity].life.blocked_pickup()
                     && let Some(kind) =
@@ -2719,158 +2799,202 @@ impl Session {
                     return Ok(Observation::default());
                 }
                 if r.rules.item_policy.f1d_vehicles() && subtype == wire::VEHICLE_DISMOUNT_SUBTYPE {
-                    let report = wire::vehicle_dismount127(body)?;
-                    // emu_choice: p97b also saw a dismount shortly after 175.
-                    // Consume valid unmounted or closed-round reports without a reply.
-                    let (reason, forward) = if report.slot != m.slot {
-                        ("slot_mismatch", false)
-                    } else if let Phase::Armed { round } = next.phase
-                        && next.pickups.dismount_vehicle(m.key).is_some()
-                    {
-                        let reply =
-                            packet(170, wire::vehicle_dismount170(m.slot, report.x, report.y)?);
-                        for peer in next.members.values().filter(|peer| peer.key != m.key) {
-                            let mut batch = Runtime::member_batch(
-                                peer.key,
-                                Some(round),
-                                0,
-                                vec![("vehicle-dismount170".into(), reply.clone())],
-                            );
-                            batch.subject = Some(m.key);
-                            effects.push((peer.key.identity, batch));
+                    let parsed = match wire::vehicle_dismount127(body) {
+                        Ok(v) => Some(v),
+                        Err(_) if r.rules.c2_c3.utilities => {
+                            soft_guard_ignored =
+                                Some(("dismount127_shape", opcode, body.len(), None));
+                            soft_guard_hex = Some(hex_preview(body));
+                            None
                         }
-                        ("accepted", !effects.is_empty())
-                    } else {
-                        ("accepted", false)
+                        Err(e) => return Err(e),
                     };
-                    life = Some(crate::life::Decision {
-                        accepted: reason == "accepted",
-                        reason,
-                        subtype,
-                        slot: report.slot,
-                        tick: report.tick,
-                        forward,
-                    });
+                    if let Some(report) = parsed {
+                        // emu_choice: p97b also saw a dismount shortly after 175.
+                        // Consume valid unmounted or closed-round reports without a reply.
+                        let (reason, forward) = if report.slot != m.slot {
+                            ("slot_mismatch", false)
+                        } else if let Phase::Armed { round } = next.phase
+                            && next.pickups.dismount_vehicle(m.key).is_some()
+                        {
+                            let reply =
+                                packet(170, wire::vehicle_dismount170(m.slot, report.x, report.y)?);
+                            for peer in next.members.values().filter(|peer| peer.key != m.key) {
+                                let mut batch = Runtime::member_batch(
+                                    peer.key,
+                                    Some(round),
+                                    0,
+                                    vec![("vehicle-dismount170".into(), reply.clone())],
+                                );
+                                batch.subject = Some(m.key);
+                                effects.push((peer.key.identity, batch));
+                            }
+                            ("accepted", !effects.is_empty())
+                        } else {
+                            ("accepted", false)
+                        };
+                        life = Some(crate::life::Decision {
+                            accepted: reason == "accepted",
+                            reason,
+                            subtype,
+                            slot: report.slot,
+                            tick: report.tick,
+                            forward,
+                        });
+                    }
                 } else if r.rules.item_policy.f1b_aux() && subtype == wire::SPRING_SUBTYPE {
-                    let report = wire::spring127(body)?;
-                    let (reason, forward) = if report.slot != m.slot {
-                        ("slot_mismatch", false)
-                    } else if let Phase::Armed { round } = next.phase
-                        && !next.members[&self.identity].life.blocked_pickup()
-                        && next
-                            .pickups
-                            .take_action_charge(round, m.key, wire::SPRING_KIND)
-                    {
-                        let reply = packet(
-                            170,
-                            wire::spring170(
-                                m.slot,
-                                report.x,
-                                report.y,
-                                report.row,
-                                report.col,
-                                report.packed_step,
-                            )?,
-                        );
-                        for peer in next.members.values().filter(|peer| peer.key != m.key) {
-                            let mut batch = Runtime::member_batch(
-                                peer.key,
-                                Some(round),
-                                0,
-                                vec![("spring170".into(), reply.clone())],
-                            );
-                            batch.subject = Some(m.key);
-                            effects.push((peer.key.identity, batch));
+                    let parsed = match wire::spring127(body) {
+                        Ok(v) => Some(v),
+                        Err(_) if r.rules.c2_c3.utilities => {
+                            soft_guard_ignored =
+                                Some(("spring127_shape", opcode, body.len(), Some(148)));
+                            soft_guard_hex = Some(hex_preview(body));
+                            None
                         }
-                        ("accepted", !effects.is_empty())
-                    } else {
-                        ("spring_ineligible", false)
+                        Err(e) => return Err(e),
                     };
-                    life = Some(crate::life::Decision {
-                        accepted: reason == "accepted",
-                        reason,
-                        subtype,
-                        slot: report.slot,
-                        tick: report.tick,
-                        forward,
-                    });
-                } else if r.rules.item_policy.f1b_remote_drill() && subtype == wire::DRILL_SUBTYPE {
-                    let report = wire::drill127(body)?;
-                    let (reason, forward) = if report.slot != m.slot {
-                        ("slot_mismatch", false)
-                    } else if let Phase::Armed { round } = next.phase
-                        && report.dir <= 3
-                        && !next.members[&self.identity].life.blocked_pickup()
-                        && next
-                            .pickups
-                            .has_action_charge(round, m.key, wire::DRILL_KIND)
-                        && next
-                            .terrain
-                            .as_mut()
-                            .is_some_and(|t| t.clear_box(round, report.row, report.col))
-                    {
-                        let _ = next
-                            .pickups
-                            .take_action_charge(round, m.key, wire::DRILL_KIND);
-                        let reply = packet(170, wire::drill170(report)?);
-                        for peer in next.members.values().filter(|peer| peer.key != m.key) {
-                            let mut batch = Runtime::member_batch(
-                                peer.key,
-                                Some(round),
-                                0,
-                                vec![("drill170".into(), reply.clone())],
-                            );
-                            batch.subject = Some(m.key);
-                            effects.push((peer.key.identity, batch));
-                        }
-                        ("accepted", !effects.is_empty())
-                    } else {
-                        ("drill_ineligible", false)
-                    };
-                    life = Some(crate::life::Decision {
-                        accepted: reason == "accepted",
-                        reason,
-                        subtype,
-                        slot: report.slot,
-                        tick: report.tick,
-                        forward,
-                    });
-                } else if r.rules.item_policy.f1b_aux() && subtype == wire::SHIELD_SUBTYPE {
-                    let report = wire::shield127(body)?;
-                    // Shield floor exists only under remote-sensor; it then needs a charge.
-                    let uncharged = !r.rules.item_policy.f1b_remote_sensor();
-                    let (reason, forward) = if report.slot != m.slot {
-                        ("slot_mismatch", false)
-                    } else if let Phase::Armed { round } = next.phase
-                        && !next.members[&self.identity].life.blocked_pickup()
-                        && (uncharged
-                            || next
+                    if let Some(report) = parsed {
+                        let (reason, forward) = if report.slot != m.slot {
+                            ("slot_mismatch", false)
+                        } else if let Phase::Armed { round } = next.phase
+                            && !next.members[&self.identity].life.blocked_pickup()
+                            && next
                                 .pickups
-                                .take_action_charge(round, m.key, wire::SHIELD_KIND))
-                    {
-                        let reply = packet(170, wire::shield170(m.slot, report.x, report.y)?);
-                        for peer in next.members.values().filter(|peer| peer.key != m.key) {
-                            let mut batch = Runtime::member_batch(
-                                peer.key,
-                                Some(round),
-                                0,
-                                vec![("shield170".into(), reply.clone())],
+                                .take_action_charge(round, m.key, wire::SPRING_KIND)
+                        {
+                            let reply = packet(
+                                170,
+                                wire::spring170(
+                                    m.slot,
+                                    report.x,
+                                    report.y,
+                                    report.row,
+                                    report.col,
+                                    report.packed_step,
+                                )?,
                             );
-                            batch.subject = Some(m.key);
-                            effects.push((peer.key.identity, batch));
+                            for peer in next.members.values().filter(|peer| peer.key != m.key) {
+                                let mut batch = Runtime::member_batch(
+                                    peer.key,
+                                    Some(round),
+                                    0,
+                                    vec![("spring170".into(), reply.clone())],
+                                );
+                                batch.subject = Some(m.key);
+                                effects.push((peer.key.identity, batch));
+                            }
+                            ("accepted", !effects.is_empty())
+                        } else {
+                            ("spring_ineligible", false)
+                        };
+                        life = Some(crate::life::Decision {
+                            accepted: reason == "accepted",
+                            reason,
+                            subtype,
+                            slot: report.slot,
+                            tick: report.tick,
+                            forward,
+                        });
+                    }
+                } else if r.rules.item_policy.f1b_remote_drill() && subtype == wire::DRILL_SUBTYPE {
+                    let parsed = match wire::drill127(body) {
+                        Ok(v) => Some(v),
+                        Err(_) if r.rules.c2_c3.utilities => {
+                            soft_guard_ignored =
+                                Some(("drill127_shape", opcode, body.len(), Some(149)));
+                            soft_guard_hex = Some(hex_preview(body));
+                            None
                         }
-                        ("accepted", !effects.is_empty())
-                    } else {
-                        ("shield_ineligible", false)
+                        Err(e) => return Err(e),
                     };
-                    life = Some(crate::life::Decision {
-                        accepted: reason == "accepted",
-                        reason,
-                        subtype,
-                        slot: report.slot,
-                        tick: report.tick,
-                        forward,
-                    });
+                    if let Some(report) = parsed {
+                        let (reason, forward) = if report.slot != m.slot {
+                            ("slot_mismatch", false)
+                        } else if let Phase::Armed { round } = next.phase
+                            && report.dir <= 3
+                            && !next.members[&self.identity].life.blocked_pickup()
+                            && next
+                                .pickups
+                                .has_action_charge(round, m.key, wire::DRILL_KIND)
+                            && next
+                                .terrain
+                                .as_mut()
+                                .is_some_and(|t| t.clear_box(round, report.row, report.col))
+                        {
+                            let _ = next
+                                .pickups
+                                .take_action_charge(round, m.key, wire::DRILL_KIND);
+                            let reply = packet(170, wire::drill170(report)?);
+                            for peer in next.members.values().filter(|peer| peer.key != m.key) {
+                                let mut batch = Runtime::member_batch(
+                                    peer.key,
+                                    Some(round),
+                                    0,
+                                    vec![("drill170".into(), reply.clone())],
+                                );
+                                batch.subject = Some(m.key);
+                                effects.push((peer.key.identity, batch));
+                            }
+                            ("accepted", !effects.is_empty())
+                        } else {
+                            ("drill_ineligible", false)
+                        };
+                        life = Some(crate::life::Decision {
+                            accepted: reason == "accepted",
+                            reason,
+                            subtype,
+                            slot: report.slot,
+                            tick: report.tick,
+                            forward,
+                        });
+                    }
+                } else if r.rules.item_policy.f1b_aux() && subtype == wire::SHIELD_SUBTYPE {
+                    let parsed = match wire::shield127(body) {
+                        Ok(v) => Some(v),
+                        Err(_) if r.rules.c2_c3.utilities => {
+                            soft_guard_ignored =
+                                Some(("shield127_shape", opcode, body.len(), Some(151)));
+                            soft_guard_hex = Some(hex_preview(body));
+                            None
+                        }
+                        Err(e) => return Err(e),
+                    };
+                    if let Some(report) = parsed {
+                        // Shield floor exists only under remote-sensor; it then needs a charge.
+                        let uncharged = !r.rules.item_policy.f1b_remote_sensor();
+                        let (reason, forward) = if report.slot != m.slot {
+                            ("slot_mismatch", false)
+                        } else if let Phase::Armed { round } = next.phase
+                            && !next.members[&self.identity].life.blocked_pickup()
+                            && (uncharged
+                                || next
+                                    .pickups
+                                    .take_action_charge(round, m.key, wire::SHIELD_KIND))
+                        {
+                            let reply = packet(170, wire::shield170(m.slot, report.x, report.y)?);
+                            for peer in next.members.values().filter(|peer| peer.key != m.key) {
+                                let mut batch = Runtime::member_batch(
+                                    peer.key,
+                                    Some(round),
+                                    0,
+                                    vec![("shield170".into(), reply.clone())],
+                                );
+                                batch.subject = Some(m.key);
+                                effects.push((peer.key.identity, batch));
+                            }
+                            ("accepted", !effects.is_empty())
+                        } else {
+                            ("shield_ineligible", false)
+                        };
+                        life = Some(crate::life::Decision {
+                            accepted: reason == "accepted",
+                            reason,
+                            subtype,
+                            slot: report.slot,
+                            tick: report.tick,
+                            forward,
+                        });
+                    }
                 } else if subtype == 0
                     && let Some(item_kind) = r
                         .rules
@@ -2923,9 +3047,17 @@ impl Session {
                         false
                     };
                     if !repeated {
-                        next.observe_closed(m.key)?;
+                        match next.observe_closed(m.key) {
+                            Ok(()) => dropped_after_abort = true,
+                            Err(_) if r.rules.c2_c3.utilities => {
+                                soft_guard_ignored =
+                                    Some(("life_closed_budget", opcode, body.len(), None));
+                            }
+                            Err(e) => return Err(e),
+                        }
+                    } else {
+                        dropped_after_abort = true;
                     }
-                    dropped_after_abort = true;
                 } else if let Phase::Armed { round } = next.phase {
                     if r.rules.life.reports_enabled() {
                         // The wire parser validates the whole report and builds

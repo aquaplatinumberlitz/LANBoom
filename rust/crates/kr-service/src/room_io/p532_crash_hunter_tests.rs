@@ -496,3 +496,51 @@ fn full_game_soft_guards_bad_bomb118_size() {
     shared.lock().unwrap().rules.c2_c3.utilities = false;
     assert!(host.packet(118, &bad118).is_err());
 }
+
+#[test]
+fn full_game_soft_guards_malformed_item_and_report_packets_and_budgets() {
+    let (shared, mut host, _guest) = full_game_two_player_room();
+    while host.inbox.try_recv().is_ok() {}
+    {
+        let mut rt = shared.lock().unwrap();
+        rt.rules.item_policy = pickups::Policy::ReportDerivedFullGame;
+        let gkey = rt.model.members[&2].key;
+        let hkey = rt.model.members[&1].key;
+        rt.model.choose(gkey, None, Some(1)).unwrap();
+        rt.model.ready(gkey).unwrap();
+        let round = rt.model.begin(hkey).unwrap();
+        rt.model.ack(hkey, round).unwrap();
+        assert!(rt.model.ack(gkey, round).unwrap());
+    }
+    for (op, body, expected_reason) in [
+        (122u32, &[0x01, 0x02][..], "report122_disabled"),
+        (123, &[0x01, 0x02], "opaque123_size"),
+        (126, &[0x01, 0x02], "trigger126_shape"),
+        (138, &[0x01, 0x02], "dart138_shape"),
+        (139, &[0x01, 0x02], "place139_shape"),
+        (127, &[0x58, 0x01], "spring127_shape"), // subtype 2 (0x58 ^ 0x5a)
+        (127, &[0x59, 0x01], "drill127_shape"),  // subtype 3 (0x59 ^ 0x5a)
+        (127, &[0x5f, 0x01], "shield127_shape"), // subtype 5 (0x5f ^ 0x5a)
+        (127, &[0x4a, 0x01], "dismount127_shape"), // subtype 16 (0x4a ^ 0x5a)
+    ] {
+        let obs = host
+            .packet(op, body)
+            .unwrap_or_else(|e| panic!("op={op} ({expected_reason}) must soft-guard: {e}"));
+        assert_eq!(
+            obs.soft_guard_ignored.map(|x| x.0),
+            Some(expected_reason),
+            "op={op}"
+        );
+        assert!(obs.soft_guard_hex.is_some(), "op={op} must record bytes_hex");
+    }
+    // Exhaust opaque123 budget (64) and verify 65th packet is soft-guarded instead of disconnecting.
+    for _ in 0..64 {
+        let obs = host.packet(123, &[0; 10]).unwrap();
+        assert_eq!(obs.soft_guard_ignored, None);
+    }
+    let obs = host.packet(123, &[0; 10]).unwrap();
+    assert_eq!(obs.soft_guard_ignored.map(|x| x.0), Some("opaque123_budget"));
+    // Strict mode keeps returning Err for malformed 126.
+    shared.lock().unwrap().rules.c2_c3.utilities = false;
+    assert!(host.packet(126, &[0x01, 0x02]).is_err());
+}
