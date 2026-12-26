@@ -27672,6 +27672,30 @@
     "DTT_SeasonPointCategory_04": {
       "vi": "Đặc biệt",
       "en": "Special"
+    },
+    "Island": {
+      "vi": "Hòn đảo nắng gió\r\nngoài biển khơi.\r\nCanh bom nước giữa\r\ncát và rặng dừa nha!",
+      "en": "Sunny island out at\r\nsea! Watch your\r\nwater bombs among\r\nthe palms and sand!"
+    },
+    "space": {
+      "vi": "Chơi một lúc là map\r\nVũ trụ thu nhỏ dần.\r\nThấy báo nguy coi\r\nchừng! [Andromeda]\r\nvà [Tranh tàu vũ trụ]\r\nlấy ý tưởng từ cộng\r\nđồng Boom.",
+      "en": "Space maps start\r\nshrinking after a\r\nwhile. Watch for\r\nwarning signs!\r\n[Andromeda] and\r\n[Spaceship Battle]\r\ncame from player\r\nsuggestions."
+    },
+    "LovelyRoom": {
+      "vi": "Căn phòng đáng yêu\r\nđầy quà xinh xắn.\r\nĐặt bom khéo léo để\r\ngiành thắng nha!",
+      "en": "A cute cozy room\r\npacked with gifts.\r\nPlace your bombs\r\nsmartly to win!"
+    },
+    "Gumiho": {
+      "vi": "Rừng huyền bí của\r\nHồ ly chín đuôi.\r\nCoi chừng bẫy ẩn,\r\nđoàn kết cùng đội\r\nnhé!",
+      "en": "Mystic forest of the\r\nnine-tailed fox.\r\nWatch for traps and\r\nteam up to win!"
+    },
+    "CAPong": {
+      "vi": "Sàn đấu MiniGame\r\nvui nhộn, nhanh tay\r\nphản xạ là thắng\r\nliền!",
+      "en": "Fun MiniGame arena!\r\nQuick reflexes win\r\nthe round!"
+    },
+    "BigBattle": {
+      "vi": "Đại chiến săn kho\r\nbáu nảy lửa! Nhặt\r\nthật nhiều báu vật\r\nđể giành hạng nhất!",
+      "en": "Wild treasure hunt\r\nbattle! Grab the\r\nmost loot to claim\r\nfirst place!"
     }
   }
 }
