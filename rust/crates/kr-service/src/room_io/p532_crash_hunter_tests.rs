@@ -470,3 +470,29 @@ fn full_game_soft_guards_unmeasured_life_action127_shape_in_armed_round() {
     shared.lock().unwrap().rules.c2_c3.utilities = false;
     assert!(host.packet(127, &spring_sub0).is_err());
 }
+
+#[test]
+fn full_game_soft_guards_bad_bomb118_size() {
+    let (shared, mut host, _guest) = full_game_two_player_room();
+    while host.inbox.try_recv().is_ok() {}
+    {
+        let mut rt = shared.lock().unwrap();
+        rt.rules.bomb = rules::BombPolicy::OwnerReports;
+        let gkey = rt.model.members[&2].key;
+        let hkey = rt.model.members[&1].key;
+        rt.model.choose(gkey, None, Some(1)).unwrap();
+        rt.model.ready(gkey).unwrap();
+        let round = rt.model.begin(hkey).unwrap();
+        rt.model.ack(hkey, round).unwrap();
+        assert!(rt.model.ack(gkey, round).unwrap());
+    }
+    let bad118 = [0x01, 0x02, 0x03, 0x04];
+    let obs = host
+        .packet(118, &bad118)
+        .expect("non-22-byte 118 must be soft-guarded in full-game mode");
+    assert_eq!(obs.soft_guard_ignored, Some(("bomb118_parse", 118, 4, None)));
+    assert_eq!(obs.soft_guard_hex.as_deref(), Some("01020304"));
+    // Strict mode keeps returning Err on malformed 118.
+    shared.lock().unwrap().rules.c2_c3.utilities = false;
+    assert!(host.packet(118, &bad118).is_err());
+}

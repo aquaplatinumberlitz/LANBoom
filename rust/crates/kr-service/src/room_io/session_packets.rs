@@ -426,6 +426,7 @@ impl Session {
         let mut life = None;
         let mut f3_monhost = None;
         let mut soft_guard_ignored: Option<(&'static str, u32, usize, Option<u16>)> = None;
+        let mut soft_guard_hex: Option<String> = None;
         match opcode {
             79 => {
                 // Single-local-player observation after Start121.
@@ -2954,6 +2955,12 @@ impl Session {
                                         body.len(),
                                         kind_hint,
                                     ));
+                                    soft_guard_hex = Some(
+                                        body.iter()
+                                            .take(32)
+                                            .map(|b| format!("{b:02x}"))
+                                            .collect(),
+                                    );
                                     None
                                 }
                                 Err(error) => return Err(error),
@@ -3224,6 +3231,7 @@ impl Session {
             selected_map_info,
             selected_map_is_random,
             soft_guard_ignored,
+            soft_guard_hex,
         })
     }
 }

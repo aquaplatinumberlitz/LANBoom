@@ -1458,6 +1458,7 @@ impl State {
                 "opcode": op,
                 "bytes": bytes,
                 "kind": kind,
+                "bytes_hex": observation.soft_guard_hex,
             }));
         }
         if let Some((map_code, map_name)) = &observation.selected_map_info {

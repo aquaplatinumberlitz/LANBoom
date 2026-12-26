@@ -17,8 +17,22 @@ impl Session {
             return Err(err("four-player gameplay not ported"));
         }
         let member = r.member(self.identity, self.connection)?;
-        let request =
-            bombs::Request::parse_with_remote(body, r.rules.item_policy.f1b_remote_drill())?;
+        let request = match bombs::Request::parse_with_remote(
+            body,
+            r.rules.item_policy.f1b_remote_drill(),
+        ) {
+            Ok(req) => req,
+            Err(_) if r.rules.c2_c3.utilities => {
+                return Ok(Some(Observation {
+                    soft_guard_ignored: Some(("bomb118_parse", 118, body.len(), None)),
+                    soft_guard_hex: Some(
+                        body.iter().take(32).map(|b| format!("{b:02x}")).collect(),
+                    ),
+                    ..Observation::default()
+                }));
+            }
+            Err(error) => return Err(error),
+        };
         if !map_allows_bombs {
             return Ok(Some(Observation {
                 bomb: Some(BombObservation {

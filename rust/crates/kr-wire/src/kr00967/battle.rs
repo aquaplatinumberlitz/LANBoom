@@ -497,12 +497,12 @@ pub fn item_use127(body: &[u8]) -> io::Result<ItemUse127> {
     let error = || io::Error::other("unsupported item-use127/sub0 shape");
     if body.len() != 22
         || uint(&body[..1], Width::U8)? != 0
-        || uint(&body[14..15], Width::U8)? != 1
         || uint(&body[17..18], Width::U8)? != 0
         || uint(&body[18..22], Width::U32)? != 0
     {
         return Err(error());
     }
+    let count = uint(&body[14..15], Width::U8)?;
     let kind = match uint(&body[15..17], Width::U16)? as u16 {
         DART_KIND => ItemUseKind::Dart,
         OXYGEN_KIND => ItemUseKind::Oxygen,
@@ -527,6 +527,9 @@ pub fn item_use127(body: &[u8]) -> io::Result<ItemUse127> {
         BANANA8_KIND => ItemUseKind::Banana8,
         _ => return Err(error()),
     };
+    if count != 1 && !(count == 3 && kind == ItemUseKind::Spring) {
+        return Err(error());
+    }
     Ok(ItemUse127 {
         slot: uint(&body[1..2], Width::U8)? as u8,
         x: uint(&body[2..4], Width::U16)? as u16,
@@ -1463,6 +1466,14 @@ mod tests {
                 [
                     0x5a, 0x5a, 0xa5, 0x41, 0xa4, 0xde, 0x96, 0xca, 0x55, 0xee, 0x96, 0xca, 0x53,
                     0x9d, 0x5b, 0xa5, 0xfd, 0x5a, 0x96, 0xca, 0x53, 0x95,
+                ],
+                ItemUseKind::Spring,
+            ),
+            // Live Cemetery05 Spring 127/sub0 (qa1227-beta-v3): body[14]=0x59 (count=3).
+            (
+                [
+                    0x5a, 0x5b, 0xa4, 0x29, 0xa5, 0x4e, 0x96, 0xca, 0x50, 0x00, 0x96, 0xca, 0x53,
+                    0x9d, 0x59, 0xa5, 0xfd, 0x5a, 0x96, 0xca, 0x53, 0x95,
                 ],
                 ItemUseKind::Spring,
             ),
