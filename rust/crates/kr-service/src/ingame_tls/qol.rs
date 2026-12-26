@@ -46,8 +46,8 @@ pub(crate) fn notice(
         Command::Help => help_notice(room.is_some(), bot_enabled),
         Command::Online => match lobby {
             Some(lobby) => format!(
-                "[QOL] Online: {} kết nối, {} Bot, {} phòng ({} đang chơi, {} đang tải).",
-                lobby.online_players,
+                "[QOL] Online: {} người, {} Bot, {} phòng ({} đang chơi, {} đang tải).",
+                lobby.online_players.saturating_sub(bot_count),
                 bot_count,
                 lobby.room_count,
                 lobby.active_rounds,
@@ -365,7 +365,7 @@ mod tests {
             loading_rounds: 0,
         };
         let online = notice(Command::Online, Some(&lobby), None, true, 2, 0);
-        assert!(online.contains("4 kết nối") && online.contains("2 Bot"));
+        assert!(online.contains("2 người") && online.contains("2 Bot"));
     }
 
     #[test]
