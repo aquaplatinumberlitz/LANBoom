@@ -6457,7 +6457,7 @@ giữ trạng thái `NOT TESTED`/`BLOCKED` cho runtime cho tới khi có gói v�
 
 ### QOL quick audit · 26/12/2026
 
-Lô kiểm bounded không mở soak: `kr-service` QOL **4/4 PASS**, `kr-player`
+Lô kiểm bounded không mở soak: `kr-service` QOL **5/5 PASS**, `kr-player`
 **44/44 PASS**, `kr-server-gui` **2/2 PASS**, `tools/check_docs.py` **PASS**.
 `tools/l10n_ui_linter.py` vẫn **FAIL 27 lỗi nền** (1 thanh category và 26 tên
 Shop VI vượt 126 px); `tools/shop_l10n_audit.py` vẫn **FAIL** ở parity icon
