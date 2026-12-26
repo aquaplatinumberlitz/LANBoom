@@ -376,3 +376,50 @@ fn full_game_authentic_bomb_fuse_and_result_settle_timing() {
         Some(crate::four_results::Outcome::Team(0))
     );
 }
+
+#[test]
+fn full_game_soft_guards_ignore_bad_124_wrong_phase_127_and_unknown_opcode() {
+    let (shared, mut host, mut _guest) = full_game_two_player_room();
+    while host.inbox.try_recv().is_ok() {}
+    // Unknown opcode (e.g. 262) soft-ignored when utilities == true.
+    let obs = host
+        .packet(262, &[1, 2, 3])
+        .expect("unknown opcode must be soft-ignored in full-game mode");
+    assert_eq!(
+        obs.soft_guard_ignored,
+        Some(("unsupported_room_request", 262, 3, None))
+    );
+    // Wrong-phase 127 (waiting lobby) soft-ignored when utilities == true.
+    let obs = host
+        .packet(127, &[0; 10])
+        .expect("wrong-phase 127 must be soft-ignored in full-game mode");
+    assert_eq!(
+        obs.soft_guard_ignored,
+        Some(("life_report_phase", 127, 10, None))
+    );
+    // Out-of-grid 124 (row=99, col=99, kind=0) soft-ignored when utilities == true.
+    let mut bad124 = Vec::with_capacity(19);
+    for (v, w) in [
+        (0u64, Width::U8),
+        (0, Width::U8),
+        (99, Width::U8),
+        (99, Width::U8),
+        (1, Width::U32),
+        (0, Width::U16),
+        (1, Width::U32),
+        (0, Width::U32),
+        (0, Width::U8),
+    ] {
+        bad124.extend(kr_wire::write_uint(v, w).unwrap());
+    }
+    let obs = host
+        .packet(124, &bad124)
+        .expect("out-of-grid 124 must be soft-ignored in full-game mode");
+    assert_eq!(
+        obs.soft_guard_ignored,
+        Some(("pickup124_outside_grid", 124, 19, Some(0)))
+    );
+    // Strict mode (!utilities) keeps returning Err for unsupported opcode.
+    shared.lock().unwrap().rules.c2_c3.utilities = false;
+    assert!(host.packet(262, &[1, 2, 3]).is_err());
+}

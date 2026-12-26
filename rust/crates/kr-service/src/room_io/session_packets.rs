@@ -425,6 +425,7 @@ impl Session {
         let mut terrain_notice = None;
         let mut life = None;
         let mut f3_monhost = None;
+        let mut soft_guard_ignored: Option<(&'static str, u32, usize, Option<u16>)> = None;
         match opcode {
             79 => {
                 // Single-local-player observation after Start121.
@@ -2494,9 +2495,6 @@ impl Session {
                     .terrain
                     .as_ref()
                     .map_or(crate::terrain::STANDARD_SIZE, |t| t.grid_size());
-                if !request.within_grid(grid) {
-                    return Err(err("pickup124 outside current grid"));
-                }
                 let needle = r.rules.life_actions.needle() && request.kind() == 145;
                 let extended = pickups::f1b_pickup_amount(request.kind())
                     .or_else(|| pickups::f1b_aux_pickup_amount(request.kind()))
@@ -2504,89 +2502,116 @@ impl Session {
                     .or_else(|| pickups::f1b_remote_drill_pickup_amount(request.kind()))
                     .or_else(|| pickups::f1b_extra_active_pickup_amount(request.kind()));
                 let allowed = r.rules.item_policy.allows(request.kind());
-                if !needle
+                let outside_profile = !needle
                     && !allowed
-                    && (extended.is_some() || r.managed_round.is_some() || next.capacity() != 2)
-                {
-                    return Err(err("pickup outside measured profile"));
-                }
-                let decision = if next.members[&self.identity].life.blocked_pickup() {
-                    request.decision("report_ineligible")
-                } else if let Phase::Armed { round } = next.phase {
-                    next.pickups.claim(round, member.slot, &request)
+                    && (extended.is_some() || r.managed_round.is_some() || next.capacity() != 2);
+                if !request.within_grid(grid) {
+                    if r.rules.c2_c3.utilities {
+                        soft_guard_ignored = Some((
+                            "pickup124_outside_grid",
+                            opcode,
+                            body.len(),
+                            Some(request.kind()),
+                        ));
+                        pickup = Some(request.decision("outside_grid"));
+                    } else {
+                        return Err(err("pickup124 outside current grid"));
+                    }
+                } else if outside_profile {
+                    if r.rules.c2_c3.utilities {
+                        soft_guard_ignored = Some((
+                            "pickup124_outside_profile",
+                            opcode,
+                            body.len(),
+                            Some(request.kind()),
+                        ));
+                        pickup = Some(request.decision("outside_profile"));
+                    } else {
+                        return Err(err("pickup outside measured profile"));
+                    }
                 } else {
-                    request.decision("inactive_round")
-                };
-                if decision.accepted {
-                    if allowed && pickups::is_any_vehicle_kind(request.kind()) {
-                        next.pickups.mount_vehicle(member.key, request.kind());
-                    } else if let Some(amount) = extended {
-                        next.pickups.credit(member.key, &request, amount);
-                    } else if allowed {
-                        let member = next
-                            .members
-                            .get_mut(&self.identity)
-                            .expect("current source");
-                        let stats = member
-                            .item_stats
-                            .as_mut()
-                            .ok_or_else(|| err("missing current item stats"))?;
-                        if request.kind() == 4 {
-                            member.punch = true;
-                        } else if request.kind() == 3 {
-                            member.shoe = true;
-                        } else {
-                            stats.basic_pickup(request.kind())?;
-                        }
-                        next.bomb_capacity[usize::from(member.slot)] = stats.capacity;
-                        if matches!(request.kind(), 0 | 1 | 2 | 5)
-                            && let Phase::Armed { round } = next.phase
-                        {
-                            character_stats.push(CharacterStatsObservation {
-                                round,
-                                slot: member.slot,
-                                character: member
-                                    .character
-                                    .ok_or_else(|| err("missing chosen character"))?,
-                                stats: *stats,
-                            });
-                        }
-                    } else if request.kind() == 0 {
-                        let slot = usize::from(member.slot);
-                        let maximum = [10, 7][slot];
-                        next.bomb_capacity[slot] = (next.bomb_capacity[slot] + 1).min(maximum);
-                    }
-                    let Phase::Armed { round } = next.phase else {
-                        unreachable!("accepted only in armed round")
+                    let decision = if next.members[&self.identity].life.blocked_pickup() {
+                        request.decision("report_ineligible")
+                    } else if let Phase::Armed { round } = next.phase {
+                        next.pickups.claim(round, member.slot, &request)
+                    } else {
+                        request.decision("inactive_round")
                     };
-                    let credit_digest = crate::sha256_hex(body);
-                    if needle {
-                        let targets: Vec<_> = next.members.values().map(|m| m.key).collect();
-                        let solo = next.solo_round();
-                        next.members
-                            .get_mut(&self.identity)
-                            .expect("current source")
-                            .life
-                            .stage_needle_credit_for_round(credit_digest.clone(), &targets, solo)?;
-                    }
-                    let reply = packet(165, request.confirmation()?);
-                    for peer in next.members.values() {
-                        let mut batch = Runtime::member_batch(
-                            peer.key,
-                            Some(round),
-                            0,
-                            vec![("floor165".into(), reply.clone())],
-                        );
-                        batch.subject = Some(member.key);
-                        if needle {
-                            batch.needle_credit_complete =
-                                Some((member.key, round, credit_digest.clone(), peer.key));
+                    if decision.accepted {
+                        if allowed && pickups::is_any_vehicle_kind(request.kind()) {
+                            next.pickups.mount_vehicle(member.key, request.kind());
+                        } else if let Some(amount) = extended {
+                            next.pickups.credit(member.key, &request, amount);
+                        } else if allowed {
+                            let member = next
+                                .members
+                                .get_mut(&self.identity)
+                                .expect("current source");
+                            let stats = member
+                                .item_stats
+                                .as_mut()
+                                .ok_or_else(|| err("missing current item stats"))?;
+                            if request.kind() == 4 {
+                                member.punch = true;
+                            } else if request.kind() == 3 {
+                                member.shoe = true;
+                            } else {
+                                stats.basic_pickup(request.kind())?;
+                            }
+                            next.bomb_capacity[usize::from(member.slot)] = stats.capacity;
+                            if matches!(request.kind(), 0 | 1 | 2 | 5)
+                                && let Phase::Armed { round } = next.phase
+                            {
+                                character_stats.push(CharacterStatsObservation {
+                                    round,
+                                    slot: member.slot,
+                                    character: member
+                                        .character
+                                        .ok_or_else(|| err("missing chosen character"))?,
+                                    stats: *stats,
+                                });
+                            }
+                        } else if request.kind() == 0 {
+                            let slot = usize::from(member.slot);
+                            let maximum = [10, 7][slot];
+                            next.bomb_capacity[slot] = (next.bomb_capacity[slot] + 1).min(maximum);
                         }
+                        let Phase::Armed { round } = next.phase else {
+                            unreachable!("accepted only in armed round")
+                        };
+                        let credit_digest = crate::sha256_hex(body);
+                        if needle {
+                            let targets: Vec<_> = next.members.values().map(|m| m.key).collect();
+                            let solo = next.solo_round();
+                            next.members
+                                .get_mut(&self.identity)
+                                .expect("current source")
+                                .life
+                                .stage_needle_credit_for_round(
+                                    credit_digest.clone(),
+                                    &targets,
+                                    solo,
+                                )?;
+                        }
+                        let reply = packet(165, request.confirmation()?);
+                        for peer in next.members.values() {
+                            let mut batch = Runtime::member_batch(
+                                peer.key,
+                                Some(round),
+                                0,
+                                vec![("floor165".into(), reply.clone())],
+                            );
+                            batch.subject = Some(member.key);
+                            if needle {
+                                batch.needle_credit_complete =
+                                    Some((member.key, round, credit_digest.clone(), peer.key));
+                            }
 
-                        effects.push((peer.key.identity, batch));
+                            effects.push((peer.key.identity, batch));
+                        }
                     }
+                    pickup = Some(decision);
                 }
-                pickup = Some(decision);
             }
             126 => {
                 let m = r.member(self.identity, self.connection)?;
@@ -2879,8 +2904,14 @@ impl Session {
                     };
                     life = Some(report.decision(reason, false));
                 } else if next.phase == Phase::Idle {
-                    next.observe_after_abort(m.key)?;
-                    dropped_after_abort = true;
+                    match next.observe_after_abort(m.key) {
+                        Ok(()) => dropped_after_abort = true,
+                        Err(_) if r.rules.c2_c3.utilities => {
+                            soft_guard_ignored =
+                                Some(("life_report_phase", opcode, body.len(), None));
+                        }
+                        Err(error) => return Err(error),
+                    }
                 } else if matches!(next.phase, Phase::Ending { .. }) {
                     // Closed-round transport observation only; no cursor, world or result mutation.
                     let repeated = if subtype == 19
@@ -3081,9 +3112,15 @@ impl Session {
                             });
                         }
                     }
+                } else if r.rules.c2_c3.utilities {
+                    soft_guard_ignored = Some(("life_report_phase", opcode, body.len(), None));
                 } else {
                     return Err(err("report observation phase"));
                 }
+            }
+            _ if r.rules.c2_c3.utilities => {
+                soft_guard_ignored =
+                    Some(("unsupported_room_request", opcode, body.len(), None));
             }
             _ => return Err(err("unsupported room request")),
         }
@@ -3159,6 +3196,7 @@ impl Session {
             hc_lucci_reward: 0,
             selected_map_info,
             selected_map_is_random,
+            soft_guard_ignored,
         })
     }
 }

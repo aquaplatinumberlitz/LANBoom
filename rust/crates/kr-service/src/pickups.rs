@@ -1153,4 +1153,62 @@ pub(crate) mod tests {
         round.finish();
         assert!(round.lucci_by_slot().is_empty());
     }
+
+    #[test]
+    fn full_game_policy_covers_all_32_map_floor_kinds_and_active_items() {
+        let full = Policy::ReportDerivedFullGame;
+        // Exact union of all `kind` values in `floor.fixed` / `floor.hidden` across all 373 `*.rules.json` maps.
+        let map_kinds: &[u16] = &[
+            0, 1, 2, 3, 4, 5, // basic stats
+            41, 42, 51, 52, 55, // vehicles & extra ships
+            67, 68, 69, 70, 71, 72, // lucci coins & bags
+            143, 145, 146, 148, 149, 150, 151, 152, // active items & needle
+            224, 225, 226, 227, 228, 229, 230, // group 11 placeables
+        ];
+        for &kind in map_kinds {
+            if kind == 145 {
+                continue; // Needle uses life_actions policy
+            }
+            assert!(
+                full.allows(kind),
+                "ReportDerivedFullGame must allow map floor kind {kind}"
+            );
+            let has_amount = matches!(kind, 0..=5)
+                || is_any_vehicle_kind(kind)
+                || f1b_pickup_amount(kind).is_some()
+                || f1b_aux_pickup_amount(kind).is_some()
+                || f1b_remote_sensor_pickup_amount(kind).is_some()
+                || f1b_remote_drill_pickup_amount(kind).is_some()
+                || f1b_extra_active_pickup_amount(kind).is_some();
+            assert!(has_amount, "kind {kind} missing pickup amount/handler bucket");
+        }
+        // Every non-needle ItemUseKind must be chargeable under ReportDerivedFullGame.
+        for use_kind in [
+            ItemUseKind::Dart,
+            ItemUseKind::Oxygen,
+            ItemUseKind::Scanner,
+            ItemUseKind::Potion,
+            ItemUseKind::Spring,
+            ItemUseKind::Drill,
+            ItemUseKind::RemoteBomb,
+            ItemUseKind::Shield,
+            ItemUseKind::Sensor,
+            ItemUseKind::Nitro,
+            ItemUseKind::Fuel,
+            ItemUseKind::HollowBomb,
+            ItemUseKind::CookieRoller,
+            ItemUseKind::Bond,
+            ItemUseKind::Trap,
+            ItemUseKind::Pin,
+            ItemUseKind::Banana1,
+            ItemUseKind::Banana2,
+            ItemUseKind::Banana3,
+            ItemUseKind::Banana8,
+        ] {
+            assert!(
+                full.charges_item_use(use_kind),
+                "ReportDerivedFullGame must charge {use_kind:?}"
+            );
+        }
+    }
 }

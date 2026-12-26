@@ -831,6 +831,7 @@ pub struct Observation {
     pub(crate) hc_lucci_reward: u64,
     pub(crate) selected_map_info: Option<(u16, String)>,
     pub(crate) selected_map_is_random: bool,
+    pub(crate) soft_guard_ignored: Option<(&'static str, u32, usize, Option<u16>)>,
 }
 pub struct Session {
     shared: Shared,

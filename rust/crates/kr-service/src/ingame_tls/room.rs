@@ -1451,6 +1451,15 @@ impl State {
                 }),
             );
         }
+        if let Some((reason, op, bytes, kind)) = observation.soft_guard_ignored {
+            let _ = resources.events.try_send(serde_json::json!({
+                "event": "native_tls_room_soft_guard_ignored",
+                "reason": reason,
+                "opcode": op,
+                "bytes": bytes,
+                "kind": kind,
+            }));
+        }
         if let Some((map_code, map_name)) = &observation.selected_map_info {
             let mut remembered = false;
             if !observation.selected_map_is_random
