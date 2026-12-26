@@ -6426,11 +6426,32 @@ qua nhãn nhưng sai 7 Nón; cả hai còn lỗi Pet, Back và thời hạn thu�
 rớt chủ khi thay bot (#1133), giữ Space (#1131). Chưa nghiệm thu Windows 10 sạch
 2K/DPI/D3D9/CEF/IME, M8 và Internet thật. Chưa phát hành. [Quy trình](README.md).
 
-**[QOL đã duyệt](README.md#qol-đã-duyệt-trước-open-beta) · 0/12 nghiệm thu**, tối đa 15% sau P0.
-Đã rà mã, chưa chấm runtime: Q01–02 (chat bot, map, No-Item, bộ đếm sảnh),
-Q05 (đã lưu tùy chọn ghép bot, chưa xác minh nhớ cấu hình phòng), Q08 (log
-launcher đã lọc), Q11 (server có lý do, nhiều lỗi cùng mã 229). Q03–04,
-Q06–07, Q09–10, Q12: NOT TESTED, rà tiếp khi tới nhóm. Không cộng vào bảng hồi quy.
+**[QOL đã duyệt](README.md#qol-đã-duyệt-trước-open-beta) · 0/12 nghiệm thu runtime**, tối đa 15% sau P0.
+Trên branch `feat/qol-pack`, mã Q01–Q05 và Q11–Q12 đã có route server/unit;
+Q06 có cảnh báo focus launcher đa ngôn ngữ; Q07 có chuỗi lỗi có hướng xử lý;
+Q08 xuất `support-summary.txt` đã lọc bí mật; Q09 giữ trạng thái launcher/Server
+nhất quán; Q10 có baseline/golden sprite hiện hành. Commit mới `e21be12c` bổ
+sung Q06 và tách số kết nối/Bot cho `!online` và `!room`. Đây chỉ là bằng chứng
+code/static/unit, chưa nâng ca nào thành PASS runtime.
+
+### QOL implementation checkpoint · `feat/qol-pack` · 26/12/2026
+
+- Q01–Q03: `!help`, `!online`, `!room`, `!ping`; lệnh được chặn trước broadcast,
+  trả riêng opcode 28, và `!online`/`!room` tách số kết nối với Bot.
+- Q04–Q05: sidecar riêng theo `player_id + mode` nhớ map gần nhất và No-Item;
+  tùy chọn Bot launcher vẫn được lưu riêng, không ghi vào DB gameplay.
+- Q06: `window::Event::{Focused,Unfocused}` chỉ cảnh báo một lần khi launcher
+  lấy lại focus trong lúc session còn chạy; không gọi `gain_focus` từ cảnh báo.
+- Q07–Q09: chuỗi VI/EN/KO cho lỗi launcher, báo cáo hỗ trợ lọc secret/invite/path,
+  và trạng thái Server/launcher có chỉ báo Checking/Ready/Offline hoặc Starting/
+  Running/Stopped rõ ràng.
+- Q10–Q12: giữ ánh xạ sprite/golden hiện hành, hint lý do Shop theo mã an toàn,
+  cùng `!stats`/`!last` đọc match history giới hạn 20 trận.
+
+Kiểm tra tại checkpoint: `cargo test -p kr-service --lib qol --locked` 4/4,
+`cargo test -p kr-player --bin kr-player --locked` 44/44, và `cargo check`
+cho cả hai crate đều PASS. Chưa có bằng chứng Wine/Windows cho Q01–Q12; tiếp tục
+giữ trạng thái `NOT TESTED`/`BLOCKED` cho runtime cho tới khi có gói và ca hợp lệ.
 
 ## Cập nhật phiên QA 16/12/2026
 
