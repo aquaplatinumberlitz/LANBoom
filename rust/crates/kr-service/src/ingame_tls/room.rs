@@ -808,7 +808,10 @@ impl State {
                     }
                     _ => {
                         let lobby = resources.hub.as_ref().and_then(|hub| hub.health().ok());
-                        super::qol::notice(command, lobby.as_ref(), room.as_ref())
+                        let bot_enabled = resources.bot_manager.as_ref().is_some_and(|manager| {
+                            manager.bot_mode() != crate::bot_ai::BotMode::Off
+                        });
+                        super::qol::notice(command, lobby.as_ref(), room.as_ref(), bot_enabled)
                     }
                 };
                 let reply_28 = kr_wire::kr00967::room_chat28_literal(&reply)?;

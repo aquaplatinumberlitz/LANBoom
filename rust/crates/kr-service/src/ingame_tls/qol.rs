@@ -33,11 +33,10 @@ pub(crate) fn notice(
     command: Command,
     lobby: Option<&Lobby>,
     room: Option<&BotRoomSnapshot>,
+    bot_enabled: bool,
 ) -> String {
     match command {
-        Command::Help => {
-            "[QOL] !help | !online | !room | !ping | !stats | !last | !bot help".into()
-        }
+        Command::Help => help_notice(room.is_some(), bot_enabled),
         Command::Online => match lobby {
             Some(lobby) => format!(
                 "[QOL] Online: {} người, {} phòng ({} đang chơi, {} đang tải).",
@@ -65,6 +64,17 @@ pub(crate) fn notice(
         Command::Stats => format_stats(lobby, room),
         Command::Last => "[QOL] Chưa có trận nào được lưu cho tài khoản này.".into(),
     }
+}
+
+fn help_notice(in_room: bool, bot_enabled: bool) -> String {
+    let mut commands = vec!["!help", "!online", "!ping", "!stats", "!last"];
+    if in_room {
+        commands.insert(2, "!room");
+    }
+    if bot_enabled {
+        commands.push("!bot help");
+    }
+    format!("[QOL] Lệnh khả dụng: {}.", commands.join(" | "))
 }
 
 pub(crate) fn history_notice(command: Command, history: &[MatchRecord], player_id: i64) -> String {
@@ -161,7 +171,9 @@ mod tests {
 
     #[test]
     fn help_and_ping_are_safe_static_notices() {
-        assert!(notice(Command::Help, None, None).contains("!online"));
-        assert!(notice(Command::Ping, None, None).contains("RTT"));
+        assert!(notice(Command::Help, None, None, false).contains("!online"));
+        assert!(!notice(Command::Help, None, None, false).contains("!room"));
+        assert!(notice(Command::Help, None, None, true).contains("!bot help"));
+        assert!(notice(Command::Ping, None, None, false).contains("RTT"));
     }
 }
