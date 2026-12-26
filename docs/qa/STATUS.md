@@ -12,6 +12,40 @@
   - Kèm hoàn thiện nốt `ITEM-BOND-TRAP-RUNTIME` (kiểm `Trap` lượt `x01→0` / peer trigger) và `GE-BUG-005` (handler `C→S 262`).
   - Artifact Kart giữ nguyên tại `docs/evidence/content/f1-kart-dedicated-arm-candidates.json`, `f1-kart-dedicated-arm-readiness.json`, và `local/runs/qa1225-kart14-nitro-build-r1/`.
 
+### Open-three bounded audit · `qa1226-open3-audit-r1` · 26/12/2026
+
+Đã rà lại đúng ba ID người dùng yêu cầu tiếp tục, cùng README/STATUS và raw
+evidence hiện hành. Không lặp route Wine đã cạn thông tin; thay vào đó chạy một
+lượt kiểm bounded gồm `tools.test_run_qa` + `tools.test_kr_pack_config`
+(**119/119 PASS**), guard Rust
+`baseball_and_kart_fail_closed_before_capong_packets` (**1/1 PASS**),
+`tools/check_docs.py` và `git diff --check` đều PASS.
+
+- `ITEM-BOND-TRAP-RUNTIME` vẫn **BLOCKED**. Fixture nhận diện đúng và placement
+  đã PASS, nhưng readiness mới vẫn thiếu cả năm oracle semantic:
+  `trigger_and_capture`, `effect_and_bomb_interaction`,
+  `expiry_and_charge_consumption`, `peer_visible_effect`,
+  `round_reset_and_relogin`. Không có packet/ảnh mới nào chứng minh được
+  charge `x01→0` hoặc peer-trigger.
+- `GE-BUG-004` vẫn **NOT TESTED**. Archive subset hiện hành chứa đúng
+  `Baseball03` (21, 15×13, 8 spawn) và `Kart02` (426, 15×13, 4 spawn), nhưng
+  readiness vẫn thiếu `bounded_interaction_fixture_not_pinned` và
+  `authoritative_objective_or_settlement_oracle_missing`. Guard Rust tiếp tục
+  từ chối Baseball/Kart trước khi phát Capong packet, nên không mở Wine để lấy
+  lifecycle giả làm semantic PASS.
+- `GE-BUG-005` vẫn **NOT TESTED**. Wriggle r13 có map selection, movement/bomb
+  sweep và reset nhưng `objective_event_count=0`. IDA đã xác nhận `0x67B920`
+  là event nội bộ client `0x5d/93`, còn `0x67BC90` mới là nơi phát
+  `C→S 262 [kind,slot]`; source `room_io.rs` hiện không có handler cho 262.
+  Không tự bịa protocol/handler khi chưa có capture authoritative.
+
+ Raw report: `local/runs/qa1226-open3-audit-r1/open-three-audit.json`
+ (SHA-256 `8037cf1149b6ab2ace7da4a45624ac270d886949b867ed8aa1f9da4d5d82dee8`),
+ readiness F2 `3fb47c492f159d8fba32e37738ecb496638c6f1e6a1d5453f9d4b0a3fa32f6a0`,
+ readiness Bond/Trap `b977d7d7990063b6dcaa088f959e4a0c7d5293a21f6bf1ab3e572b13fc911061`.
+ Inventory sau audit vẫn **207 đăng ký / 196 recipe / 202 PASS / 1 FAIL /
+ 2 BLOCKED / 2 NOT TESTED**; tổng 5 ID mở còn gồm Nitro/Fuel riêng.
+
 ### Bảng tổng hiện hành · audit bàn giao agy · 25/12/2026
 
 | Mức | Đăng ký | Có recipe | Đã test | PASS | FAIL | BLOCKED | FLAKY | NOT TESTED |
