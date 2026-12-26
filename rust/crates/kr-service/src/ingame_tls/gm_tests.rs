@@ -3,8 +3,9 @@ use crate::{
     account_bridge::Bridge,
     account_worker::{EconomySettings, Worker},
     accounts::{
-        Admin, AuditFilter, EconomyPolicy, ItemGrant, ShopCatalog, ShopCategory, ShopItem, Store,
-        TEST_SERIAL,
+        Admin, AuditFilter, EconomyPolicy, ItemGrant, MatchEndReason, MatchExit, MatchFinish,
+        MatchKey, MatchOutcome, MatchParticipant, MatchPlayerFinish, MatchStart, ShopCatalog,
+        ShopCategory, ShopItem, Store, TEST_SERIAL,
     },
     admin_ops::LiveSessionRegistry,
 };
@@ -55,7 +56,7 @@ fn ingame_gm_blocks_non_gm_without_leak_executes_all_commands_and_revokes_live()
     let password = b"private-test-password";
     let (gm_player, normal_player, _room_player) = {
         let mut store = Store::open(&db).unwrap();
-        store.begin_instance(&boot, 100).unwrap();
+        let boot_epoch = store.begin_instance(&boot, 100).unwrap();
         let gm = store
             .create_account(&boot, "GmAlpha", "GmUser", password, 100)
             .unwrap();
@@ -66,6 +67,59 @@ fn ingame_gm_blocks_non_gm_without_leak_executes_all_commands_and_revokes_live()
             .create_account(&boot, "RoomGamma", "RoomUser", password, 100)
             .unwrap();
         store.set_gm_role(&boot, gm.account_id, true, 100).unwrap();
+        let history_start = MatchStart {
+            key: MatchKey {
+                boot_epoch,
+                room_session: 77,
+                room_id: 77,
+                room_generation: 1,
+                round: 1,
+            },
+            map_code: 278,
+            map_name: "Forest07".into(),
+            started_at: 101,
+            players: vec![
+                MatchParticipant {
+                    account_id: normal.account_id,
+                    player_id: normal.player_id,
+                    slot: 0,
+                    character_key: 1,
+                    team: 0,
+                },
+                MatchParticipant {
+                    account_id: gm.account_id,
+                    player_id: gm.player_id,
+                    slot: 1,
+                    character_key: 0,
+                    team: 1,
+                },
+            ],
+        };
+        store.begin_match(&history_start, 101).unwrap();
+        store
+            .finish_match(
+                &history_start.key,
+                &MatchFinish {
+                    ended_at: 102,
+                    reason: MatchEndReason::Elimination,
+                    players: vec![
+                        MatchPlayerFinish {
+                            slot: 0,
+                            outcome: MatchOutcome::Loss,
+                            exit: MatchExit::Present,
+                            pickup_lucci: 0,
+                        },
+                        MatchPlayerFinish {
+                            slot: 1,
+                            outcome: MatchOutcome::Win,
+                            exit: MatchExit::Present,
+                            pickup_lucci: 0,
+                        },
+                    ],
+                },
+                102,
+            )
+            .unwrap();
         (gm, normal, room_p)
     };
 
@@ -194,8 +248,8 @@ fn ingame_gm_blocks_non_gm_without_leak_executes_all_commands_and_revokes_live()
             ("!online", "[QOL] Online:"),
             ("!room", "[QOL] Bạn chưa ở trong phòng."),
             ("!ping", "[QOL] Pong"),
-            ("!stats", "[QOL] Chưa có trận nào được lưu"),
-            ("!last", "[QOL] Chưa có trận nào được lưu"),
+            ("!stats", "[QOL] Thống kê 1 trận: thắng 0, thua 1"),
+            ("!last", "[QOL] Trận gần nhất: Forest07"),
         ] {
             norm_cli.send(18, &encode_chat18(command)).await;
             let reply = norm_cli.requestless(28).await;
