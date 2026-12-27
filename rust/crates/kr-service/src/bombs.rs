@@ -18,6 +18,8 @@ pub(crate) struct Request {
     column: u8,
     power: u8,
     remote: bool,
+    flags: u8,
+    extra: Option<(u8, u8, u8, u32)>,
 }
 impl Request {
     pub(crate) fn cell(&self) -> (u16, u16) {
@@ -32,8 +34,10 @@ impl Request {
     pub(crate) fn remote(&self) -> bool {
         self.remote
     }
-    /// Parses C2S 118, allowing byte offset 21 (`v[12]`) == 4 when RemoteBomb is opted in
-    /// (`0xB4BE10 -> 0xE2C0E0(..., a13=4) -> 0xE2DF80`).
+    /// Parses C2S 118 (`0xE2DF80`):
+    /// - 22 bytes when `(flags & 0x03) == 0` (`flags == 0` normal, `flags == 4` RemoteBomb when `allow_remote`).
+    /// - 31 bytes when `(flags & 0x03) != 0` (`0xE2C1F0`, e.g. Shark/special bomb `flags=1|2`),
+    ///   carrying `extra_a: u8, extra_b: u8, extra_c: u8, extra_u16: u16, extra_d: u32`.
     pub fn parse_with_remote(body: &[u8], allow_remote: bool) -> io::Result<Self> {
         let widths = [
             Width::U32,
@@ -51,7 +55,7 @@ impl Request {
             Width::U8,
         ];
         let lens = [4, 1, 1, 4, 1, 1, 1, 1, 1, 1, 1, 4, 1];
-        if body.len() != 22 {
+        if !matches!(body.len(), 22 | 31) {
             return Err(io::Error::other("bomb118 size"));
         }
         let mut at = 0;
@@ -60,15 +64,30 @@ impl Request {
             v.push(read_uint(&body[at..at + n], w).map_err(io::Error::other)?);
             at += n;
         }
-        let remote = match v[12] {
-            0 => false,
-            4 if allow_remote => true,
-            _ => return Err(io::Error::other("unsupported basic bomb118 variant")),
-        };
+        let flags = v[12] as u8;
+        let has_extra = (flags & 0x03) != 0;
+        if (flags & !0x07) != 0 || has_extra != (body.len() == 31) {
+            return Err(io::Error::other("unsupported basic bomb118 variant"));
+        }
+        let remote = (flags & 0x04) != 0;
+        if (remote || has_extra) && !allow_remote {
+            return Err(io::Error::other("unsupported basic bomb118 variant"));
+        }
         let valid_kind = v[6] == 1 || (remote && v[6] == 2);
         if [v[1], v[7], v[8], v[9], v[11]] != [0, 0, 0, 0, 1] || !valid_kind {
             return Err(io::Error::other("unsupported basic bomb118 variant"));
         }
+        let extra = if has_extra {
+            let extra_a = read_uint(&body[22..23], Width::U8).map_err(io::Error::other)? as u8;
+            let extra_b = read_uint(&body[23..24], Width::U8).map_err(io::Error::other)? as u8;
+            let extra_c = read_uint(&body[24..25], Width::U8).map_err(io::Error::other)? as u8;
+            // body[25..27] is client-only u16 (record+0x2c), not forwarded by S->C 159 (0xE5E8F0).
+            let _extra_u16 = read_uint(&body[25..27], Width::U16).map_err(io::Error::other)?;
+            let extra_d = read_uint(&body[27..31], Width::U32).map_err(io::Error::other)? as u32;
+            Some((extra_a, extra_b, extra_c, extra_d))
+        } else {
+            None
+        };
         Ok(Self {
             key: v[0] as u32,
             owner: v[2] as u8,
@@ -77,6 +96,8 @@ impl Request {
             column: v[5] as u8,
             power: v[10] as u8,
             remote,
+            flags,
+            extra,
         })
     }
     pub fn terrain_bomb(&self, id: u16) -> crate::terrain::Bomb {
@@ -92,14 +113,15 @@ impl Request {
         kr_wire::kr00967::cancel_bomb160(self.owner, self.serial)
     }
     pub fn spawn159(&self, id: u16) -> io::Result<Vec<u8>> {
-        kr_wire::kr00967::spawn159_with_flags(
+        kr_wire::kr00967::spawn159_with_extra(
             self.owner,
             self.serial,
             self.row,
             self.column,
             self.power,
             id,
-            if self.remote { 4 } else { 0 },
+            self.flags,
+            self.extra,
         )
     }
 }
@@ -634,6 +656,8 @@ mod tests {
             column: 3,
             power: 1,
             remote: false,
+            flags: 0,
+            extra: None,
         }
     }
     #[test]

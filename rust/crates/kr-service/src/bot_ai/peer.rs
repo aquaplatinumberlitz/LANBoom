@@ -909,7 +909,13 @@ async fn run_bot_peer_inner(
                             let row = get(&pkt.payload, 16, U8).unwrap_or(0) as u8;
                             let col = get(&pkt.payload, 17, U8).unwrap_or(0) as u8;
                             let power = get(&pkt.payload, 18, U8).unwrap_or(1) as u8;
-                            let id = get(&pkt.payload, 24, U16).unwrap_or(0) as u16;
+                            let flags = get(&pkt.payload, 23, U8).unwrap_or(0) as u8;
+                            let id_off = if (flags & 0x03) != 0 { 31 } else { 24 };
+                            let id = if pkt.payload.len() >= id_off + 2 {
+                                get(&pkt.payload, id_off, U16).unwrap_or(0) as u16
+                            } else {
+                                0
+                            };
                             if id != 0 {
                                 let now_ms = round.round_start.elapsed().as_millis() as u64;
                                 round

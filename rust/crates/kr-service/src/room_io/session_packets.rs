@@ -2587,15 +2587,16 @@ impl Session {
                     let decision = if next.members[&self.identity].life.blocked_pickup() {
                         request.decision("report_ineligible")
                     } else if let Phase::Armed { round } = next.phase {
-                        if r.rules.c2_c3.utilities
-                            && next.terrain.as_ref().is_some_and(|t| {
-                                t.clearance(round, request.row(), request.column())
-                                    .is_some()
-                            })
-                        {
+                        let cleared = next.terrain.as_ref().is_some_and(|t| {
+                            t.clearance(round, request.row(), request.column())
+                                .is_some()
+                        });
+                        if r.rules.c2_c3.utilities && cleared {
                             next.pickups.reveal(round, request.row(), request.column());
                         }
-                        next.pickups.claim(round, member.slot, &request)
+                        let mut d = next.pickups.claim(round, member.slot, &request);
+                        d.has_clearance = Some(cleared);
+                        d
                     } else {
                         request.decision("inactive_round")
                     };
@@ -2642,10 +2643,12 @@ impl Session {
                             unreachable!("accepted only in armed round")
                         };
                         let credit_digest = crate::sha256_hex(body);
+                        let mut staged_needle_grant = false;
                         if needle {
                             let targets: Vec<_> = next.members.values().map(|m| m.key).collect();
                             let solo = next.solo_round();
-                            next.members
+                            match next
+                                .members
                                 .get_mut(&self.identity)
                                 .expect("current source")
                                 .life
@@ -2653,7 +2656,14 @@ impl Session {
                                     credit_digest.clone(),
                                     &targets,
                                     solo,
-                                )?;
+                                ) {
+                                Ok(()) => staged_needle_grant = true,
+                                Err(_) if r.rules.c2_c3.utilities => {
+                                    // Full-game player or bot already holds a carried/prior needle
+                                    // credit this round; confirm the floor pickup without disconnecting.
+                                }
+                                Err(error) => return Err(error),
+                            }
                         }
                         let reply = packet(165, request.confirmation()?);
                         for peer in next.members.values() {
@@ -2664,7 +2674,7 @@ impl Session {
                                 vec![("floor165".into(), reply.clone())],
                             );
                             batch.subject = Some(member.key);
-                            if needle {
+                            if staged_needle_grant {
                                 batch.needle_credit_complete =
                                     Some((member.key, round, credit_digest.clone(), peer.key));
                             }

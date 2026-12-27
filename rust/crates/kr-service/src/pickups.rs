@@ -537,6 +537,9 @@ impl Request {
             index: self.item.index,
             slot: self.slot,
             client_tick: self.client_tick,
+            row: self.item.row,
+            column: self.item.column,
+            has_clearance: None,
         }
     }
 }
@@ -547,6 +550,9 @@ pub(crate) struct Decision {
     pub(crate) index: u32,
     pub(crate) slot: u8,
     pub(crate) client_tick: u32,
+    pub(crate) row: u8,
+    pub(crate) column: u8,
+    pub(crate) has_clearance: Option<bool>,
 }
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Round {

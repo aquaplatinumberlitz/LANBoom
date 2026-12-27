@@ -666,3 +666,77 @@ fn full_game_commit_blast_reveals_hidden_items_even_after_early_142_or_without_1
     );
     assert!(round > 0);
 }
+
+#[test]
+fn aqua05_captured_31byte_bomb118_parses_and_emits_46byte_spawn159() {
+    let hex = "96ca67ac5a5a96ca53895a585b5a5a5a5b96ca5394585a5458a2b996ca5395";
+    let raw: Vec<u8> = (0..hex.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+        .collect();
+    assert_eq!(raw.len(), 31);
+    assert!(bombs::Request::parse_with_remote(&raw, false).is_err());
+    assert!(bombs::Request::parse_with_remote(&raw[..22], true).is_err());
+    let req = bombs::Request::parse_with_remote(&raw, true).expect("31-byte flags=2 bomb118");
+    assert_eq!(req.cell(), (0, 2));
+    assert_eq!(req.power(), 1);
+    assert!(!req.remote());
+    let out159 = req.spawn159(7).expect("46-byte spawn159");
+    assert_eq!(out159.len(), 46);
+    assert_eq!(read_uint(&out159[23..24], Width::U8).unwrap(), 2);
+    assert_eq!(read_uint(&out159[24..25], Width::U8).unwrap(), 0);
+    assert_eq!(read_uint(&out159[25..26], Width::U8).unwrap(), 14);
+    assert_eq!(read_uint(&out159[26..27], Width::U8).unwrap(), 2);
+    assert_eq!(read_uint(&out159[27..31], Width::U32).unwrap(), 0);
+    assert_eq!(read_uint(&out159[31..33], Width::U16).unwrap(), 7);
+}
+
+#[test]
+fn full_game_duplicate_needle_pickup_does_not_disconnect() {
+    let (shared, mut host, _guest) = full_game_two_player_room();
+    while host.inbox.try_recv().is_ok() {}
+    let round = {
+        let mut rt = shared.lock().unwrap();
+        rt.rules.life_actions = crate::life_actions::Policy::Needle;
+        rt.rules.item_policy = pickups::Policy::ReportDerivedFullGame;
+        let gkey = rt.model.members[&2].key;
+        let hkey = rt.model.members[&1].key;
+        rt.model.choose(gkey, None, Some(1)).unwrap();
+        rt.model.ready(gkey).unwrap();
+        let round = rt.model.begin(hkey).unwrap();
+        rt.model.ack(hkey, round).unwrap();
+        assert!(rt.model.ack(gkey, round).unwrap());
+        let floor = pickups::tests::f1_catalog(3, 4, 145, false);
+        rt.model.pickups = pickups::Round::begin(round, &floor).unwrap();
+        // Simulate carried/starter needle already credited on host (same as bots on Cookie07).
+        rt.model
+            .members
+            .get_mut(&1)
+            .unwrap()
+            .life
+            .grant_carried_needle_credit();
+        round
+    };
+    let key = crate::room::wire_key(round).unwrap();
+    let mut b124 = Vec::with_capacity(19);
+    for (v, w) in [
+        (0u64, Width::U8),
+        (0u64, Width::U8),
+        (3u64, Width::U8),
+        (4u64, Width::U8),
+        (0u64, Width::U32),
+        (145u64, Width::U16),
+        (100u64, Width::U32),
+        (key as u64, Width::U32),
+        (0u64, Width::U8),
+    ] {
+        b124.extend(kr_wire::write_uint(v, w).unwrap());
+    }
+    let obs = host
+        .packet(124, &b124)
+        .expect("duplicate needle pickup must not disconnect in full-game mode");
+    assert!(obs.pickup.unwrap().accepted);
+    let batch = host.inbox.try_recv().expect("must still emit floor165");
+    assert_eq!(batch.packets[0].1.opcode, 165);
+    assert!(batch.needle_credit_complete.is_none());
+}

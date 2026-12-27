@@ -1460,6 +1460,9 @@ impl State {
                 "reason": d.reason,
                 "slot": d.slot,
                 "index": d.index,
+                "row": d.row,
+                "col": d.column,
+                "has_clearance": d.has_clearance,
                 "client_tick": d.client_tick,
                 "stream_id": stream_id,
             }));

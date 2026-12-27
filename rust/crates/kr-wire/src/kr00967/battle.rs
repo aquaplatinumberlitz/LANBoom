@@ -290,7 +290,27 @@ pub fn spawn159_with_flags(
     id: u16,
     flags: u8,
 ) -> io::Result<Vec<u8>> {
-    let fields = [
+    spawn159_with_extra(owner, serial, row, column, power, id, flags, None)
+}
+/// KR 00967 `0xE5E8F0`: when `(flags & 0x03) != 0`, client reads 7 extra bytes
+/// (`u8 extra_a, u8 extra_b, u8 extra_c, u32 extra_d`) between `flags` and `id`.
+#[allow(clippy::too_many_arguments)]
+pub fn spawn159_with_extra(
+    owner: u8,
+    serial: u32,
+    row: u8,
+    column: u8,
+    power: u8,
+    id: u16,
+    flags: u8,
+    extra: Option<(u8, u8, u8, u32)>,
+) -> io::Result<Vec<u8>> {
+    let has_extra = (flags & 0x03) != 0;
+    if has_extra != extra.is_some() {
+        return Err(io::Error::other("spawn159 extra/flags mismatch"));
+    }
+    let mut out = Vec::with_capacity(if has_extra { 46 } else { 39 });
+    for (v, w) in [
         (0, Width::U8),
         (u64::from(owner), Width::U8),
         (0, Width::U16),
@@ -302,15 +322,27 @@ pub fn spawn159_with_flags(
         (u64::from(power), Width::U8),
         (1, Width::U32),
         (u64::from(flags), Width::U8),
+    ] {
+        out.extend(write_uint(v, w).map_err(io::Error::other)?);
+    }
+    if let Some((a, b, c, d)) = extra {
+        for (v, w) in [
+            (u64::from(a), Width::U8),
+            (u64::from(b), Width::U8),
+            (u64::from(c), Width::U8),
+            (u64::from(d), Width::U32),
+        ] {
+            out.extend(write_uint(v, w).map_err(io::Error::other)?);
+        }
+    }
+    for (v, w) in [
         (u64::from(id), Width::U16),
         (0, Width::U16),
         (1, Width::U8),
         (0, Width::U64),
         (0, Width::U8),
         (0, Width::U8),
-    ];
-    let mut out = Vec::with_capacity(39);
-    for (v, w) in fields {
+    ] {
         out.extend(write_uint(v, w).map_err(io::Error::other)?);
     }
     Ok(out)
