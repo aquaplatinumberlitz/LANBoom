@@ -1,3 +1,13 @@
+# Scoped closure decision · `ITEM-BOND-TRAP-RUNTIME` · 27/12/2026
+
+Theo quyết định QA đã duyệt, đóng ca ở phạm vi hành vi đã có bằng chứng runtime:
+
+- **Bond: PASS đầy đủ** — placement, duplicate-block, peer visibility, slow, expiry và hết 3 charge (`qa1224-item-bond-pass-r4`).
+- **Trap: PASS-SCOPED** — placement `139` với `127/sub0 kind=225`, duplicate placement bị chặn, peer trigger/effect quan sát được qua `126 → 168`, `HELP!` và chuỗi bomb peer (`qa1228-trap-peer-route-lower-r1`).
+- Phạm vi chưa nghiệm thu: Trap charge thứ hai `x01 → 0`, lần đặt thứ ba bị từ chối và round reset/relogin. Các mục này được giữ là follow-up, không quy thành FAIL gameplay.
+
+Archive thử mở terrain đã bị loại: server fail-closed `unsupported pinned terrain profile` vì lệch hash terrain KR. Không dùng artifact đó để suy PASS. `py_compile`, runner unit `82/82`, docs checker và diff check vẫn PASS.
+
 # LANBoom · QA trước Open Beta · 21/12/2026
 
 ### Hợp nhất nhánh & bàn giao 29/12 cho Codex · 26/12/2026
