@@ -48,6 +48,15 @@ không có. `ITEM-NITRO-RUNTIME` tiếp tục `BLOCKED` (giữ FAIL lịch sử)
 vì chưa có fixture lap/baseball cùng oracle completion/result/reset. Không suy
 verdict gameplay từ static slot hoặc từ lifecycle phòng.
 
+Một probe Trap bounded bổ sung `qa1230-trap-selfcharge-move-r1` đã dùng đúng
+`trap_second_move` duration `0.45s` trong fixture, thay cho key tap 25 ms của
+runner cũ. Kết quả vẫn chỉ có placement `139` + `127/sub0 kind=225`, duplicate
+được chặn, không có placement thứ hai (`charge2_ok=false`). Report SHA-256
+`ab565b52446544598472cd1dfc1a41297a49bdaa2ac9aff56fad6aa4620690c8`; raw
+observation nằm tại `local/runs/qa1230-trap-selfcharge-move-r1/`. Đây là bằng
+chứng mới cho blocker fixture/input, không phải FAIL gameplay; không retry cùng
+route nữa khi chưa có ô Trap thứ hai reachable hoặc capture KR.
+
 ### Trap peer-trigger follow-up · `qa1228-trap-peer-route-lower-r1` · 27/12/2026
 
 Đã chạy một route mới, bounded, trong namespace/prefix Wine riêng bằng archive
