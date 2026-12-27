@@ -872,6 +872,14 @@ impl BotBrain {
         actions
     }
 
+    pub fn on_block_move164(&mut self, from_row: u8, from_col: u8, to_row: u8, to_col: u8) {
+        let kind = self.world.cell(from_row, from_col);
+        if matches!(kind, CellKind::SoftBox { .. }) {
+            self.world.set_cell(from_row, from_col, CellKind::Empty);
+            self.world.set_cell(to_row, to_col, kind);
+        }
+    }
+
     pub fn on_item_picked_up(&mut self, slot: u8, index: u32, kind: u16) {
         self.world.items.remove(&index);
         self.claimed_indices.remove(&index);

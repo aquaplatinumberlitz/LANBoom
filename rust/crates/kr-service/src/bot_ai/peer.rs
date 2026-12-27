@@ -949,6 +949,18 @@ async fn run_bot_peer_inner(
                             }
                         }
                     }
+                    164 => {
+                        if let Some(round) = active_round.as_mut()
+                            && let Ok(mv) = kr_wire::kr00967::decode_block_move123(&pkt.payload)
+                        {
+                            round.brain.on_block_move164(
+                                mv.from_row,
+                                mv.from_col,
+                                mv.to_row,
+                                mv.to_col,
+                            );
+                        }
+                    }
                     165 => {
                         if let Some(round) = active_round.as_mut()
                             && pkt.payload.len() >= 11

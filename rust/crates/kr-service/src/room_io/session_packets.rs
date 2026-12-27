@@ -2218,13 +2218,52 @@ impl Session {
                         Err(e) => return Err(e),
                     }
                 } else {
-                    match next.observe_opaque123(m.key) {
-                        Ok(()) => {}
-                        Err(_) if r.rules.c2_c3.utilities => {
-                            soft_guard_ignored =
-                                Some(("opaque123_budget", opcode, body.len(), None));
+                    let mut pushed = false;
+                    if let Phase::Armed { round } = next.phase
+                        && let Ok(req) = wire::decode_block_move123(body)
+                        && next.terrain.as_mut().is_some_and(|t| {
+                            t.push_box(
+                                round,
+                                (req.from_row, req.from_col),
+                                (req.to_row, req.to_col),
+                            )
+                            .is_ok()
+                        })
+                    {
+                        pushed = true;
+                        for peer in Runtime::transport_representatives(next.members.values()) {
+                            let payload = wire::block_move164(
+                                peer.slot,
+                                req.obj_id,
+                                req.from_row,
+                                req.from_col,
+                                req.to_row,
+                                req.to_col,
+                                req.flags,
+                            )?;
+                            effects.push((
+                                peer.key.identity,
+                                Runtime::member_batch(
+                                    peer.key,
+                                    Some(round),
+                                    0,
+                                    vec![(
+                                        "block_move164".into(),
+                                        packet(wire::BLOCK_MOVE_S2C_OPCODE, payload),
+                                    )],
+                                ),
+                            ));
                         }
-                        Err(e) => return Err(e),
+                    }
+                    if !pushed {
+                        match next.observe_opaque123(m.key) {
+                            Ok(()) => {}
+                            Err(_) if r.rules.c2_c3.utilities => {
+                                soft_guard_ignored =
+                                    Some(("opaque123_budget", opcode, body.len(), None));
+                            }
+                            Err(e) => return Err(e),
+                        }
                     }
                 }
             }

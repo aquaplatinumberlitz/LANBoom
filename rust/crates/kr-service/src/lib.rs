@@ -66,6 +66,7 @@ pub mod platform;
 mod player_template;
 pub mod plaza_fishing;
 pub mod public_launcher;
+mod pushable_blocks;
 pub mod room;
 mod room_io;
 mod room_modes;

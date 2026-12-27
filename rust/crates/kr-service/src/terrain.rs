@@ -55,6 +55,8 @@ pub(crate) struct Terrain {
     seed_hits: Vec<u8>,
     remaining_hits: Vec<u8>,
     exploding_boxes: Vec<u8>,
+    seed_pushable: Vec<u8>,
+    pushable: Vec<u8>,
     ray_barriers: Vec<u8>,
     ray_ports: Vec<u8>,
     width: u8,
@@ -243,12 +245,23 @@ impl Config {
         } else {
             return Err(error());
         };
+        let mut seed_pushable = vec![0u8; self.kinds.len()];
+        for &(r, c) in crate::pushable_blocks::cells(&self.seed_sha256) {
+            if r < self.height && c < self.width {
+                let at = usize::from(r) * usize::from(self.width) + usize::from(c);
+                if self.kinds[at] == 2 {
+                    seed_pushable[at] = 1;
+                }
+            }
+        }
         Ok(Terrain {
             seed: self.kinds.clone(),
             kinds: self.kinds.clone(),
             seed_hits: hits.clone(),
             remaining_hits: hits,
             exploding_boxes,
+            pushable: seed_pushable.clone(),
+            seed_pushable,
             ray_barriers,
             ray_ports,
             width: self.width,
@@ -293,6 +306,8 @@ impl Terrain {
             seed_hits: hits.clone(),
             remaining_hits: hits,
             exploding_boxes: vec![0; len],
+            seed_pushable: vec![0; len],
+            pushable: vec![0; len],
             ray_barriers: vec![0; len],
             ray_ports: vec![ALL_RAY_PORTS; len],
             width,
@@ -331,6 +346,7 @@ impl Terrain {
         self.generation = generation;
         self.kinds = self.seed.clone();
         self.remaining_hits = self.seed_hits.clone();
+        self.pushable = self.seed_pushable.clone();
         self.pending.clear();
         self.seen.clear();
         self.cleared.clear();
@@ -447,6 +463,7 @@ impl Terrain {
         self.remaining_hits[index] -= 1;
         if self.remaining_hits[index] == 0 {
             self.kinds[index] = 0;
+            self.pushable[index] = 0;
             cleared.insert((row, column));
             self.cleared
                 .entry((row, column))
@@ -586,8 +603,56 @@ impl Terrain {
         }
         self.kinds[index] = 0;
         self.remaining_hits[index] = 0;
+        self.pushable[index] = 0;
         self.cleared.entry((row, column)).or_insert((generation, 0));
         true
+    }
+    /// Moves a live pushable box (`Tile*_Box` with `td[7] == 1`) one orthogonal
+    /// cell onto an empty cell with no pending bomb. Preserves remaining hit
+    /// count and exploding-box flag, clears `from`, and removes any stale
+    /// clearance marker on `to`.
+    pub(crate) fn push_box(
+        &mut self,
+        generation: u64,
+        from: (u8, u8),
+        to: (u8, u8),
+    ) -> io::Result<()> {
+        if self.generation != generation
+            || from.0 >= self.height
+            || from.1 >= self.width
+            || to.0 >= self.height
+            || to.1 >= self.width
+        {
+            return Err(io::Error::other("push_box out of bounds or inactive round"));
+        }
+        let dr = i16::from(from.0) - i16::from(to.0);
+        let dc = i16::from(from.1) - i16::from(to.1);
+        if dr.abs() + dc.abs() != 1 {
+            return Err(io::Error::other("push_box requires orthogonal adjacent step"));
+        }
+        let w = usize::from(self.width);
+        let from_idx = usize::from(from.0) * w + usize::from(from.1);
+        let to_idx = usize::from(to.0) * w + usize::from(to.1);
+        if self.kinds[from_idx] != 2
+            || self.pushable[from_idx] == 0
+            || self.kinds[to_idx] != 0
+            || self
+                .pending
+                .values()
+                .any(|b| (b.row, b.column) == to)
+        {
+            return Err(io::Error::other("push_box blocked or non-pushable"));
+        }
+        self.kinds[to_idx] = 2;
+        self.kinds[from_idx] = 0;
+        self.remaining_hits[to_idx] = self.remaining_hits[from_idx];
+        self.remaining_hits[from_idx] = 0;
+        self.exploding_boxes[to_idx] = self.exploding_boxes[from_idx];
+        self.exploding_boxes[from_idx] = 0;
+        self.pushable[to_idx] = 1;
+        self.pushable[from_idx] = 0;
+        self.cleared.remove(&to);
+        Ok(())
     }
     pub fn clearance(&self, generation: u64, row: u8, column: u8) -> Option<u16> {
         self.cleared
@@ -1331,5 +1396,54 @@ pub(crate) mod tests {
         .unwrap();
         t.begin(2);
         assert!(t.clearance(1, 3, 5).is_none());
+    }
+
+    #[test]
+    fn push_box_moves_pushable_cell_and_rejects_invalid_moves() {
+        assert_eq!(
+            crate::pushable_blocks::cells(
+                "5cda90d6e0b21a910352cddfc55c1c655ab60f8c167f044e967d92cf725e3dc9"
+            )
+            .len(),
+            26
+        );
+        let mut cfg = config();
+        let idx = |r: usize, c: usize| r * 15 + c;
+        cfg.kinds[idx(3, 5)] = 2; // pushable
+        cfg.kinds[idx(3, 6)] = 2; // non-pushable neighbor
+        cfg.kinds[idx(2, 5)] = 1; // solid neighbor
+        cfg.seed_sha256 = sha(&cfg.kinds);
+        let mut t = cfg.validate(b"map", b"start").unwrap();
+        t.seed_pushable[idx(3, 5)] = 1;
+        t.begin(1);
+        // Non-pushable rejected
+        assert!(t.push_box(1, (3, 6), (3, 7)).is_err());
+        // Blocked by solid/box/diagonal/oob rejected
+        assert!(t.push_box(1, (3, 5), (2, 5)).is_err());
+        assert!(t.push_box(1, (3, 5), (3, 6)).is_err());
+        assert!(t.push_box(1, (3, 5), (4, 6)).is_err());
+        // Blocked by pending bomb rejected
+        t.place(Bomb {
+            id: 1,
+            owner: 0,
+            row: 4,
+            column: 5,
+            power: 1,
+        })
+        .unwrap();
+        assert!(t.push_box(1, (3, 5), (4, 5)).is_err());
+        // Valid push left to empty (3, 4) succeeds and can push again to (3, 3)
+        t.push_box(1, (3, 5), (3, 4)).unwrap();
+        assert_eq!(t.kinds[idx(3, 5)], 0);
+        assert_eq!(t.kinds[idx(3, 4)], 2);
+        assert_eq!(t.pushable[idx(3, 4)], 1);
+        assert_eq!(t.remaining_hits[idx(3, 4)], 1);
+        // Cannot push from vacated cell
+        assert!(t.push_box(1, (3, 5), (3, 4)).is_err());
+        // Reset on next round restores original position
+        t.begin(2);
+        assert_eq!(t.kinds[idx(3, 5)], 2);
+        assert_eq!(t.kinds[idx(3, 4)], 0);
+        assert_eq!(t.pushable[idx(3, 5)], 1);
     }
 }

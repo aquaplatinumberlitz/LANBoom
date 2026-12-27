@@ -500,6 +500,64 @@ pub fn pickup165_lucci(
     Ok(result)
 }
 
+/// KR 00967 `S->C 164` (`0xA4`, handler `0x00E5F2C0 -> 0x00EA56C0`): pushable-block
+/// move confirmation broadcast. Byte 0 must equal the recipient's slot
+/// (`0x00E5F354: cmp [ebp - 0x1c], eax`).
+pub const BLOCK_MOVE_S2C_OPCODE: u32 = 164;
+
+/// KR 00967 `C->S 123` (`0x7B`, sender `0x00E2E770`): 10-byte pushable-block
+/// request queued by `0x00E6F8D9 -> 0x00E2CA40` after >5 push frames.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BlockMove123 {
+    pub slot: u8,
+    pub obj_id: u32,
+    pub from_row: u8,
+    pub from_col: u8,
+    pub to_row: u8,
+    pub to_col: u8,
+    pub flags: u8,
+}
+
+pub fn decode_block_move123(body: &[u8]) -> io::Result<BlockMove123> {
+    if body.len() != 10 {
+        return Err(io::Error::other("block_move123 requires 10 bytes"));
+    }
+    let map = io::Error::other;
+    Ok(BlockMove123 {
+        slot: crate::read_uint(&body[0..1], Width::U8).map_err(map)? as u8,
+        obj_id: crate::read_uint(&body[1..5], Width::U32).map_err(map)? as u32,
+        from_row: crate::read_uint(&body[5..6], Width::U8).map_err(map)? as u8,
+        from_col: crate::read_uint(&body[6..7], Width::U8).map_err(map)? as u8,
+        to_row: crate::read_uint(&body[7..8], Width::U8).map_err(map)? as u8,
+        to_col: crate::read_uint(&body[8..9], Width::U8).map_err(map)? as u8,
+        flags: crate::read_uint(&body[9..10], Width::U8).map_err(map)? as u8,
+    })
+}
+
+pub fn block_move164(
+    recipient_slot: u8,
+    obj_id: u32,
+    from_row: u8,
+    from_col: u8,
+    to_row: u8,
+    to_col: u8,
+    flags: u8,
+) -> io::Result<Vec<u8>> {
+    let mut result = Vec::with_capacity(10);
+    for (v, w) in [
+        (u64::from(recipient_slot), Width::U8),
+        (u64::from(obj_id), Width::U32),
+        (u64::from(from_row), Width::U8),
+        (u64::from(from_col), Width::U8),
+        (u64::from(to_row), Width::U8),
+        (u64::from(to_col), Width::U8),
+        (u64::from(flags), Width::U8),
+    ] {
+        result.extend(write_uint(v, w).map_err(io::Error::other)?);
+    }
+    Ok(result)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ItemUseKind {
     Dart = 143,
@@ -1813,5 +1871,37 @@ mod tests {
         assert!(rank175_coop_victory_players(&[(0, 0)]).is_err());
         assert!(rank175_coop_victory_players(&[(0, 0), (1, 1)]).is_err());
         assert!(rank175_coop_victory_players(&[(0, 0), (0, 0)]).is_err());
+    }
+
+    #[test]
+    fn block_move123_and_164_round_trip() {
+        let mut req_bytes = block_move164(0, 0x1234_5678, 1, 4, 2, 4, 3).unwrap();
+        assert_eq!(req_bytes.len(), 10);
+        // Verify KR 00967 masked BE wire encoding (`U8 ^ 0x5A`, `U32 BE ^ 0x96CA5395`)
+        assert_eq!(req_bytes[0], 0 ^ 0x5a);
+        assert_eq!(&req_bytes[1..5], &(0x1234_5678u32 ^ 0x96ca_5395).to_be_bytes());
+        assert_eq!(
+            req_bytes[5..10],
+            [1 ^ 0x5a, 4 ^ 0x5a, 2 ^ 0x5a, 4 ^ 0x5a, 3 ^ 0x5a]
+        );
+        let req = decode_block_move123(&req_bytes).unwrap();
+        assert_eq!(req.slot, 0);
+        assert_eq!(req.obj_id, 0x1234_5678);
+        assert_eq!((req.from_row, req.from_col), (1, 4));
+        assert_eq!((req.to_row, req.to_col), (2, 4));
+        assert_eq!(req.flags, 3);
+        let reply = block_move164(
+            1,
+            req.obj_id,
+            req.from_row,
+            req.from_col,
+            req.to_row,
+            req.to_col,
+            req.flags,
+        )
+        .unwrap();
+        req_bytes[0] = 1 ^ 0x5a;
+        assert_eq!(reply, req_bytes);
+        assert!(decode_block_move123(&[0u8; 9]).is_err());
     }
 }
