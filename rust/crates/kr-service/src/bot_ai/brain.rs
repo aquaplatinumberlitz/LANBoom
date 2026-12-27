@@ -14,6 +14,12 @@ pub const UDP_MOVE_INTERVAL: Duration = Duration::from_millis(80);
 pub const DEFAULT_BOMB_FUSE_MS: u64 = 2900;
 /// Bubble-trapped survival window before automatic pop-death (`~5000ms`).
 pub const BUBBLE_TRAP_DURATION_MS: u64 = 5000;
+/// Delay (`ms`) after round start (`play196`/`153`) during `READY! GO!` countdown
+/// where bots stand still like human players.
+pub const ROUND_START_FREEZE_MS: u64 = 3000;
+/// Minimum time (`ms`) a trapped bot stays inside the bubble before enemy touch
+/// pop-kills it, so the trap animation renders clearly instead of snapping to pop.
+pub const MIN_TRAP_BEFORE_ENEMY_POP_MS: u64 = 550;
 const ALL_RAY_PORTS: u8 = 0b1111;
 
 pub type Tile = (u8, u8);
@@ -211,6 +217,7 @@ pub struct BrainWorld {
     pub cells: Vec<CellKind>,
     pub ray_barriers: Vec<u8>,
     pub ray_ports: Vec<u8>,
+    pub exploding_boxes: Vec<u8>,
     /// Per-cell open walking sides in KR `[W=bit0, N=bit1, E=bit2, S=bit3]` order.
     /// `0` blocks walking onto the cell (e.g. Camp barbed-wire Line01..04, Coral00/01)
     /// while leaving bomb `ray_ports` untouched.
@@ -230,6 +237,7 @@ impl BrainWorld {
             cells: vec![CellKind::Empty; len],
             ray_barriers: vec![0; len],
             ray_ports: vec![ALL_RAY_PORTS; len],
+            exploding_boxes: vec![0; len],
             move_ports: vec![ALL_RAY_PORTS; len],
             disable_bombs: false,
             bombs: BTreeMap::new(),
@@ -283,11 +291,18 @@ impl BrainWorld {
             cells,
             ray_barriers: barriers,
             ray_ports: ports,
+            exploding_boxes: vec![0; len],
             move_ports,
             disable_bombs,
             bombs: BTreeMap::new(),
             items: BTreeMap::new(),
             peers: BTreeMap::new(),
+        }
+    }
+
+    pub fn set_exploding_boxes(&mut self, flags: &[u8]) {
+        if flags.len() == self.cells.len() {
+            self.exploding_boxes = flags.to_vec();
         }
     }
 
@@ -599,6 +614,7 @@ pub struct BotBrain {
     pub has_needle: bool,
     pub shield_charges: u8,
     pub shield_active_until_ms: u64,
+    pub start_freeze_until_ms: u64,
     pub needle_supported: bool,
     pub rescue_supported: bool,
     pub shield_supported: bool,
@@ -639,6 +655,7 @@ impl BotBrain {
             has_needle: false,
             shield_charges: 0,
             shield_active_until_ms: 0,
+            start_freeze_until_ms: 0,
             needle_supported: true,
             rescue_supported: true,
             shield_supported: false,
@@ -654,6 +671,10 @@ impl BotBrain {
 
     pub fn set_difficulty(&mut self, difficulty: BotDifficulty) {
         self.difficulty = difficulty;
+    }
+
+    pub fn set_start_freeze_ms(&mut self, freeze_ms: u64) {
+        self.start_freeze_until_ms = freeze_ms;
     }
 
     fn next_rand(&mut self) -> u64 {
@@ -760,18 +781,60 @@ impl BotBrain {
             }
         }
 
+        let mut secondary = VecDeque::new();
         for (br, bc) in all_hit_boxes {
             if let CellKind::SoftBox { hits } = self.world.cell(br, bc) {
                 if hits <= 1 {
+                    let bidx = self.world.idx(br, bc);
                     self.world.set_cell(br, bc, CellKind::Empty);
                     for item in self.world.items.values_mut() {
                         if item.row == br && item.col == bc {
                             item.revealed = true;
                         }
                     }
+                    if self.world.exploding_boxes.get(bidx).copied().unwrap_or(0) != 0 {
+                        secondary.push_back((br, bc));
+                    }
                 } else {
                     self.world
                         .set_cell(br, bc, CellKind::SoftBox { hits: hits - 1 });
+                }
+            }
+        }
+        // Mirror `terrain.rs::blast_committed` secondary 4-neighbor chain for exploding boxes.
+        while let Some((sr, sc)) = secondary.pop_front() {
+            let origin = self.world.idx(sr, sc);
+            for (dir, dr, dc) in [(0usize, 0i16, -1i16), (1, -1, 0), (2, 0, 1), (3, 1, 0)] {
+                if self.world.ray_ports[origin] & (1 << dir) == 0 {
+                    continue;
+                }
+                let nr = i16::from(sr) + dr;
+                let nc = i16::from(sc) + dc;
+                if !self.world.in_bounds(nr, nc) {
+                    continue;
+                }
+                let (nr_u, nc_u) = (nr as u8, nc as u8);
+                let nidx = self.world.idx(nr_u, nc_u);
+                if self.world.ray_barriers[nidx] != 0
+                    || self.world.ray_ports[nidx] & (1 << (dir ^ 2)) == 0
+                {
+                    continue;
+                }
+                if let CellKind::SoftBox { hits } = self.world.cell(nr_u, nc_u) {
+                    if hits <= 1 {
+                        self.world.set_cell(nr_u, nc_u, CellKind::Empty);
+                        for item in self.world.items.values_mut() {
+                            if item.row == nr_u && item.col == nc_u {
+                                item.revealed = true;
+                            }
+                        }
+                        if self.world.exploding_boxes.get(nidx).copied().unwrap_or(0) != 0 {
+                            secondary.push_back((nr_u, nc_u));
+                        }
+                    } else {
+                        self.world
+                            .set_cell(nr_u, nc_u, CellKind::SoftBox { hits: hits - 1 });
+                    }
                 }
             }
         }
@@ -1119,14 +1182,17 @@ impl BotBrain {
     /// Run one tactical AI tick (`decide` + immediate tile actions) at `now_ms`.
     pub fn poll_actions(&mut self, now_ms: u64) -> Vec<BotAction> {
         let mut actions = Vec::new();
+        if now_ms < self.start_freeze_until_ms {
+            return actions;
+        }
         let profile = self.difficulty.profile();
 
         match self.life {
             BotLifeState::Dead => return actions,
             BotLifeState::Trapped {
+                trapped_at_ms,
                 needle_pop_at_ms,
                 deadline_ms,
-                ..
             } => {
                 // 1. Living teammate touch-rescue on our tile!
                 if self.rescue_supported {
@@ -1150,12 +1216,13 @@ impl BotBrain {
                         return actions;
                     }
                 }
-                // 2. Living enemy touch pop-kill on our tile!
-                let enemy_pop = self.world.peers.values().any(|p| {
-                    self.is_enemy(p)
-                        && p.life == PeerLifeState::Alive
-                        && (p.row, p.col) == (self.row, self.col)
-                });
+                // 2. Living enemy touch pop-kill on our tile (after brief bubble animation)!
+                let enemy_pop = now_ms >= trapped_at_ms.saturating_add(MIN_TRAP_BEFORE_ENEMY_POP_MS)
+                    && self.world.peers.values().any(|p| {
+                        self.is_enemy(p)
+                            && p.life == PeerLifeState::Alive
+                            && (p.row, p.col) == (self.row, self.col)
+                    });
                 if enemy_pop || now_ms >= deadline_ms {
                     self.life = BotLifeState::Dead;
                     self.moving = false;
@@ -1479,6 +1546,10 @@ impl BotBrain {
         bot_profile_id: u32,
     ) -> Option<[u8; UDP_MOVE_FRAME_LEN]> {
         if self.life == BotLifeState::Dead {
+            return None;
+        }
+        if now_ms > 0 && now_ms < self.start_freeze_until_ms {
+            self.last_move_step_ms = Some(now_ms);
             return None;
         }
         let dt_ms = self

@@ -393,10 +393,10 @@ fn layer1_and_layer3_bubble_trap_hit_detection_needle_rescue_and_pop() {
     assert_eq!(hard_bot.world.cell(3, 5), CellKind::Empty);
     assert!(hard_bot.world.items[&7].revealed);
 
-    // Before 350ms reaction minimum, Needle does not fire instantaneously (humanized delay!).
-    assert!(hard_bot.poll_actions(4100).is_empty());
-    // After 900ms upper bound, Hard bot pops Needle (`SendNeedleEscape`) and returns to `Alive`.
-    let pop_actions = hard_bot.poll_actions(4950);
+    // Before 800ms reaction minimum, Needle does not fire instantaneously (bubble animation visible!).
+    assert!(hard_bot.poll_actions(4500).is_empty());
+    // After 1250ms upper bound, Hard bot pops Needle (`SendNeedleEscape`) and returns to `Alive`.
+    let pop_actions = hard_bot.poll_actions(5400);
     assert!(
         pop_actions
             .iter()
@@ -453,10 +453,10 @@ fn layer1_and_layer3_bubble_trap_hit_detection_needle_rescue_and_pop() {
             col: 2,
             prev_tile: None,
             life: PeerLifeState::Alive,
-            last_seen_ms: 8100,
+            last_seen_ms: 8600,
         },
     );
-    let death_actions = easy_bot.poll_actions(8100);
+    let death_actions = easy_bot.poll_actions(8600);
     assert!(matches!(
         death_actions.as_slice(),
         [BotAction::SendDeath19 { .. }]
@@ -2194,5 +2194,47 @@ fn camp08_barbed_wire_blocks_bot_walking_but_passes_blast_rays() {
     assert!(
         affected.contains(&(6, 7)) && affected.contains(&(6, 8)),
         "blast rays must still pass through barbed-wire col 7: {affected:?}"
+    );
+}
+
+#[test]
+fn round_start_freeze_and_trap_pop_grace_window() {
+    use super::brain::{MIN_TRAP_BEFORE_ENEMY_POP_MS, ROUND_START_FREEZE_MS};
+    let mut world = BrainWorld::new(7, 7);
+    let (ex, ey) = tile_center_pixels(3, 3);
+    world.peers.insert(
+        1,
+        PeerStatus {
+            slot: 1,
+            team: 1,
+            pixel_x: ex,
+            pixel_y: ey,
+            row: 3,
+            col: 3,
+            prev_tile: None,
+            life: PeerLifeState::Alive,
+            last_seen_ms: 0,
+        },
+    );
+    let mut bot = BotBrain::new(0, 0, BotDifficulty::Easy, 3, 3, world, 7);
+    bot.set_start_freeze_ms(ROUND_START_FREEZE_MS);
+    // During READY/GO countdown, bot emits NO actions and holds still.
+    assert!(bot.poll_actions(500).is_empty());
+    assert!(bot.poll_actions(ROUND_START_FREEZE_MS - 1).is_empty());
+    assert!(bot.step_udp_movement(500, 1, 1).is_none());
+    // After countdown, bot is trapped on (3, 3) with enemy on the same tile!
+    bot.on_bomb_spawned(1, 1, 3, 3, 1, ROUND_START_FREEZE_MS);
+    let hit = bot.on_bomb_exploded(1, ROUND_START_FREEZE_MS);
+    assert!(hit.iter().any(|a| matches!(a, BotAction::SendTrap17 { .. })));
+    // Must stay inside bubble animation for MIN_TRAP_BEFORE_ENEMY_POP_MS before enemy pop!
+    assert!(
+        !bot.poll_actions(ROUND_START_FREEZE_MS + MIN_TRAP_BEFORE_ENEMY_POP_MS - 1)
+            .iter()
+            .any(|a| matches!(a, BotAction::SendDeath19 { .. }))
+    );
+    assert!(
+        bot.poll_actions(ROUND_START_FREEZE_MS + MIN_TRAP_BEFORE_ENEMY_POP_MS)
+            .iter()
+            .any(|a| matches!(a, BotAction::SendDeath19 { .. }))
     );
 }

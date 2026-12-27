@@ -324,6 +324,9 @@ impl Terrain {
             self.disable_bombs,
         )
     }
+    pub(crate) fn bot_exploding_boxes(&self) -> Vec<u8> {
+        self.exploding_boxes.clone()
+    }
     pub fn begin(&mut self, generation: u64) {
         self.generation = generation;
         self.kinds = self.seed.clone();

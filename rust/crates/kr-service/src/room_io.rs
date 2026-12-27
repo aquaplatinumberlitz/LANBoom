@@ -530,6 +530,11 @@ pub(crate) fn bot_round_map_snapshot(
                 false,
             )
         };
+    let exploding_boxes = runtime
+        .model
+        .terrain
+        .as_ref()
+        .map_or_else(|| vec![0; usize::from(width) * usize::from(height)], |t| t.bot_exploding_boxes());
     let spawns = runtime
         .maps
         .as_ref()
@@ -570,6 +575,7 @@ pub(crate) fn bot_round_map_snapshot(
         hits,
         ray_barriers,
         ray_ports,
+        exploding_boxes,
         disable_bombs,
         spawns,
         stats,

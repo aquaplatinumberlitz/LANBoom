@@ -740,3 +740,32 @@ fn full_game_duplicate_needle_pickup_does_not_disconnect() {
     assert_eq!(batch.packets[0].1.opcode, 165);
     assert!(batch.needle_credit_complete.is_none());
 }
+
+#[test]
+fn pvp_dart_report122_does_not_hit_f3_guard() {
+    let (shared, mut host, _guest) = full_game_two_player_room();
+    while host.inbox.try_recv().is_ok() {}
+    {
+        let mut rt = shared.lock().unwrap();
+        // Enable F3 spawn flag globally (like merged full-game pack) on a PvP room!
+        rt.model.set_allow_coop_single_team_start(true);
+        rt.model.set_emit_f3_spawn_203_204(true);
+        rt.rules.item_policy = pickups::Policy::ReportDerivedFullGame;
+        let gkey = rt.model.members[&2].key;
+        let hkey = rt.model.members[&1].key;
+        rt.model.choose(gkey, None, Some(1)).unwrap();
+        rt.model.ready(gkey).unwrap();
+        let round = rt.model.begin(hkey).unwrap();
+        rt.model.ack(hkey, round).unwrap();
+        assert!(rt.model.ack(gkey, round).unwrap());
+    }
+    // Non-F3 122 packet (e.g. Dart hitting a bomb on Patrit14) must soft-guard, NOT disconnect!
+    let obs = host
+        .packet(122, &[0x01, 0x02, 0x03, 0x04])
+        .expect("PvP 122 must never hit strict F3 validator");
+    assert_eq!(
+        obs.soft_guard_ignored.map(|x| x.0),
+        Some("report122_disabled")
+    );
+    assert!(obs.soft_guard_hex.is_some());
+}

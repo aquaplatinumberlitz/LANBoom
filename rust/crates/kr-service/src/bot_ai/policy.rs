@@ -618,7 +618,7 @@ impl BotDifficulty {
                 corridor_trapping: false,
                 multi_bomb_pressure: false,
                 use_active_items: false,
-                needle_delay_range_ms: (700, 900),
+                needle_delay_range_ms: (1200, 1600),
             },
             Self::Normal => DifficultyProfile {
                 decision_tick_ms: 230,
@@ -628,7 +628,7 @@ impl BotDifficulty {
                 corridor_trapping: false,
                 multi_bomb_pressure: false,
                 use_active_items: true,
-                needle_delay_range_ms: (550, 900),
+                needle_delay_range_ms: (1000, 1450),
             },
             Self::Hard => DifficultyProfile {
                 decision_tick_ms: 140,
@@ -638,7 +638,7 @@ impl BotDifficulty {
                 corridor_trapping: true,
                 multi_bomb_pressure: true,
                 use_active_items: true,
-                needle_delay_range_ms: (420, 720),
+                needle_delay_range_ms: (800, 1250),
             },
             Self::Pro => DifficultyProfile {
                 decision_tick_ms: 90,
@@ -648,7 +648,7 @@ impl BotDifficulty {
                 corridor_trapping: true,
                 multi_bomb_pressure: true,
                 use_active_items: true,
-                needle_delay_range_ms: (350, 520),
+                needle_delay_range_ms: (650, 1000),
             },
         }
     }

@@ -2297,7 +2297,7 @@ impl Session {
                 } else {
                     if let Some(cells) = r.bomb_cancellation_cells() {
                         cells.measured_report(body)?;
-                    } else if r.emit_f3_spawn_203_204() {
+                    } else if r.emit_f3_spawn_203_204() && next.coop_single_team_round_active() {
                         let report = wire::bomb_report122(body)?;
                         let (width, height) = next
                             .terrain

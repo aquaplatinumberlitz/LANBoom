@@ -86,6 +86,27 @@ pub(crate) fn outcome(room: &Room, now: Instant) -> Option<Outcome> {
     } else if alive.len() != 1 && !all_dead {
         return None;
     } // Legacy fixed teams retain their original all-dead restriction.
+    // Simultaneous bubble trap: if every un-dead member of the last remaining
+    // team is currently trapped (`17`), hold outcome until they either pop
+    // (AllDead / Draw) or escape (Needle / rescue), bounded at 6s failsafe.
+    if room.player_round() && !room.coop_single_team_round_active() && alive.len() == 1 {
+        let win_team = *alive.first().expect("single alive team");
+        let survivors: Vec<_> = room
+            .members
+            .values()
+            .filter(|m| m.team == win_team && m.life.death.is_none())
+            .collect();
+        if !survivors.is_empty()
+            && survivors.iter().all(|m| {
+                m.life.trap.as_ref().is_some_and(|t| {
+                    now.checked_duration_since(t.at)
+                        .is_some_and(|d| d < Duration::from_secs(6))
+                })
+            })
+        {
+            return None;
+        }
+    }
     let latest_death = room
         .members
         .values()
@@ -134,7 +155,7 @@ mod tests {
         }
         (room, members)
     }
-    fn report(slot: u8, kind: u8, tick: u32) -> Report {
+    pub(super) fn report(slot: u8, kind: u8, tick: u32) -> Report {
         Report {
             subtype: kind,
             slot,
@@ -148,7 +169,7 @@ mod tests {
         assert!(p.apply(slot, &report(slot, 17, 100), at, None).accepted);
         assert!(p.apply(slot, &report(slot, 19, 101), at, None).accepted);
     }
-    fn managed_armed(count: usize) -> (Room, Vec<Membership>) {
+    pub(super) fn managed_armed(count: usize) -> (Room, Vec<Membership>) {
         let mut room = Room::with_capacity(8).unwrap();
         room.round_roster = crate::rules::RoundRoster::Players;
         let mut members = Vec::new();
@@ -586,6 +607,53 @@ mod fixed_team_tests {
         assert_eq!(
             outcome(&room, armed + PVP_ROUND_TIMEOUT_DRAW),
             Some(Outcome::TimedDraw)
+        );
+    }
+
+    #[test]
+    fn simultaneous_trap_waits_for_pop_into_draw_or_escape_into_win() {
+        let (mut room, members) = tests::managed_armed(2);
+        let at = room.armed_at.expect("armed_at");
+        // Both players trapped (`17`) simultaneously!
+        for (slot, m) in members.iter().enumerate() {
+            let p = &mut room.members.get_mut(&m.identity).unwrap().life;
+            assert!(
+                p.apply(slot as u8, &tests::report(slot as u8, 17, 100), at, None)
+                    .accepted
+            );
+        }
+        // Player 0 pops dead (`19`) first while Player 1 is STILL trapped (`17`).
+        let p0 = &mut room.members.get_mut(&members[0].identity).unwrap().life;
+        assert!(
+            p0.apply(
+                0,
+                &tests::report(0, 19, 101),
+                at + Duration::from_millis(200),
+                None
+            )
+            .accepted
+        );
+        // Must NOT award Player 1 a premature win during trap window!
+        let p1 = &mut room.members.get_mut(&members[1].identity).unwrap().life;
+        assert!(
+            p1.apply(1, &tests::report(1, 21, 102), at + Duration::from_secs(3), None)
+                .accepted
+        );
+        assert_eq!(outcome(&room, at + Duration::from_secs(3)), None);
+        // If Player 1 ALSO pops dead (`19`), result MUST be AllDead (Draw)!
+        let p1 = &mut room.members.get_mut(&members[1].identity).unwrap().life;
+        assert!(
+            p1.apply(
+                1,
+                &tests::report(1, 19, 103),
+                at + Duration::from_millis(500),
+                None
+            )
+            .accepted
+        );
+        assert_eq!(
+            outcome(&room, at + Duration::from_secs(9)),
+            Some(Outcome::AllDead)
         );
     }
 }

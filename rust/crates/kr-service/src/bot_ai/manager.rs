@@ -67,6 +67,7 @@ pub struct BotRoomMapSnapshot {
     pub hits: Vec<u8>,
     pub ray_barriers: Vec<u8>,
     pub ray_ports: Vec<u8>,
+    pub exploding_boxes: Vec<u8>,
     pub disable_bombs: bool,
     pub spawns: Vec<[u8; 2]>,
     pub stats: BotStats,
@@ -86,6 +87,7 @@ impl BotRoomMapSnapshot {
             hits: vec![0; len],
             ray_barriers: vec![0; len],
             ray_ports: vec![0b1111; len],
+            exploding_boxes: vec![0; len],
             disable_bombs: false,
             spawns: vec![
                 [0, 0],

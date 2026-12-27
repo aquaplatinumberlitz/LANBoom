@@ -763,6 +763,7 @@ async fn run_bot_peer_inner(
                             &map_snap.ray_ports,
                             map_snap.disable_bombs || is_hidden_catch,
                         );
+                        world.set_exploding_boxes(&map_snap.exploding_boxes);
                         if let Some(floor) = pending_floor.take() {
                             for (index, row, col, kind) in floor.visible_items() {
                                 world.items.insert(
@@ -837,7 +838,8 @@ async fn run_bot_peer_inner(
                         brain.shield_supported = map_snap.shield_supported;
                         if current_difficulty.profile().use_active_items {
                             brain.has_needle = map_snap.needle_supported;
-                            brain.shield_charges = u8::from(map_snap.shield_supported);
+                            // No free starter Shield: bots must pick up Shield 151 like humans.
+                            brain.shield_charges = 0;
                         }
 
                         active_round = Some(ActiveRound {
@@ -873,6 +875,9 @@ async fn run_bot_peer_inner(
                             round.round_key = Some(rkey);
                             round.routes = routes;
                             round.round_start = Instant::now();
+                            round
+                                .brain
+                                .set_start_freeze_ms(super::brain::ROUND_START_FREEZE_MS);
                             if round.is_hidden_catch {
                                 wire.send(
                                     kr_wire::kr00967::hidden_catch::HC_C2S_READY_240,
