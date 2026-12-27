@@ -240,6 +240,25 @@ ghi tiến độ cùng bằng chứng ở [STATUS](STATUS.md), không tự phát
    Đóng ca khi đúng cả hành vi và dữ liệu. Ghi riêng tình trạng kiểm local,
    CI, merge và nghiệm thu gói. Không suy ra gói đã đạt từ PR xanh.
 
+## Test Pyramid và quy tắc verdict chuẩn hóa (27/12/2026)
+
+Để chặn lỗi người chơi gặp thật mà không phải chạy full match cho mọi thay đổi nhỏ, QA chia thành **5 tầng rõ ràng** (công cụ: `tools/qa/pyramid.py`, `tools/qa/pvp_smoke.py`, `tools/test_qa_pyramid.py`):
+
+| Tầng | Khi nào chạy | Nội dung & bất biến bắt buộc |
+|---|---|---|
+| **1. Fast (unit / property)** | Mọi thay đổi code | State machine & bất biến: không đặt bom trước GO (`ROUND_START_FREEZE_MS >= 3000`), chết đồng thời/trap đồng thời không có winner (`Outcome::AllDead`), draw không có `PERFECT`, pending death/trap chặn settlement, pickup không consume hai lần, result phát đúng một lần, `lucci_rate300`, `pickup165_lucci` 32B, `pvp_dart_report122_does_not_hit_f3_guard`, `full_game_duplicate_needle_pickup_does_not_disconnect`, `aqua05_captured_31byte_bomb118`. |
+| **2. Integration** | Khi sửa codec/handler/map/item | Packet codec, queue, timeout, reconnect, duplicate/reorder; kiểm `effect/duration/charge/reset`; preflight map/object/drop (`tools/audit_maps_layer1.py` + `tools/qa/pyramid.py`), tách rõ `drops` và `pack_items` (không coi catalog là drop table). |
+| **3. Smoke (`PVP-SMOKE-1V1`)** | Bắt buộc mỗi build/PR có tác động runtime | Vòng đời 1v1 ngắn (`<= 90s`, seed cố định): `login → room → ready → countdown → GO → move → bomb → combat → trap/death → result → return room → round 2 → relogin`. Chấm nhanh bằng `python3 -m tools.qa.pvp_smoke --eval-events <rust-events.jsonl>` (tách theo `stream_id`, không tự tuyên bố `no_bomb_before_go` khi thiếu timestamp). |
+| **4. Targeted regression** | Theo nhóm bị ảnh hưởng | Combat/result (`win/lose/simultaneous death/timeout draw`), Trap/Bond (place/trigger/bubble/bomb/exhaustion/peer/reset), Items (Bomb, Fire, MaxPower, Needle, Shoe, Roller, Dart, Oxygen, Scanner, Trap, Bond, xe), Maps (`Village10`, `Patrit14`, `Camp08`/`LJ_Camp08`, `Forest07`, `Factory07`, `Xmas06`). |
+| **5. Nightly matrix / soak** | Định kỳ / trước phát hành | Đa map/item/client (2/4/6/8 khi cần, human-vs-bot & bot-vs-bot), seed cố định; bắt disconnect, queue expiry, state stuck, missing result, DB mismatch, crash/UD2; lưu seed, hash build, packet trace, ảnh và report. |
+
+- **Visual / client oracle:** Không được kết luận gameplay `PASS` chỉ từ packet/server/DB. Các ô bắt buộc lưu bằng chứng ảnh (và ghi rõ `manual_review` nếu chưa OCR/pixel tự động): `countdown/GO`, `lucci_popup`, `item_icon`, `trap_bubble`, `water_splash`, `result_banner (WIN/LOSE/DRAW/PERFECT)`, `result_panel`, `map_objects`, `return_to_room`. **`PERFECT` chỉ là cách trình bày ở client** (1v1 thắng luôn không có người chết cùng đội → `PERFECT`, 2v2+ có đồng đội chết mới `WIN`), không suy ngữ nghĩa từ rank packet nếu thiếu golden authoritative.
+- **Golden & map preflight:**
+  - Namu Wiki (`/home/admin/boom/kr-namu-wiki`) là golden cho luật chung; **`Patrit14`** kiểm cứng **138 block = 26 pushable (`Tile04_Box/Box03`) + 112 immutable**.
+  - **`Xmas06`** đối chiếu KR `docs/content/census.json`: chỉ rơi vàng (`LucciBronze/Silver/Gold/Pocket*`) là đúng gốc KR-00967, không phải bug.
+  - Video `https://www.youtube.com/watch?v=LwPjLWUm_g8` chỉ là **observational golden** cho flow/visual của trận 1v1 no-shop; **không** dùng làm oracle cho packet/DB hoặc luật đẩy hộp `Patrit14`.
+- **Quy tắc verdict mới (giữ nguyên toàn bộ lịch sử và mẫu số `207`):** phân biệt rõ `PASS`, `PASS-SCOPED`, `FAIL`, `BLOCKED`, `NOT TESTED`, `FLAKY`. Không nâng `PASS-SCOPED` thành `PASS` khi charge/reset/peer/result chưa đo. Bug code nhỏ có thể đóng bằng unit/integration regression; tính năng combat/result cần targeted full-flow + visual; build/release chỉ gọi **full gameplay PASS** khi `PVP-SMOKE-1V1`, các targeted P0, visual oracle và post-match lifecycle đều `PASS`.
+
 ## Chọn lô ngắn nhất đủ phát hiện lỗi
 
 | Tầng | Khi nào | Phạm vi |

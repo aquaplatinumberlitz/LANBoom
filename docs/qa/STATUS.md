@@ -1,3 +1,16 @@
+# Test-Pyramid Audit & Coverage Snapshot · 27/12/2026
+
+Đã chuẩn hóa quy trình QA theo mô hình 5 tầng (`tools/qa/pyramid.py`, `tools/qa/pvp_smoke.py`, `tools/test_qa_pyramid.py`, xem [README.md](README.md)) **không thay đổi bất kỳ verdict lịch sử hay mẫu số `207` nào**. Evidence đã lưu tại `local/runs/qa1227-pyramid-baseline/` (`manifest.json`, `pyramid_coverage.json`, `map_preflight.json`, `summary.md`, `sample_user_live_smoke_eval.json`).
+
+- **Strict verdict (tách `PASS-SCOPED` khỏi `PASS`):** `PASS=203`, `PASS-SCOPED=3` (`GE-BUG-005`, `ITEM-FUEL-RUNTIME`, `ITEM-NITRO-RUNTIME`), `FAIL=0`, `BLOCKED=1` (`ITEM-BOND-TRAP-RUNTIME`), `NOT TESTED=0`, `FLAKY=0`.
+- **Coverage theo tầng (207 ID đăng ký, cộng `fast` Rust suite và build gate `PVP-SMOKE-1V1`):** `integration=7`, `smoke=4 (+ PVP-SMOKE-1V1)`, `targeted=187`, `nightly=9`; `rust_linked=46`.
+- **Độ mạnh oracle:** `full_lifecycle_visual=17`, `client_visible_partial=19`, `packet_and_db=38`, `data_or_packet_only=133` (**171/207 ID** hiện chưa yêu cầu visual/client oracle trực tiếp — ghi rõ trong `pyramid_coverage.json`).
+- **Golden map preflight (`ok=true`):**
+  - `Patrit14`: **138 total = 26 pushable (`Tile04_Box/Box03`) + 112 immutable (`Box00:14, Box01:82, Box02:16`)** — khớp Namu Wiki `/home/admin/boom/kr-namu-wiki/text/패트릿_14.txt`.
+  - `Xmas06`: `gold_only_drops=true` (`Lucci*`), `pack_items_separated=true` — đúng gốc KR-00967, không phải bug.
+  - YouTube `https://www.youtube.com/watch?v=LwPjLWUm_g8`: chỉ ghi nhận observational golden cho flow/visual 1v1 no-shop.
+- **Thử nhanh `PVP-SMOKE-1V1` trên `user-live-20261227-154159`:** bắt đúng `zero_packet_errors=false` (`packet_errors=1`, Dart `report122` trước `a929bc1f`) và `lucci_rate_300_sent=false` (trước `67d31186`).
+
 # Scoped closure decision · `ITEM-BOND-TRAP-RUNTIME` · 27/12/2026
 
 Theo quyết định QA đã duyệt, đóng ca ở phạm vi hành vi đã có bằng chứng runtime:
