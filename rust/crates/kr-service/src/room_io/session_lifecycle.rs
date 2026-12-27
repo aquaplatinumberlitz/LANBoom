@@ -868,9 +868,15 @@ impl Session {
                 return Err(err("stale bomb delivery completion"));
             }
             if !runtime.model.bombs.active(ticket) {
-                runtime
-                    .model
-                    .commit_blast(ticket.round, ticket.id, Instant::now());
+                let cleared =
+                    runtime
+                        .model
+                        .commit_blast(ticket.round, ticket.id, Instant::now());
+                if runtime.rules.c2_c3.utilities {
+                    for (row, col) in cleared {
+                        runtime.model.pickups.reveal(ticket.round, row, col);
+                    }
+                }
             }
         }
 

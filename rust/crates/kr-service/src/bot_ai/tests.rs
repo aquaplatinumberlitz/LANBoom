@@ -2156,3 +2156,43 @@ fn manner_bot_team_assignment_stays_balanced_for_all_even_odd_and_incremental_co
         assert_manner_balanced(&inc, &format!("incremental step {step}"));
     }
 }
+
+#[test]
+fn camp08_barbed_wire_blocks_bot_walking_but_passes_blast_rays() {
+    // Load exact LJ_Camp08 terrain kinds directly from the checked-in full-game rules.
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../server/pack-data/full-game/LJ_Camp08.rules.json");
+    let rules: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).expect("read LJ_Camp08.rules.json"))
+            .expect("parse LJ_Camp08.rules.json");
+    let t = &rules["terrain"];
+    let w = t["width"].as_u64().unwrap() as u8;
+    let h = t["height"].as_u64().unwrap() as u8;
+    let kinds: Vec<u8> = t["kinds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_u64().unwrap() as u8)
+        .collect();
+    let hits = vec![1u8; kinds.len()];
+    let barriers = vec![0u8; kinds.len()];
+    let ports = vec![0b1111u8; kinds.len()];
+    let mut world = BrainWorld::from_terrain_arrays(w, h, &kinds, &hits, &barriers, &ports, false);
+    // Column 7 is the Camp barbed-wire fence (Tile16_Passble/Line01..02, d6=0, d8=0x01010101).
+    for row in 0..h {
+        assert!(
+            !world.is_walkable(row, 7),
+            "LJ_Camp08 barbed-wire cell ({row}, 7) must block bot walking"
+        );
+    }
+    world.set_cell(6, 6, CellKind::Empty);
+    world.set_cell(6, 8, CellKind::Empty);
+    assert!(!world.can_step(6, 6, 6, 7));
+    assert!(!world.can_step(6, 8, 6, 7));
+    // Bomb rays still pass right through the barbed-wire fence.
+    let (affected, _) = world.blast_footprint(6, 6, 3);
+    assert!(
+        affected.contains(&(6, 7)) && affected.contains(&(6, 8)),
+        "blast rays must still pass through barbed-wire col 7: {affected:?}"
+    );
+}

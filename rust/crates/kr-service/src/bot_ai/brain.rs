@@ -211,6 +211,10 @@ pub struct BrainWorld {
     pub cells: Vec<CellKind>,
     pub ray_barriers: Vec<u8>,
     pub ray_ports: Vec<u8>,
+    /// Per-cell open walking sides in KR `[W=bit0, N=bit1, E=bit2, S=bit3]` order.
+    /// `0` blocks walking onto the cell (e.g. Camp barbed-wire Line01..04, Coral00/01)
+    /// while leaving bomb `ray_ports` untouched.
+    pub move_ports: Vec<u8>,
     pub disable_bombs: bool,
     pub bombs: BTreeMap<u16, LiveBomb>,
     pub items: BTreeMap<u32, FloorItem>,
@@ -226,6 +230,7 @@ impl BrainWorld {
             cells: vec![CellKind::Empty; len],
             ray_barriers: vec![0; len],
             ray_ports: vec![ALL_RAY_PORTS; len],
+            move_ports: vec![ALL_RAY_PORTS; len],
             disable_bombs: false,
             bombs: BTreeMap::new(),
             items: BTreeMap::new(),
@@ -263,12 +268,22 @@ impl BrainWorld {
         } else {
             vec![ALL_RAY_PORTS; len]
         };
+        let mut move_ports = vec![ALL_RAY_PORTS; len];
+        if kinds.len() == len {
+            let seed_sha = crate::sha256_hex(kinds);
+            for &(r, c, mask) in super::obstacles::move_obstacles(&seed_sha) {
+                if r < height && c < width {
+                    move_ports[usize::from(r) * usize::from(width) + usize::from(c)] = mask;
+                }
+            }
+        }
         Self {
             width,
             height,
             cells,
             ray_barriers: barriers,
             ray_ports: ports,
+            move_ports,
             disable_bombs,
             bombs: BTreeMap::new(),
             items: BTreeMap::new(),
@@ -308,7 +323,25 @@ impl BrainWorld {
         row < self.height
             && col < self.width
             && self.cell(row, col) == CellKind::Empty
+            && self.move_ports[self.idx(row, col)] != 0
             && !self.has_bomb_at(row, col)
+    }
+
+    pub fn can_step(&self, r: u8, c: u8, nr: u8, nc: u8) -> bool {
+        if !self.is_walkable(nr, nc) {
+            return false;
+        }
+        let dir = match (i16::from(nr) - i16::from(r), i16::from(nc) - i16::from(c)) {
+            (0, -1) => 0, // W
+            (-1, 0) => 1, // N
+            (0, 1) => 2,  // E
+            (1, 0) => 3,  // S
+            _ => return true,
+        };
+        let out_bit = 1u8 << dir;
+        let in_bit = 1u8 << (dir ^ 2);
+        (self.move_ports[self.idx(r, c)] & out_bit) != 0
+            && (self.move_ports[self.idx(nr, nc)] & in_bit) != 0
     }
 
     /// Compute unobstructed 4-way blast cells `(row, col)` and hit soft-boxes for one bomb.
@@ -994,7 +1027,7 @@ impl BotBrain {
                     continue;
                 }
                 let tile = (nr as u8, nc as u8);
-                if out.contains_key(&tile) || !self.world.is_walkable(tile.0, tile.1) {
+                if out.contains_key(&tile) || !self.world.can_step(r, c, tile.0, tile.1) {
                     continue;
                 }
                 let next_dist = dist + 1;

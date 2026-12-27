@@ -511,6 +511,12 @@ impl Request {
     pub fn kind(&self) -> u16 {
         self.item.kind
     }
+    pub fn row(&self) -> u8 {
+        self.item.row
+    }
+    pub fn column(&self) -> u8 {
+        self.item.column
+    }
     pub(crate) fn within_grid(&self, grid: (u8, u8)) -> bool {
         self.item.within_grid(grid)
     }
@@ -537,10 +543,10 @@ impl Request {
 #[derive(Debug, Serialize)]
 pub(crate) struct Decision {
     pub accepted: bool,
-    reason: &'static str,
-    index: u32,
-    slot: u8,
-    client_tick: u32,
+    pub(crate) reason: &'static str,
+    pub(crate) index: u32,
+    pub(crate) slot: u8,
+    pub(crate) client_tick: u32,
 }
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Round {

@@ -6,6 +6,7 @@
 
 pub mod brain;
 pub mod manager;
+mod obstacles;
 pub mod peer;
 pub mod policy;
 pub(crate) mod spawns;

@@ -1490,16 +1490,23 @@ impl Room {
         }
         Ok(())
     }
-    pub(crate) fn commit_blast(&mut self, round: u64, id: u16, now: std::time::Instant) {
+    pub(crate) fn commit_blast(
+        &mut self,
+        round: u64,
+        id: u16,
+        now: std::time::Instant,
+    ) -> std::collections::BTreeSet<(u8, u8)> {
         if self.phase != (Phase::Armed { round }) {
-            return;
+            return std::collections::BTreeSet::new();
         }
         self.last_blast = Some(now);
         for member in self.members.values_mut() {
             member.life.blast_committed();
         }
         if let Some(terrain) = &mut self.terrain {
-            terrain.blast_committed(round, id);
+            terrain.blast_committed(round, id).cleared
+        } else {
+            std::collections::BTreeSet::new()
         }
     }
     pub fn refreshed(&mut self, key: Membership, round: u64) -> io::Result<()> {

@@ -1451,6 +1451,27 @@ impl State {
                 }),
             );
         }
+        if let Some(ref d) = observation.pickup
+            && !d.accepted
+        {
+            let _ = resources.events.try_send(serde_json::json!({
+                "event": "native_tls_pickup_rejected",
+                "opcode": opcode,
+                "reason": d.reason,
+                "slot": d.slot,
+                "index": d.index,
+                "client_tick": d.client_tick,
+                "stream_id": stream_id,
+            }));
+        }
+        if let Some(notice) = observation.terrain_notice {
+            let _ = resources.events.try_send(serde_json::json!({
+                "event": "native_tls_terrain_notice",
+                "opcode": opcode,
+                "notice": notice,
+                "stream_id": stream_id,
+            }));
+        }
         if let Some((reason, op, bytes, kind)) = observation.soft_guard_ignored {
             let _ = resources.events.try_send(serde_json::json!({
                 "event": "native_tls_room_soft_guard_ignored",

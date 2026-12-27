@@ -2587,6 +2587,14 @@ impl Session {
                     let decision = if next.members[&self.identity].life.blocked_pickup() {
                         request.decision("report_ineligible")
                     } else if let Phase::Armed { round } = next.phase {
+                        if r.rules.c2_c3.utilities
+                            && next.terrain.as_ref().is_some_and(|t| {
+                                t.clearance(round, request.row(), request.column())
+                                    .is_some()
+                            })
+                        {
+                            next.pickups.reveal(round, request.row(), request.column());
+                        }
                         next.pickups.claim(round, member.slot, &request)
                     } else {
                         request.decision("inactive_round")

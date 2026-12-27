@@ -544,3 +544,125 @@ fn full_game_soft_guards_malformed_item_and_report_packets_and_budgets() {
     shared.lock().unwrap().rules.c2_c3.utilities = false;
     assert!(host.packet(126, &[0x01, 0x02]).is_err());
 }
+
+#[test]
+fn full_game_commit_blast_reveals_hidden_items_even_after_early_142_or_without_142() {
+    let (shared, mut host, mut guest) = full_game_two_player_room();
+    while host.inbox.try_recv().is_ok() {}
+    while guest.inbox.try_recv().is_ok() {}
+    let round = {
+        let mut rt = shared.lock().unwrap();
+        rt.rules.bomb = rules::BombPolicy::OwnerReports;
+        rt.rules.item_policy = pickups::Policy::ReportDerivedFullGame;
+        let gkey = rt.model.members[&2].key;
+        let hkey = rt.model.members[&1].key;
+        rt.model.choose(gkey, None, Some(1)).unwrap();
+        rt.model.ready(gkey).unwrap();
+        let round = rt.model.begin(hkey).unwrap();
+        rt.model.ack(hkey, round).unwrap();
+        assert!(rt.model.ack(gkey, round).unwrap());
+        let mut terrain = crate::terrain::Terrain::from_custom_map_blocks(15, 13, &[(4, 3)]).unwrap();
+        terrain.begin(round);
+        rt.model.terrain = Some(terrain);
+        let floor = pickups::tests::f1_catalog(3, 4, 70, true);
+        rt.model.pickups = pickups::Round::begin(round, &floor).unwrap();
+        rt.model.members.get_mut(&1).unwrap().item_stats = Some(crate::characters::Stats {
+            capacity: 1,
+            maximum_capacity: 6,
+            power: 1,
+            maximum_power: 7,
+            speed: 5,
+            maximum_speed: 9,
+        });
+        round
+    };
+    let key = crate::room::wire_key(round).unwrap();
+    let make_124 = |slot: u8, row: u8, col: u8, idx: u32, kind: u16| {
+        let mut b = Vec::with_capacity(19);
+        for (v, w) in [
+            (0u64, Width::U8),
+            (slot as u64, Width::U8),
+            (row as u64, Width::U8),
+            (col as u64, Width::U8),
+            (idx as u64, Width::U32),
+            (kind as u64, Width::U16),
+            (100u64, Width::U32),
+            (key as u64, Width::U32),
+            (0u64, Width::U8),
+        ] {
+            b.extend(kr_wire::write_uint(v, w).unwrap());
+        }
+        b
+    };
+    // 1. Before blast, hidden item cannot be claimed.
+    assert_eq!(
+        host.packet(124, &make_124(0, 3, 4, 0, 70))
+            .unwrap()
+            .pickup
+            .unwrap()
+            .reason,
+        "hidden_unrevealed"
+    );
+    // 2. Early 142 before commit_blast returns no_current_committed_clearance.
+    let mut early142 = Vec::with_capacity(7);
+    early142.extend(kr_wire::write_uint(3, Width::U8).unwrap());
+    early142.extend(kr_wire::write_uint(4, Width::U8).unwrap());
+    early142.extend(kr_wire::write_uint(0, Width::U8).unwrap());
+    early142.extend(kr_wire::write_uint(u32::MAX as u64, Width::U32).unwrap());
+    assert_eq!(
+        host.packet(142, &early142).unwrap().terrain_notice,
+        Some("no_current_committed_clearance")
+    );
+    // 3. Plant bomb at (3, 3) power=1 and deliver both peers' 158 blasts (NO post-blast 142 sent).
+    let host_power = shared
+        .lock()
+        .unwrap()
+        .model
+        .members
+        .get(&1)
+        .and_then(|m| m.item_stats)
+        .map_or(1, |s| s.power);
+    let mut b118 = Vec::with_capacity(22);
+    for (v, w) in [
+        (key as u64, Width::U32),
+        (0u64, Width::U8),
+        (0u64, Width::U8),
+        (1u64, Width::U32),
+        (3u64, Width::U8),
+        (3u64, Width::U8),
+        (1u64, Width::U8),
+        (0u64, Width::U8),
+        (0u64, Width::U8),
+        (0u64, Width::U8),
+        (host_power as u64, Width::U8),
+        (1u64, Width::U32),
+        (0u64, Width::U8),
+    ] {
+        b118.extend(kr_wire::write_uint(v, w).unwrap());
+    }
+    let bomb_obs = host.packet(118, &b118).unwrap().bomb.unwrap();
+    assert!(bomb_obs.accepted, "bomb118 rejected: {}", bomb_obs.reason);
+    for sess in [&mut host, &mut guest] {
+        let mut batches = Vec::new();
+        while let Ok(b) = sess.inbox.try_recv() {
+            batches.push(b);
+        }
+        for b in batches {
+            if b.bomb_complete.is_some() {
+                sess.finish(&b).unwrap();
+            }
+        }
+    }
+    // 4. Hidden Lucci bag is NOW authoritatively revealed and claimable (even without 142!).
+    let res = host
+        .packet(124, &make_124(0, 3, 4, 0, 70))
+        .unwrap()
+        .pickup
+        .unwrap();
+    assert!(
+        res.accepted,
+        "expected accepted after commit_blast, got {:?}",
+        res.reason
+    );
+    assert!(round > 0);
+}
