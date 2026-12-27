@@ -30,6 +30,24 @@ verdict. Vì vậy ba ID vẫn mở (Nitro/Fuel `BLOCKED`, GE-BUG-004 `NOT TESTE
 không có PASS giả hoặc thay đổi candidate table. `tools.test_run_qa` 82/82,
 F2 fail-closed Rust test 1/1 và `check_docs.py` PASS; không phát hành.
 
+### Open-three static activation audit · 27/12/2026
+
+Đối chiếu lại `docs/evidence/content/f1-full-ida-clusters.json` với
+`f1-kart-dedicated-arm-candidates.json` cho đúng build KR 00967. Kết quả chỉ
+khẳng định Nitro `kind=153` dùng slot `0x3C`, Fuel `kind=154` dùng slot `0x40`,
+và cả hai đi qua nhánh `dedicated_arm` ở client; metadata vẫn ghi
+`pickup_outcome=reject`. Cluster `active_ctrl_shared_writer_candidate` chỉ
+khẳng định writer chung và hai mỏ neo đã đo là Needle/Scanner, không nối được
+Nitro/Fuel vào phím Ctrl hay payload `C→S 127/sub0`.
+
+Do không có input hoặc đuôi gói mới được chứng minh, không mở thêm Wine probe
+cho Nitro/Fuel. Các run `qa1227-own-nitro-explore-r3` và Fuel tương ứng vẫn là
+bằng chứng exploratory bounded: mount `124→165` có, use `127/sub0 kind=153/154`
+không có. `ITEM-NITRO-RUNTIME` tiếp tục `BLOCKED` (giữ FAIL lịch sử),
+`ITEM-FUEL-RUNTIME` tiếp tục `BLOCKED`, và `GE-BUG-004` tiếp tục `NOT TESTED`
+vì chưa có fixture lap/baseball cùng oracle completion/result/reset. Không suy
+verdict gameplay từ static slot hoặc từ lifecycle phòng.
+
 ### Trap peer-trigger follow-up · `qa1228-trap-peer-route-lower-r1` · 27/12/2026
 
 Đã chạy một route mới, bounded, trong namespace/prefix Wine riêng bằng archive
