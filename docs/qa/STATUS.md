@@ -48,6 +48,14 @@ không có. `ITEM-NITRO-RUNTIME` tiếp tục `BLOCKED` (giữ FAIL lịch sử)
 vì chưa có fixture lap/baseball cùng oracle completion/result/reset. Không suy
 verdict gameplay từ static slot hoặc từ lifecycle phòng.
 
+Đã bổ sung manifest `local/runs/qa1230-gebug004-historical-manifest-r1/manifest.json`
+(SHA-256 `585a1f97620039528dc534ba427a35d9564ea1c3fc3bdb144762c5f236da2636`)
+và external evidence cho `GE-BUG-004`: capture KR 00967 lịch sử `r29` chứng minh
+Baseball03 có `C→S148` và 0 disconnect; `r32e` chứng minh Kart02 có
+`C→S118`, `S→C158/159/170/175` và 0 disconnect. Đây là **PASS lịch sử trong
+phạm vi đã đo**, không đóng candidate hiện tại vì server/build hiện hành vẫn
+fail-closed và chưa có replay current-package với oracle lap/baseball đầy đủ.
+
 Một probe Trap bounded bổ sung `qa1230-trap-selfcharge-move-r1` đã dùng đúng
 `trap_second_move` duration `0.45s` trong fixture, thay cho key tap 25 ms của
 runner cũ. Kết quả vẫn chỉ có placement `139` + `127/sub0 kind=225`, duplicate

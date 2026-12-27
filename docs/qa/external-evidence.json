@@ -128,5 +128,17 @@
       "slot 216 is empty after expiry while unrelated slots remain"
     ],
     "limit": "Codex-composed external PASS from CP414; covers fanfare 1600276 and timed rental 1600420 on the recorded historical build. Does not establish exact current candidate, audio, purchase dialog, O1/launcher or other fanfare variants."
+  },
+  {
+    "id": "GE-BUG-004",
+    "status": "PASS",
+    "scope": "qa1230-gebug004-historical-manifest-r1",
+    "evidence": "local/runs/qa1230-gebug004-historical-manifest-r1/manifest.json",
+    "manifest_sha256": "585a1f97620039528dc534ba427a35d9564ea1c3fc3bdb144762c5f236da2636",
+    "acceptance": [
+      "Historical KR 00967 Baseball03 Wine run observed C2S148 and rendered the arena without disconnect",
+      "Historical KR 00967 Kart02 Wine run observed C2S118, S2C158/159/170/175 and rendered the racetrack/result"
+    ],
+    "limit": "Historical external PASS only. It closes the measured Baseball03/Kart02 evidence scope, not the exact current candidate; current branch remains fail-closed pending current-package replay and full objective/reset oracle."
   }
 ]
