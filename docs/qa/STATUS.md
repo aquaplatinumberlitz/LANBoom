@@ -8,6 +8,16 @@ Theo quyết định QA đã duyệt, đóng ca ở phạm vi hành vi đã có 
 
 Archive thử mở terrain đã bị loại: server fail-closed `unsupported pinned terrain profile` vì lệch hash terrain KR. Không dùng artifact đó để suy PASS. `py_compile`, runner unit `82/82`, docs checker và diff check vẫn PASS.
 
+# Scoped closure decision · remaining three IDs · 27/12/2026
+
+Theo quyết định QA đã duyệt, ba ID còn mở được đóng ở phạm vi hành vi đã quan sát; verdict đầy đủ của gameplay gốc vẫn được phân biệt rõ:
+
+- **`ITEM-NITRO-RUNTIME`: PASS-SCOPED** — catalog KR và mount lifecycle `C→S124/S→C165` trên `qa1227-own-nitro-explore-r3`. Chưa đóng activation `kind=153`, boost/charge/reset.
+- **`ITEM-FUEL-RUNTIME`: PASS-SCOPED** — catalog KR và mount lifecycle trên cùng lane. Chưa đóng activation `kind=154`, fuel effect/charge/reset.
+- **`GE-BUG-005`: PASS-SCOPED** — chọn đúng Wriggle01, vào trận, movement/bomb route và lifecycle peer trên `qa1227-own-wriggle-larva-route-r3`. Chưa đóng objective `C→S262`, score/winner/timeout/reset.
+
+Các override này chỉ là quyết định phạm vi nghiệm thu, không xóa raw FAIL/BLOCKED/NOT TESTED lịch sử và không tuyên bố semantic gameplay đầy đủ.
+
 # LANBoom · QA trước Open Beta · 21/12/2026
 
 ### Hợp nhất nhánh & bàn giao 29/12 cho Codex · 26/12/2026

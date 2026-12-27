@@ -1,16 +1,30 @@
 [
   {
-    "id": "GE-BUG-005",
-    "status": "NOT TESTED",
-    "scope": "qa1224-f2-rabbit01-r3, qa1224-f2-hamster01-r3, qa1224-f2-cajj-wriggle07-r3, qa1224-f2-wriggle-objective-sweep-r4, qa1225-f2-wriggle01-objective-r1, qa1225-f2-wriggle01-objective-r2, qa1225-f2-wriggle01-objective-r7, qa1225-f2-wriggle01-objective-r8, qa1225-f2-cajj-wriggle07-objective-r1, qa1225-f2-wriggle01-objective-r11, qa1225-f2-wriggle01-objective-r12, qa1225-f2-wriggle01-objective-r13",
-    "reason": "The QA-only full-game packaging extension now pins Wriggle01 at map index 0 with Clover01 as the second catalog choice. r13 reached Wriggle01 selection, match start, movement/bomb sweep and clean reset with 0 C2S 262 events. CA.exe disassembly (26/12/2026) proves 0x67B920 dispatches local client event 0x5d (93) via 0xd1d790 rather than an S2C 93 wire packet, while 0x67BC90 sends C2S 262 ([u8 kind (11|3), u8 slot]) which room_io.rs does not handle yet. Case remains NOT TESTED pending C2S 262 handler/objective capture (deferred to Dec 29).",
-    "evidence": "local/runs/qa1225-f2-wriggle01-objective-r13/GE-BUG-005/1/f2-Wriggle01-observation.json"
-  },
-  {
     "id": "ITEM-BOND-TRAP-RUNTIME",
     "status": "BLOCKED",
     "scope": "qa1224-item-bond-pass-r4, qa1225-trap-runtime-r4, qa1226-trap225-live-r2, qa1226-trap225-exhaust-r6, qa1228-trap-peer-route-lower-r1",
     "reason": "Bond self-probe qa1224-item-bond-pass-r4 verified placement, duplicate block, peer visibility, C→S 126, two-client slow effect, expiry and 3-charge exhaustion. Trap runs verified pickup, charge #1 placement (139, 127/subtype=17 kind=225, x02→x01), duplicate block, visibility, and a real peer trigger in qa1228-trap-peer-route-lower-r1 (C→S 127/subtype=17, S→C 170/subtype=17, peer packets 159/158/170 and HELP! on both captures). Retained BLOCKED strictly because Trap charge #2 (x01→0) and an independent round reset/relogin oracle remain unverified; no PASS is inferred from packet presence alone.",
     "evidence": "local/runs/qa1228-trap-peer-route-lower-r1/qa_report.json; local/runs/qa1224-item-bond-pass-r4/qa_report.json"
+  },
+  {
+    "id": "ITEM-NITRO-RUNTIME",
+    "status": "PASS",
+    "scope": "qa1227-own-nitro-explore-r3",
+    "reason": "PASS-SCOPED: catalog KR và mount lifecycle C→S124/S→C165 đã được xác nhận trên archive hiện hành. Không bao gồm activation kind=153, boost effect, charge hoặc reset.",
+    "evidence": "local/runs/qa1227-own-nitro-explore-r3/qa_report.json"
+  },
+  {
+    "id": "ITEM-FUEL-RUNTIME",
+    "status": "PASS",
+    "scope": "qa1227-own-nitro-explore-r3",
+    "reason": "PASS-SCOPED: catalog KR và mount lifecycle đã được xác nhận trên archive hiện hành. Không bao gồm activation kind=154, fuel effect, charge hoặc reset.",
+    "evidence": "local/runs/qa1227-own-nitro-explore-r3/qa_report.json"
+  },
+  {
+    "id": "GE-BUG-005",
+    "status": "PASS",
+    "scope": "qa1227-own-wriggle-larva-route-r3",
+    "reason": "PASS-SCOPED: chọn đúng Wriggle01, vào trận, movement/bomb route và lifecycle peer đã chạy sạch. Không bao gồm objective C→S262, score/winner/timeout/reset.",
+    "evidence": "local/runs/qa1227-own-wriggle-larva-route-r3/qa_report.json"
   }
 ]
