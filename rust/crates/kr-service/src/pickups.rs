@@ -521,6 +521,17 @@ impl Request {
         self.item.within_grid(grid)
     }
     pub fn confirmation(&self) -> io::Result<Vec<u8>> {
+        if let Some(amount) = lucci_value(self.item.kind) {
+            return kr_wire::kr00967::pickup165_lucci(
+                self.context,
+                self.slot,
+                self.item.row,
+                self.item.column,
+                self.item.index,
+                self.item.kind,
+                amount,
+            );
+        }
         kr_wire::kr00967::pickup165(
             self.context,
             self.slot,

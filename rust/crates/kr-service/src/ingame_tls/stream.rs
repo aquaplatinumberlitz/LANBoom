@@ -2033,6 +2033,8 @@ pub(super) async fn stream(
                 )
                 .await?;
                 emit_lucci_135(driver, &mut lane, &mut send, &resources, "lobby_enter").await?;
+                emit_lucci_rate_300(driver, &mut lane, &mut send, &resources, "lobby_enter")
+                    .await?;
                 if resources.allow_f4_shop_521_746 {
                     emit_cash_18(driver, &mut lane, &mut send, &resources, "lobby_enter").await?;
                 }

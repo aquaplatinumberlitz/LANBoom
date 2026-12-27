@@ -460,6 +460,46 @@ pub fn pickup165(
     Ok(result)
 }
 
+/// KR 00967 `S->C 165` confirmation for Lucci coin/bag pickups (`item_group`
+/// `0x63` / `0x61`, kinds `67..=72 | 77`). Appends the 20-byte `LucciInfo` tail
+/// read by `0x00E6340F -> 0x0136D410` and sets byte 11 to `1` (`0x00E63424`)
+/// so `0x00B4A230` spawns the floating `LucciPopup` (`+50`, etc.) instead of
+/// hitting EOF with `amount == 0`.
+pub fn pickup165_lucci(
+    context: u8,
+    slot: u8,
+    row: u8,
+    column: u8,
+    index: u32,
+    kind: u16,
+    amount: u32,
+) -> io::Result<Vec<u8>> {
+    let mut result = Vec::with_capacity(32);
+    for (v, w) in [
+        (1, Width::U8),
+        (u64::from(context), Width::U8),
+        (u64::from(slot), Width::U8),
+        (u64::from(row), Width::U8),
+        (u64::from(column), Width::U8),
+        (u64::from(index), Width::U32),
+        (u64::from(kind), Width::U16),
+        (1, Width::U8),
+        // LucciInfo (`0x0136D410`): +0x00 display_lucci, +0x04 bonus_kind,
+        // +0x08 multiplier (ctor default 1), +0x0C inner_b (0), +0x10 flags (0,
+        // bit 3 clear), +0x18 total_lucci, +0x1C total_exp.
+        (u64::from(amount), Width::U32),
+        (0, Width::U8),
+        (1, Width::U8),
+        (0, Width::U16),
+        (0, Width::U32),
+        (u64::from(amount), Width::U32),
+        (0, Width::U32),
+    ] {
+        result.extend(write_uint(v, w).map_err(io::Error::other)?);
+    }
+    Ok(result)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ItemUseKind {
     Dart = 143,

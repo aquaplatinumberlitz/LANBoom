@@ -1423,6 +1423,37 @@ pub(super) async fn emit_lucci_135(
     Ok(())
 }
 
+/// Sends KR 00967 `S->C 300` (`0x12C` -> `CUserMan::SetLucciRate(slot, 100)`)
+/// silently (`msg=""`, `msg_type=0xFF`) so in-round Lucci bag pickups spawn
+/// their floating `+50` / `+100` popup (`0xB4A2AF..0xB4A2F8`).
+pub(super) async fn emit_lucci_rate_300(
+    driver: &mut Driver,
+    lane: &mut Lane,
+    send: &mut quinn::SendStream,
+    resources: &Resources,
+    stage: &'static str,
+) -> io::Result<()> {
+    if !resources.emit_lucci_135 {
+        return Ok(());
+    }
+    let players = driver.authorities().len();
+    for local_idx in 0..players {
+        let local_idx =
+            u8::try_from(local_idx).map_err(|_| io::Error::other("unsupported lucci_rate300 slot"))?;
+        let body = kr_wire::kr00967::lucci_rate300(local_idx, 100)?;
+        driver
+            .lobby_reply(lane, send, kr_wire::kr00967::LUCCI_RATE_S2C_OPCODE, &body)
+            .await?;
+        let _ = resources.events.try_send(serde_json::json!({
+            "event": "native_tls_lucci_rate_300_sent",
+            "stage": stage,
+            "local_idx": local_idx,
+            "rate": 100,
+        }));
+    }
+    Ok(())
+}
+
 pub(super) async fn emit_cash_18(
     driver: &mut Driver,
     lane: &mut Lane,

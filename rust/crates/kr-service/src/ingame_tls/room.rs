@@ -1976,6 +1976,11 @@ impl State {
                         }
                     }
                 }
+                if reply.opcode == 153 && label == "peer153" {
+                    super::emit_lucci_rate_300(driver, lane, send, resources, "peer153")
+                        .await
+                        .map_err(|error| room_poll_failure(error, "write", Some(300)))?;
+                }
                 if reply.opcode == 153 && label == "peer153" && resources.enable_b4_live_probe {
                     super::emit_b4_f6_stage_553(driver, lane, send, resources)
                         .await

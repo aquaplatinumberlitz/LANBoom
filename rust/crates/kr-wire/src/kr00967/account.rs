@@ -508,6 +508,48 @@ pub fn decode_lucci135(payload: &[u8]) -> io::Result<(u8, u32)> {
     Ok((local_idx, remain_lucci))
 }
 
+/// Static-confirmed KR 00967 `S->C 300` (`0x12C`, `0xD3B6F0` -> `0xD3B9E6` ->
+/// `CUserMan::SetLucciRate` `0x13E55D0` -> `0xD41DF0`): sets per-slot Lucci
+/// pickup rate percentage (`0..=100`). Without this, `0x13E5620(slot)` returns
+/// `0`, causing `0xB4A2AF..0xB4A2F8` to scale pickup amounts to `0` and skip
+/// spawning the floating `LucciPopup` (`0xD8`). Passing `msg_type = 0xFF`
+/// (`> 4`) jumps to `0xD42262`, suppressing any chat/system message.
+pub const LUCCI_RATE_S2C_OPCODE: u32 = 300;
+
+pub fn lucci_rate300(local_idx: u8, rate: u8) -> io::Result<Vec<u8>> {
+    if local_idx > 1 {
+        return Err(io::Error::other("unsupported local slot for lucci_rate300"));
+    }
+    if rate > 100 {
+        return Err(io::Error::other("unsupported rate for lucci_rate300"));
+    }
+    let mut out = put(u64::from(local_idx), Width::U8)?;
+    out.extend(put(u64::from(rate), Width::U8)?);
+    // Empty u16-prefixed string + msg_type 0xFF (> 4) => silent update (`0xD42262`).
+    out.extend(put(0, Width::U16)?);
+    out.extend(put(0xff, Width::U8)?);
+    Ok(out)
+}
+
+pub fn decode_lucci_rate300(payload: &[u8]) -> io::Result<(u8, u8)> {
+    if payload.len() < 5 {
+        return Err(io::Error::other("truncated lucci_rate300 payload"));
+    }
+    let local_idx = uint(&payload[..1], Width::U8)? as u8;
+    let rate = uint(&payload[1..2], Width::U8)? as u8;
+    if local_idx > 1 {
+        return Err(io::Error::other("unsupported local slot for lucci_rate300"));
+    }
+    if rate > 100 {
+        return Err(io::Error::other("unsupported rate for lucci_rate300"));
+    }
+    let msg_len = usize::from(uint(&payload[2..4], Width::U16)? as u16);
+    if payload.len() != 4 + msg_len + 1 {
+        return Err(io::Error::other("invalid lucci_rate300 string length"));
+    }
+    Ok((local_idx, rate))
+}
+
 /// Static-confirmed KR 00967 `CStage::OnPacket` (`0xD68C90` -> `0xD6B244` ->
 /// `vtable + 0x158` -> `CStage` `0xD764E0`, `CLobbyStage` `0xDA3810`, and
 /// `CShopStageNew` `0x10764C0` -> `CUserMan::SetRemainCash` `0x13E49E0`):
@@ -650,6 +692,19 @@ mod identity_string_tests {
         let mut bad_slot = lucci135(1, 50).unwrap();
         bad_slot[0] = put(2, Width::U8).unwrap()[0];
         assert!(decode_lucci135(&bad_slot).is_err());
+    }
+
+    #[test]
+    fn lucci_rate300_round_trip_and_bounds() {
+        for (slot, rate) in [(0, 0), (0, 100), (1, 50), (1, 100)] {
+            let body = lucci_rate300(slot, rate).unwrap();
+            assert_eq!(body.len(), 5);
+            assert_eq!(decode_lucci_rate300(&body).unwrap(), (slot, rate));
+        }
+        assert!(lucci_rate300(2, 100).is_err());
+        assert!(lucci_rate300(0, 101).is_err());
+        assert!(decode_lucci_rate300(&[0x5a; 4]).is_err());
+        assert!(decode_lucci_rate300(&[0x5a; 6]).is_err());
     }
 
     #[test]

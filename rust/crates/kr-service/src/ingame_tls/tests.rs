@@ -3013,6 +3013,12 @@ fn native_tls_emit_lucci_135_sends_opt_in_settled_balance_and_skips_when_disable
                     kr_wire::kr00967::decode_lucci135(&p135.payload).unwrap(),
                     (0, 250)
                 );
+                let p300 = receive(&mut replies, &mut rx).await;
+                assert_eq!(p300.opcode, 300);
+                assert_eq!(
+                    kr_wire::kr00967::decode_lucci_rate300(&p300.payload).unwrap(),
+                    (0, 100)
+                );
                 let p23 = receive(&mut replies, &mut rx).await;
                 assert_eq!(p23.opcode, 23);
                 assert_eq!(p23.payload, [0x5a, 0x5a, 0x96, 0xca, 0x53, 0x95]);
