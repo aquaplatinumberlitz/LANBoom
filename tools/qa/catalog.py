@@ -92,9 +92,10 @@ def stock(data):
         raise ValueError("unexpected trailing stock bytes")
 
 
-def inspect(server, kr):
+def inspect(server, kr, *, repo_shop=None):
     maps, shop = {}, {}
     queue_messages = None
+    repo_shop = Path("server/shop-ssi1") if repo_shop is None else Path(repo_shop)
     with tarfile.open(server, "r:gz") as archive:
         for entry in archive:
             if not entry.isfile() or entry.size > 32_000_000:
@@ -149,12 +150,31 @@ def inspect(server, kr):
     if shop.keys() != expected:
         errors.append("missing stock tables")
     items = {}
+    shop_oracles = {}
     for file, data in sorted(shop.items()):
         actual = list(stock(data))
-        source = kr / file
-        oracle = Counter(stock(source.read_bytes())) if source.is_file() else None
-        if oracle is not None and Counter(actual) != oracle:
+        actual_counter = Counter(actual)
+        kr_source = kr / file
+        repo_source = repo_shop / file
+        kr_oracle = Counter(stock(kr_source.read_bytes())) if kr_source.is_file() else None
+        repo_oracle = Counter(stock(repo_source.read_bytes())) if repo_source.is_file() else None
+        if kr_oracle is not None and actual_counter == kr_oracle:
+            oracle = kr_oracle.copy()
+            shop_oracles[file] = "kr-00967"
+        elif repo_oracle is not None and actual_counter == repo_oracle:
+            oracle = repo_oracle.copy()
+            shop_oracles[file] = "server/shop-ssi1"
+        elif kr_oracle is not None:
+            oracle = kr_oracle.copy()
+            shop_oracles[file] = "mismatch"
             errors.append(file)
+        elif repo_oracle is not None:
+            oracle = repo_oracle.copy()
+            shop_oracles[file] = "mismatch"
+            errors.append(file)
+        else:
+            oracle = None
+            shop_oracles[file] = "missing_oracle"
         for i, record in enumerate(actual):
             key, kind, _, item, qty, icon, price, _, _, currency, tail = record
             status = "BLOCKED" if oracle is None else "PASS" if oracle[record] else "FAIL"
@@ -175,6 +195,7 @@ def inspect(server, kr):
         "maps": rows,
         "relay_queue_messages": queue_messages,
         "shop": items,
+        "shop_oracles": shop_oracles,
         "errors": errors,
         "not_packaged": sorted(census.keys() - rows.keys()),
         "modes": [

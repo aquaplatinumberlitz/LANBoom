@@ -257,6 +257,13 @@ impl Session {
                 {
                     return Err(err("Ready95 shape"));
                 }
+                // Between return180 and final room-refresh completion, CA.exe
+                // already renders the waiting room and Ready button while the
+                // server is still in Phase::Ending. Consume softly without
+                // disconnecting either player (same policy as C->S 96).
+                if r.rules.c2_c3.utilities && matches!(next.phase, Phase::Ending { .. }) {
+                    return Ok(ControlFlow::Break(()));
+                }
                 // Ready is clickable after 585, before the final roster write.
                 // Retain the last valid intent on this guest membership only.
                 if r.rules.c2_c3.utilities

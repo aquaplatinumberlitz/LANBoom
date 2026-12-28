@@ -1111,6 +1111,61 @@ class RunnerTests(unittest.TestCase):
             with self.assertRaisesRegex(FileNotFoundError, "manifest.json"):
                 inspect(archive, Path(tmp))
 
+    def test_catalog_accepts_kr_or_repo_shop_and_rejects_mismatch(self):
+        import hashlib, io, json, struct, tarfile
+        from qa.catalog import inspect
+
+        def make_stock(item_id):
+            body = struct.pack("<I", 1)  # count
+            body += struct.pack("<IB", 1, 1)  # key, kind
+            body += struct.pack("<I", 4) + b"test"  # title
+            body += struct.pack("<III", 0, item_id, 1)  # value, item, qty
+            body += struct.pack("<I", 4) + b"icon"  # icon
+            body += struct.pack("<II", 100, 100)  # price, ref
+            body += b"\x00" * 12 + struct.pack("<B", 0) + b"\x00" * 83
+            return b"\x00" * 13 + b"\x00" + body
+
+        def make_archive(path, item_id):
+            map_bytes = json.dumps({
+                "name": "Forest07", "map_code": 7, "width": 15, "height": 13,
+                "spawns": [[0, 0]] * 8,
+            }).encode()
+            manifest = json.dumps({"files": {
+                "Forest07.json": hashlib.sha256(map_bytes).hexdigest(),
+            }}).encode()
+            with tarfile.open(path, "w:gz") as bundle:
+                for name, payload in (
+                    ("BoomServer/pack-data/Forest07.json", map_bytes),
+                    ("BoomServer/pack-data/manifest.json", manifest),
+                    *(
+                        (f"BoomServer/shop-ssi1/fxstock{i}.ini", make_stock(item_id))
+                        for i in range(4)
+                    ),
+                ):
+                    info = tarfile.TarInfo(name)
+                    info.size = len(payload)
+                    bundle.addfile(info, io.BytesIO(payload))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            kr_dir, repo_dir = root / "kr", root / "repo"
+            kr_dir.mkdir()
+            repo_dir.mkdir()
+            for i in range(4):
+                (kr_dir / f"fxstock{i}.ini").write_bytes(make_stock(10))
+                (repo_dir / f"fxstock{i}.ini").write_bytes(make_stock(20))
+            for label, item_id, expected in (("kr", 10, "kr-00967"), ("repo", 20, "server/shop-ssi1")):
+                arc = root / f"{label}.tar.gz"
+                make_archive(arc, item_id)
+                res = inspect(arc, kr_dir, repo_shop=repo_dir)
+                self.assertEqual(res["errors"], [])
+                self.assertEqual(res["shop_oracles"]["fxstock0.ini"], expected)
+            bad = root / "bad.tar.gz"
+            make_archive(bad, 99)
+            res = inspect(bad, kr_dir, repo_shop=repo_dir)
+            self.assertEqual(res["errors"], [f"fxstock{i}.ini" for i in range(4)])
+            self.assertEqual(res["shop_oracles"]["fxstock0.ini"], "mismatch")
+
     def test_separate_traps_distinguish_misses_survival_and_missing_peer(self):
         def request(op, subtype=None):
             return {"event": "native_tls_room_request", "opcode": op, "subtype": subtype}

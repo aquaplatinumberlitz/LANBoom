@@ -214,6 +214,46 @@ fn ready_during_setup_is_published_only_after_final_write() {
 }
 
 #[test]
+fn ready95_during_ending_is_soft_consumed_without_disconnect() {
+    let mut c = case(2);
+    let guest = c.keys[1];
+    {
+        let mut r = c.shared.lock().unwrap();
+        r.rules.player_choices = true;
+        r.rules.c2_c3.utilities = true;
+        let mut template = vec![0; 204];
+        template[1..5].copy_from_slice(&encoded(&[(u64::from(guest.identity), Width::U32)]));
+        template[12..16].copy_from_slice(&encoded(&[(0, Width::U32)]));
+        r.players.insert(guest.identity, packet(106, template));
+        r.model.phase = Phase::Armed { round: c.round };
+        r.model.end(c.round).unwrap();
+    }
+    let ready_body = |flag| {
+        let mut body = encoded(&[(6, Width::U32)]);
+        body.extend([0; 6]);
+        body.extend(encoded(&[(flag, Width::U8), (0, Width::U32)]));
+        body
+    };
+    assert!(c.sessions[1].packet(95, &ready_body(2)).is_err());
+    c.sessions[1].packet(95, &ready_body(1)).unwrap();
+    c.sessions[1].packet(95, &ready_body(0)).unwrap();
+    assert!(!c.shared.lock().unwrap().model.members[&guest.identity].ready);
+    assert!(c.sessions.iter_mut().all(|s| s.inbox.try_recv().is_err()));
+    {
+        let mut r = c.shared.lock().unwrap();
+        for key in &c.keys {
+            r.model.refreshed(*key, c.round).unwrap();
+        }
+    }
+    c.sessions[1].packet(95, &ready_body(1)).unwrap();
+    assert!(c.shared.lock().unwrap().model.members[&guest.identity].ready);
+    for s in &mut c.sessions {
+        let batch = s.inbox.try_recv().unwrap();
+        assert_eq!(batch.packets[0].0, "ready110");
+    }
+}
+
+#[test]
 fn early_team_waits_for_setup_and_broadcasts_only_the_last_valid_choice() {
     let mut c = case(2);
     let host = c.keys[0];
