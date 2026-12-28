@@ -140,7 +140,7 @@ class FourPlayerService(ProbeService):
             if (not isinstance(bomb_profile, dict)
                     or set(bomb_profile) != {'mode','capacities','powers','fuse_seconds'}
                     or bomb_profile['mode'] != 'four_current_baseline'
-                    or type(bomb_profile['fuse_seconds']) is not int
+                    or type(bomb_profile['fuse_seconds']) not in (int, float)
                     or not 1 <= bomb_profile['fuse_seconds'] <= 30):
                 self.selector.close()
                 raise ValueError('unsupported four-bomb profile')

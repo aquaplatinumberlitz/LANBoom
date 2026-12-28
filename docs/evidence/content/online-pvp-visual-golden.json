@@ -1,0 +1,164 @@
+{
+  "schema": "lanboom.external_visual_golden.v1",
+  "generated_utc": "2026-12-27T09:30:00Z",
+  "owner": "Codex",
+  "build_scope": "KR 00967 visual observational reference",
+  "source_policy": {
+    "accepted": "external_video",
+    "authority": "observational_only",
+    "not_authoritative_for": [
+      "packet codec",
+      "server authority",
+      "DB settlement",
+      "exact timing",
+      "Patrit14 pushable-block count"
+    ],
+    "use": "client-visible flow and visual checkpoints; compare only when map/mode/player-count context matches"
+  },
+  "golden_sources": [
+    {
+      "id": "YT-LWPJ-LWUM-G8",
+      "url": "https://www.youtube.com/watch?v=LwPjLWUm_g8",
+      "title": "[크레이지아케이드] 무너진 마을 1 : 1 · 개인 노샵전",
+      "channel": "Play The Game",
+      "upload_date": "2026-10-18",
+      "duration_seconds": 1677,
+      "gameplay_start_seconds": 255,
+      "context": "1v1 individual no-shop, Village; gameplay starts at 4:15; finish marker 25:16",
+      "visual_observations": [
+        "map/lobby chrome and player roster",
+        "movement and bomb placement",
+        "water/bubble combat effects",
+        "item pickup visibility",
+        "round/result lifecycle"
+      ],
+      "artifacts": [
+        {
+          "path": "local/golden-evidence/videos/crazy-arcade-pvp/village-1v1/contact.jpg",
+          "sha256": "56f15fc7b9eb4f86957a6f69e40a2e771d5668757824597dba7348ffe183739b",
+          "bytes": 224162,
+          "visual_role": "contact sheet"
+        },
+        {
+          "path": "local/golden-evidence/videos/crazy-arcade-pvp/village-1v1/f240.jpg",
+          "sha256": "7548b396a80c8ae97293e8ef381c4b7e474e8026dc80d4cda9c44c4c0a30b733",
+          "bytes": 48319,
+          "video_time_seconds": 240,
+          "visual_role": "pre/early match"
+        },
+        {
+          "path": "local/golden-evidence/videos/crazy-arcade-pvp/village-1v1/f300.jpg",
+          "sha256": "79d8886e3818c94ddd0838fb9ca6599cf6c939c8119f4b2c4be3f6b6c8202480",
+          "bytes": 44784,
+          "video_time_seconds": 300,
+          "visual_role": "bomb/water combat"
+        },
+        {
+          "path": "local/golden-evidence/videos/crazy-arcade-pvp/village-1v1/f600.jpg",
+          "sha256": "847ae5436beeb315436b46dd8e7cba176d4ba274179969d2a39fb3d400e72546",
+          "bytes": 49460,
+          "video_time_seconds": 600,
+          "visual_role": "mid-match effects"
+        },
+        {
+          "path": "local/golden-evidence/videos/crazy-arcade-pvp/village-1v1/f900.jpg",
+          "sha256": "e15b35450444e06c6dd19fdffa108188ca824fa107ec9679da5abef3849e2853",
+          "bytes": 44398,
+          "video_time_seconds": 900,
+          "visual_role": "late combat"
+        },
+        {
+          "path": "local/golden-evidence/videos/crazy-arcade-pvp/village-1v1/f1500.jpg",
+          "sha256": "7fce263d03604303683159a0975fd194f373ca4f18746687c75cd4b15981f518",
+          "bytes": 49793,
+          "video_time_seconds": 1500,
+          "visual_role": "late result/round state"
+        }
+      ]
+    },
+    {
+      "id": "YT-KBLNUERQ6EQ",
+      "url": "https://www.youtube.com/watch?v=kBLnuerQ6EQ",
+      "title": "[크아]4인 패트릿 개인전",
+      "channel": "공장크아",
+      "upload_date": "2017-11-05",
+      "duration_seconds": 1472,
+      "context": "four-player individual Patrit match; low-resolution extraction; useful for map/object/result visuals",
+      "visual_observations": [
+        "four-player arena and roster layout",
+        "Patrit terrain and block arrangement",
+        "bomb/water effects among multiple players",
+        "LOSE result banner and result panel",
+        "return-to-room/lobby presentation"
+      ],
+      "artifacts": [
+        {
+          "path": "local/golden-evidence/videos/crazy-arcade-pvp/patrit14/contact-all.jpg",
+          "sha256": "5c1dab9fb39eafc71a6b7ea71eea31b1873d07088c6234df5301067020cc1417",
+          "bytes": 346961,
+          "visual_role": "contact sheet"
+        },
+        {
+          "path": "local/golden-evidence/videos/crazy-arcade-pvp/patrit14/0000.jpg",
+          "sha256": "e1f5e320b4efad8062c4ec86f05f71f79f9d63f170db8af9c4581adfe414c1d5",
+          "bytes": 9424,
+          "video_time_seconds": 0,
+          "visual_role": "arena start"
+        },
+        {
+          "path": "local/golden-evidence/videos/crazy-arcade-pvp/patrit14/0120.jpg",
+          "sha256": "e90a7431d9b73b7f9383d6379fb7b4174f87868d441fe0236bcef870450ebf52",
+          "bytes": 11469,
+          "video_time_seconds": 120,
+          "visual_role": "multi-player combat"
+        },
+        {
+          "path": "local/golden-evidence/videos/crazy-arcade-pvp/patrit14/0360.jpg",
+          "sha256": "24a0d1530b8e62975eb06ec629dfae668f0f1c1a770f0847a33ee92181aa7633",
+          "bytes": 9919,
+          "video_time_seconds": 360,
+          "visual_role": "result banner"
+        },
+        {
+          "path": "local/golden-evidence/videos/crazy-arcade-pvp/patrit14/0720.jpg",
+          "sha256": "4b74e6d8e363464430f7fd0c00ea9f3f1531d13f754cb67eec0965b13e817a65",
+          "bytes": 10691,
+          "video_time_seconds": 720,
+          "visual_role": "arena/water effects"
+        },
+        {
+          "path": "local/golden-evidence/videos/crazy-arcade-pvp/patrit14/1080.jpg",
+          "sha256": "f5450a84e25270fed6a90efa23b0a8dc77cbc736413894847eaf9da0c549ae34",
+          "bytes": 9147,
+          "video_time_seconds": 1080,
+          "visual_role": "terrain and combat"
+        },
+        {
+          "path": "local/golden-evidence/videos/crazy-arcade-pvp/patrit14/1320.jpg",
+          "sha256": "60a8180180233a5a7dd72ad897a0dce44de309edbc6414f0ac145a16c58c1806",
+          "bytes": 10740,
+          "video_time_seconds": 1320,
+          "visual_role": "late combat/result"
+        }
+      ]
+    }
+  ],
+  "candidate_sources_not_promoted": [
+    {
+      "url": "https://www.youtube.com/watch?v=Bpc8MayTgHU",
+      "title": "[크레이지아케이드] 전서버 전체랜덤 개인 · 팀전",
+      "reason": "metadata captured; no frame set retained in this run"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=YIptI2xdv9s",
+      "title": "제 1회 타임배 1:1 노샵남성 토너먼트 예선 A조 32강전",
+      "reason": "long tournament archive; candidate for later targeted result/UI sampling"
+    }
+  ],
+  "limitations": [
+    "YouTube recompression and low-resolution frames can hide small sprites/text",
+    "frames prove appearance at sampled times, not every animation frame",
+    "do not infer native KR protocol or game rules solely from video"
+  ],
+  "namu_rule_companion": "/home/admin/boom/kr-namu-wiki (snapshot; use for rules, not video-derived semantics)"
+}

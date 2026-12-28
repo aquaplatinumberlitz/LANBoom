@@ -229,7 +229,7 @@ try:
    assert sorted(rows)==live_slots
    for slot,(flags,last)in rows.items():assert flags&0xffff==(2 if slot==chief else 0)|((slot%2)<<5) and last==0
   note('correct_departed107_three_survivor110_ready0_lowestslot_chief_no106_175')
-  time.sleep(6.5);quiet();note('pending_bombs_fenced_past_original_fuse_no158_or175')
+  time.sleep(3.4);quiet();note('pending_bombs_fenced_past_2900ms_fuse_no158_or175')
   for target in clients:target.send(585,c.pack_fields([0],[4]))
   quiet();note('completed_abort_tail585_bounded_no_replay_or_restart')
 except BaseException as exc:

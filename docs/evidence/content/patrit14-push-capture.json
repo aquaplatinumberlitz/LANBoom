@@ -1,0 +1,45 @@
+{
+  "schema": "lanboom-patrit14-push-capture-v1",
+  "run_id": "qa1227-patrit14-push-capture-r4",
+  "created_utc": "2026-12-27T10:09:13.024016+00:00",
+  "client": {
+    "path": "/home/admin/boom/clients/kr-00967/CA.exe",
+    "sha256": "a52545c14b1fea423de655c3163d6360b628d61c1cd472b46fdbc8a9ffe15f4e"
+  },
+  "map": "Patrit14",
+  "map_preflight": {
+    "total": 138,
+    "pushable": 26,
+    "immutable": 112,
+    "pushable_tile_types": [
+      "Tile04_Box/Box03"
+    ],
+    "source": "Namu Wiki snapshot via tools.qa.pyramid.preflight_golden_maps",
+    "matches_namu_138_26_112": true
+  },
+  "hypothesis": {
+    "source": "emu_choice",
+    "status": "candidate",
+    "contract": "movable box push request from client, authoritative move or rollback to both peers; opcode 109/142 are not assumed for KR 00967"
+  },
+  "capture_plan": [
+    "one pushable box from adjacent tile",
+    "held-direction duplicate report",
+    "blocked/out-of-bounds push",
+    "peer visual before/after",
+    "round result and return-to-room lifecycle"
+  ],
+  "runtime": {
+    "status": "BLOCKED",
+    "reason": "legacy runner reached kr-launch-identity but kr-admin migrate rejected bound DB as not private; no gameplay packet or opcode claim made",
+    "raw_files": [
+      {
+        "path": "local/runs/qa1227-patrit14-push-capture-r4/namespace.log",
+        "sha256": "2ec0705f96a9ef89eef1cb069349b63eea40c9f92610d720f9efef2801895b0c",
+        "bytes": 1774
+      }
+    ]
+  },
+  "verdict": "BLOCKED",
+  "next_step": "repair runner private DB path using fresh private temp mount, then rerun bounded capture once; decode raw C2S/S2C before naming variants"
+}

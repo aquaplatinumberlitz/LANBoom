@@ -12,7 +12,7 @@ import unittest
 from probe_bundle import export_bundle
 
 SPEC=dict(mode='four_current_baseline',capacities={'A':1,'B':2,'C':1,'D':1},
-          powers=dict.fromkeys('ABCD',1),fuse_seconds=6)
+          powers=dict.fromkeys('ABCD',1),fuse_seconds=2.9)
 
 
 class FourBundleTests(unittest.TestCase):

@@ -194,7 +194,7 @@ impl Default for Ledger {
             next_allocation: 0,
             active: BTreeMap::new(),
             serials: BTreeMap::new(),
-            fuse_ms: 6000,
+            fuse_ms: 2900,
         }
     }
 }
@@ -802,12 +802,12 @@ mod tests {
         let deadline = ledger.active[&first.id].deadline;
         assert_eq!(
             ledger
-                .move_shoe(1, a, 0, action, deadline - Duration::from_secs(2))
+                .move_shoe(1, a, 0, action, deadline - Duration::from_millis(200))
                 .unwrap_err(),
             "motion_deadline_closed"
         );
         ledger
-            .move_shoe(1, a, 0, action, deadline - Duration::from_secs(5))
+            .move_shoe(1, a, 0, action, deadline - Duration::from_millis(500))
             .unwrap();
         let crossing = BombAction119 {
             motion: BombMotion162 {
@@ -1326,14 +1326,14 @@ mod tests {
         };
         let deadline = ledger.active[&ticket.id].deadline;
         assert!(matches!(
-            ledger.move_punch(1, a, 0, action, deadline - Duration::from_secs(2)),
+            ledger.move_punch(1, a, 0, action, deadline - Duration::from_millis(200)),
             Err("motion_deadline_closed")
         ));
         assert_eq!(ledger.active[&ticket.id].request, original);
         assert!(!ledger.prepare_blast(&ticket, b).unwrap());
         assert!(ledger.prepare_blast(&ticket, b).is_err());
         assert!(matches!(
-            ledger.move_punch(1, a, 0, action, deadline - Duration::from_secs(5)),
+            ledger.move_punch(1, a, 0, action, deadline - Duration::from_millis(500)),
             Err("motion_deadline_closed")
         ));
         ledger.begin(2);

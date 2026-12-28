@@ -347,6 +347,16 @@ class RunnerTests(unittest.TestCase):
         self.assertIn('item_kind") == expected_place_kind', branch)
         self.assertIn('"placement_kind": expected_place_kind', branch)
 
+    def test_item_start_allows_pinned_forest12_and_forest24_maps(self):
+        source = (Path(__file__).resolve().parent / "qa" / "wine.py").read_text()
+        branch = source.split('def _item_start', 1)[1].split('def _item_pickup', 1)[0]
+        self.assertIn('expected_map in {"Forest12", "Forest24"}', branch)
+        self.assertIn('host.map(expected_map, map_index=map_index)', branch)
+        self.assertIn('host.xdo("key", "Escape")', branch)
+        self.assertIn('guest.xdo("key", "Escape")', branch)
+        self.assertIn('host.click(400, 300)', branch)
+        self.assertIn('item_warmup_match', branch)
+
     def test_coloring_readiness_pins_golden_and_both_map_variants(self):
         from qa.f2_coloring import build_readiness
 
@@ -520,10 +530,11 @@ class RunnerTests(unittest.TestCase):
         self.assertIn('for event in reversed(self.events()[opened:])', branch)
         self.assertIn('F2 fixture produced no map selection', branch)
 
-    def test_map_index_accepts_selection_logged_before_picker_marker(self):
+    def test_map_index_waits_for_selection_after_picker_marker(self):
         source = (Path(__file__).resolve().parent / "qa" / "actions.py").read_text()
         branch = source.split("if map_index is not None:", 1)[1].split("if name in FOREST_ROWS:", 1)[0]
-        self.assertIn('for row in reversed(self.batch.events())', branch)
+        self.assertIn('selection_mark = self.batch.mark(self.name, "map-index-select")', branch)
+        self.assertIn('self.batch.events()[selection_mark:]', branch)
         self.assertIn('no map selection event for', branch)
 
     def test_kart_active_item_fixture_pins_its_own_routes(self):

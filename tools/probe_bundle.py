@@ -84,7 +84,7 @@ def export_bundle(profile, source_root, out, *, four_bomb_profile=None, eight_se
             raise ValueError('only fixed eight battle preset baseline is supported')
     four = four_bomb_profile is not None
     if four and (json.dumps(four_bomb_profile, sort_keys=True) != json.dumps(dict(mode='four_current_baseline',
-            capacities={'A':1,'B':2,'C':1,'D':1}, powers=dict.fromkeys('ABCD',1), fuse_seconds=6), sort_keys=True)):
+            capacities={'A':1,'B':2,'C':1,'D':1}, powers=dict.fromkeys('ABCD',1), fuse_seconds=2.9), sort_keys=True)):
         raise ValueError('only measured current four-player bomb preset is supported')
     payloads = {}
     for alias, entry in result['fixtures'].items():

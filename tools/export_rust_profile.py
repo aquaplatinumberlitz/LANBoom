@@ -367,7 +367,7 @@ def main():
     p.add_argument('--four-startup-derived-dir', type=Path, help='Explicit startup-only four-role expansion; creates a new directory under local/')
     p.add_argument('--four-startup-peer-c')
     p.add_argument('--four-startup-peer-d')
-    p.add_argument('--four-owner-bombs', action='store_true', help='Opt-in measured four-owner capacity1/2/1/1, power1, fuse6; no terrain/life/results')
+    p.add_argument('--four-owner-bombs', action='store_true', help='Opt-in measured four-owner capacity1/2/1/1, power1, fuse2.9; no terrain/life/results')
     p.add_argument('--four-life-reports', action='store_true', help='Opt-in four 17/19/21 reports and three-recipient170 only; requires four-owner-bombs, no results')
     p.add_argument('--four-results', action='store_true', help='Opt-in fixed four 2v2 drained results/reset; requires four-life-reports')
     p.add_argument('--four-abort-room', action='store_true', help='Opt-in scoped active four-member EOF unranked return; requires four-results')

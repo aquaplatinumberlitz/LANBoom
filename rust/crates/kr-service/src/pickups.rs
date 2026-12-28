@@ -1234,4 +1234,57 @@ pub(crate) mod tests {
             );
         }
     }
+
+    #[test]
+    fn trap_group11_charge_decrements_refunds_on_occupied_cell_and_resets() {
+        let holder = Membership {
+            identity: 1,
+            connection: 1,
+            visit: 1,
+        };
+        let mut round = Round::begin(1, &catalog()).unwrap();
+        let mut req = request();
+        req.item.kind = TRAP_KIND;
+        // Pickup grants 2 Trap charges (matches f1b_pickup_amount(TRAP_KIND) == 2).
+        let amount = f1b_pickup_amount(TRAP_KIND).unwrap();
+        assert_eq!(amount, 2);
+        round.credit(holder, &req, amount);
+        assert_eq!(
+            round.action_charges.get(&(holder, TRAP_KIND)).copied(),
+            Some(2)
+        );
+        // Charge #1 succeeds and places (11, 1).
+        assert_eq!(round.take_group11_charge(1, holder, 2), Some(TRAP_KIND));
+        assert!(round.place_cell(1, 11, 1, 0x22).is_ok());
+        assert_eq!(
+            round.action_charges.get(&(holder, TRAP_KIND)).copied(),
+            Some(1)
+        );
+        // Duplicate placement onto occupied (11, 1) fails and refunds back to 1.
+        assert_eq!(round.take_group11_charge(1, holder, 2), Some(TRAP_KIND));
+        assert!(round.place_cell(1, 11, 1, 0x22).is_err());
+        round.refund_action_charge(holder, TRAP_KIND);
+        assert_eq!(
+            round.action_charges.get(&(holder, TRAP_KIND)).copied(),
+            Some(1)
+        );
+        // Charge #2 onto adjacent empty (11, 0) exhausts to 0.
+        assert_eq!(round.take_group11_charge(1, holder, 2), Some(TRAP_KIND));
+        assert!(round.place_cell(1, 11, 0, 0x22).is_ok());
+        assert_eq!(
+            round.action_charges.get(&(holder, TRAP_KIND)).copied(),
+            Some(0)
+        );
+        // 3rd placement attempt is rejected.
+        assert_eq!(round.take_group11_charge(1, holder, 2), None);
+        // Finish / next round clears charges and placed cells.
+        round.finish();
+        assert!(round.action_charges.is_empty());
+        assert!(round.placed_cells.is_empty());
+        let next = Round::begin(2, &catalog()).unwrap();
+        assert!(next.action_charges.is_empty());
+        assert!(next.placed_cells.is_empty());
+        assert_eq!(next.placed_cell(11, 1), None);
+        assert_eq!(next.placed_cell(11, 0), None);
+    }
 }

@@ -78,7 +78,7 @@ pub struct Config {
     pub terrain: Option<crate::terrain::Config>,
     #[serde(default)]
     pub battle: Option<BattleConfig>,
-    /// Opt-in measured CP201 capacity1/2/1/1, power1, design fuse6 seconds.
+    /// Opt-in measured CP201 capacity1/2/1/1, power1, design fuse2.9 seconds.
     #[serde(default)]
     pub four_owner_bombs: bool,
     #[serde(default)]
@@ -1119,7 +1119,7 @@ pub fn load(
     model.full_game_fast_timing = rules.c2_c3.utilities;
     model
         .bombs
-        .set_fuse_ms(if rules.c2_c3.utilities { 2900 } else { 6000 });
+        .set_fuse_ms(2900);
     if let Some(layout) = cfg.eight_team_layout {
         model.set_eight_layout(layout)?;
     }
@@ -1252,7 +1252,7 @@ pub(crate) fn fork(
     model.full_game_fast_timing = rules.c2_c3.utilities;
     model
         .bombs
-        .set_fuse_ms(if rules.c2_c3.utilities { 2900 } else { 6000 });
+        .set_fuse_ms(2900);
     model.validate_emit_f3_spawn_203_204()?;
     if model.allow_coop_single_team_start
         && !managed_round

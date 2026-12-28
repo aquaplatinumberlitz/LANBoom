@@ -1,23 +1,128 @@
 # Test-Pyramid Audit & Coverage Snapshot · 27/12/2026
 
+### `ITEM-BOND-TRAP-RUNTIME` full lifecycle `PASS` · `qa1229-trap225-full-lifecycle-r1e` · 29/12/2026
+
+Đã làm xong cả hai bước Codex khuyến nghị:
+1. **Logger wire trực tiếp + hash binary server:** thêm `164 | 168 | 173` vào filter `native_tls_room_s2c` tại `rust/crates/kr-service/src/ingame_tls/room.rs:2003-2029`; thêm `"server_bin"` (`pkg / "bin/boom-server"`) vào `build.json` (`tools/qa/wine.py:258-264`). Rebuild release cả `kr-service` (`627c3d81…`) và `boom-server` (`cc5054bf…`), đóng gói `local/runs/qa1229-trap-fixture-build-r3/trap-forest07-qa-r7c.tar.gz` (`sha256: 1152dbdc…`, giữ nguyên `pack-data` của `r7b`).
+2. **Xác nhận expiry Trap `225` trong `kr-full.exe` (`0x00B9DEF0`, jump table `0x00B9E2EC`):** nhánh Trap `225` (`sel 2 → 0x00B9E009`) chỉ bật cờ `[+0xc4]=1` và tạo sprite dây ngang/dọc (`0xB9EAA0`/`0xB9EB00`), **không gán timer/expiry `[+0x9c]`/`[+0xa0]`** (khác `sel 7 → 0x00B9DFA4` gán `0x3c`/`4`). Do đó Trap `225` không tự hết hạn theo thời gian — tồn tại tới khi bị kích hoạt (`126→168`), phá bởi bom (`B9E310`), hoặc hết ván.
+3. **Lượt Wine full lifecycle sạch `exited 0` — `qa1229-trap225-full-lifecycle-r1e` (`ITEM-BOND-TRAP-RUNTIME`: `PASS`):**
+   - `build.json` pin đủ `client`, `pack`, `companion`, `server_bin` (`cc5054bf…`), `CATALOG PASS 373/8.165`.
+   - R1 (`play196` dòng 144/146): nhặt `124→165` (`x02`), đặt #1 tại `(11,3)` (`139` + `127/sub0 kind=225` + **`S->C 173`** dòng 222-224, `x02→x01`), chặn dup (`dup_139: []`), đặt #2 tại `(11,1)` (`139` + `127/sub0 kind=225` + **`S->C 173`** dòng 229-231, `x01→0`, 2 dây cùng tồn tại `036-B`), `Ctrl` #3 `[]` (`exhausted_ok: true`).
+   - Peer trigger (`055-A`, `056-B`): `pipiz` phá cột 0 kích hoạt bẫy #2 tại `(11,1)` → **`C->S 126`** (374) + **`S->C 168` ×2** (`stream_id` 4 & 8, dòng 375-376) + `HELP!` bong bóng & dây #2 biến mất trên cả 2 màn hình (trong khi dây #1 tại `(11,3)` vẫn còn nguyên).
+   - Return tự nhiên: **`rank175`** (393/396) + **`return180`** (403/404) + `native_tls_room_return_refreshed`.
+   - R2 reset (`play196` dòng 446/449): cả 2 dây & gạch reset sạch, HUD trống (`066-A`), nhặt lại `124→165` và đặt lại `139` + `127/sub0 kind=225` + **`S->C 173`** (470-472, `069-B`).
+   - Relogin sạch qua `self.reopen_pair_clean()` (`relogin_ok: true`, `relogin_lobbies: 2`, `077-A`/`078-B`, audit EOF giữ nghiêm ngặt toàn bộ pha gameplay qua `self._expected_reopen_from`).
+   - *(Ghi chú phạm vi & đánh giá cuối của Codex 29/12/2026: **Verdict cuối: `PASS` cho `ITEM-BOND-TRAP-RUNTIME` / Trap `225`** — cả hai bước đã hoàn tất, không còn blocker runtime. Lưu ý rõ để đối chiếu: `S->C 173` xuất hiện 3 lần trên `stream_id=4` vì `session_packets.rs:2829` chỉ gửi cho peer khác người đặt `stream_id=8`; `S->C 168` xuất hiện đủ 2 lần trên cả `stream_id=4` và `8`; `reopen_pair_clean()` hợp lệ với `_expected_reopen_from` chỉ mở sau khi kết thúc gameplay; `post_trigger_charge` (`[]`) và `vehicle dismount vf+0x180` là ca mở rộng ngoài contract hiện tại; `exit_code=0` được ghi ở log `bg-run`, không lưu trường riêng trong `qa_report.json`; `expected.unresolved` trong JSON raw giữ nhãn tĩnh mặc định cũ của harness.)*
+4. **Chạy lại trên gói client VI mới nhất (`qa1226-qol-pack`, 26/12/2026) — `qa1229-trap225-full-lifecycle-r1f` (`exited 0`, `ITEM-BOND-TRAP-RUNTIME`: `PASS`):**
+   - Fixture mới `local/runs/qa-fixtures/qa1229-trap225-full-lifecycle-qolpack-r1.json` trỏ `player` sang `local/runs/qa1226-qol-pack/LANBoom-Linux.tar.gz` (`client: f70e2549…`, `pack: f0ba676e…`, `server_bin: cc5054bf…`, thanh đáy đúng bản mới chỉ còn **`ĐẬP TRỨNG | BONG BÓNG`** tại `077-A-bond-trap-relogin-lobby.png`).
+   - Đạt đủ toàn bộ check giống `r1e`: `place1_ok=true`, `dup_blocked=true`, `charge2_ok=true`, `exhausted_ok=true`, `s2c_173_r1_count=2`, `trigger_126_ok=true`, `s2c_168_count=2` (`stream_id` 4 & 8), `r1_settled_175=true`, `r1_return_180=true`, `r2_started_196=true`, `r2_pickup_124=true`, `r2_place_139=true`, `r2_place_225=true`, `r2_s2c_173_count=1`, `relogin_ok=true` (`relogin_lobbies=2`).
+
+### Trap `225` root cause resolved (`kr-full.exe` RE + Wine charge exhaustion PROVEN) · `qa1229-trap225-*` · 29/12/2026
+
+Đã tìm ra đúng nguyên nhân gốc khiến ~30 lượt probe Trap `225` trước (`qa1233`, `qa1237`, `qa1251–1253`, và `qa1229-trap225-left-stay-r1d`) không phát `C->S 139` lần 2 — **không phải cooldown hay giới hạn 1 bẫy**:
+
+- **Disassembly `kr-full.exe` (`0x00B4C5E0..0x00B4C6C6` + `0x00EA1300`):** `Trap 225` (bẫy dây căng / tripwire) kiểm cờ `arg2` (`1190d4f`) và bắt buộc ô đặt phải kẹp giữa **2 tường cứng không phá được (`kind == 1`)** đối diện nhau (`(row-1, col) & (row+1, col)` hoặc `(row, col-1) & (row, col+1)`). Nếu không thỏa, `B4C1F0` trả `0` ngay tại `0x00B4C6C6` và không phát `139`.
+- **3 lượt Wine `Forest07` (`trap-forest07-qa-r7b.tar.gz`) đối chứng sạch:**
+  1. `qa1229-trap225-left-stay-r1d` — `BanBe01` đặt #1 ở `(11, 1)` (`(10,1)=1 & (12,1)=1`), bước `Left` ra `(11, 0)` (không có 2 tường đối diện): `pipiz` thấy rõ dây xanh trên `(11, 1)` (`027-A-bond-trap-peer-step-off.png`), nhưng `Ctrl` #2 ở `(11, 0)` bị từ chối (`028-B-bond-trap-use2.png`).
+  2. `qa1229-trap225-two-anchor-r1` — đặt 1 bom phá `(11, 2)`, đứng tại `(11, 2)` (kẹp giữa gạch **phá được** `(10,2)=2 & (12,2)=2`): `Ctrl` #1 bị từ chối (`027-B`); bước `Left` về `(11, 1)` (tường cứng `kind==1`): `Ctrl` #2 lập tức phát `139` + `127/sub0 kind=225`, HUD `x02 → x01` (`032-B`).
+  3. **`qa1229-trap225-solid-pair-r1` (`exited 0`, raw checks `{'place1_ok': True, 'dup_blocked': True, 'charge2_ok': True, 'exhausted_ok': True}`):** phá 2 bom mở `(11, 3)` (tường cứng `(10,3)=1 & (12,3)=1`):
+     - Đặt #1 tại `(11, 3)`: `139` + `127/sub0 kind=225`, HUD `x02 → x01` (`031-B`).
+     - Chặn trùng lặp: `dup_139: []`.
+     - Hiển thị phía peer (`S->C 173`): `pipiz` thấy rõ dây xanh tại `(11, 3)` (`035-A-bond-trap-peer-step-off.png`).
+     - Đặt #2 tại `(11, 1)` (tường cứng `(10,1)=1 & (12,1)=1`): **`139` + `127/sub0 kind=225`**, HUD **`x01 → 0`**, **2 bẫy dây xanh cùng tồn tại** (`036-B-bond-trap-use2.png`).
+     - Nhấn `Ctrl` #3: `events: []` (**0 gói**, cạn charge sạch, `037-B-bond-trap-use3_empty.png`).
+     - *(Lưu ý trung thực: dòng log của `run_qa.py` lượt đó còn dùng chuỗi chung `"Bond ... 126 trigger..."` từ `tools/qa/wine.py:3092`; đã sửa lại để trả `BLOCKED` cho self-probe Trap `225`.)*
+- **Cơ sở mã nguồn & runner:**
+  - `tools/qa/wine.py`: trigger detection siết chặt chỉ nhận `C->S 126` / `S->C 168` (loại false positive `127/17`, `170/17`); `dismiss_tutorial_overlay` chuyển sang opt-in (tránh kéo trễ pickup `Forest07` như `r1b/r1c`); sửa thông điệp trả về riêng cho Trap `225` self-probe.
+  - `rust/crates/kr-service/src/pickups.rs`: thêm unit test `trap_group11_charge_decrements_refunds_on_occupied_cell_and_resets` (`pickups::` **9/9 PASS**).
+- **Trạng thái trung thực:**
+  - **`qa1229-trap225-peer-trigger-r1` (`Forest07`, `trap-forest07-qa-r7b.tar.gz`) — CHỨNG MINH peer trigger thật `C->S 126` + hiệu ứng bong bóng `HELP!` + tiêu thụ dây bẫy trên cả 2 màn hình:**
+    - `BanBe01` đặt bẫy tại `(11, 1)` (`139` + `127/sub0 kind=225`, HUD `x02 → x01`) rồi né an toàn xuống `(12, 0)`.
+    - `pipiz` phá sạch cột 0 bằng 6 bom an toàn (bumper alignment, né ≥ 2 ô/chéo, không tự sát), nhặt thêm `Lucci 70` tại `(6, 0)` và `Bond 224` tại `(7, 0)`.
+    - Tại `042-A-bond-trap-route-up.png` (timer `02:14`), `pipiz` đứng tại `(11, 0)` đối diện dây bẫy xanh `(11, 1)`, không có bom nào trên sân.
+    - Bước `Right` vào `(11, 1)` → **`rust-events.jsonl:296`: `native_tls_room_request opcode=126`**, `297`: `127/sub17`, `298`: `life170-17`.
+    - `044-A-bond-trap-triggered.png` (timer `02:13`, góc nhìn `pipiz`) và `045-B-bond-trap-peer-triggered.png` (góc nhìn `BanBe01`): **`pipiz` bị nhốt trong bong bóng nước `HELP!` đúng tại `(11, 1)` và sợi dây bẫy xanh đã biến mất** trên cả 2 máy.
+    - *(Ghi chú trung thực: `rust-events.jsonl` không có dòng `native_tls_room_s2c` cho `168`/`173` vì filter log tại `rust/crates/kr-service/src/ingame_tls/room.rs:2010-2026` chưa liệt kê opcode `168` và `173`; việc giao/render đã được chứng minh trực quan trên cả 2 máy.)*
+  - *(Lịch sử — đã được thay thế bởi `qa1229-trap225-full-lifecycle-r1e` `PASS` ở trên)* **Phản biện vòng 1 với Codex (`codex exec --sandbox read-only --ephemeral`, 29/12/2026) — khi đó `PASS-SCOPED` cho `ITEM-BOND-TRAP-RUNTIME`:**
+    - Đã xác nhận trên đĩa: `sub_B4C1F0` (`0xB4C5E0..0xB4C6C6`, caller `0x1190D4F`) kiểm cặp tường đối diện qua `EA1300` (`CaJJ_Forest07.rules.json` khớp `(10,1)/(12,1)` & `(10,3)/(12,3)` = `kind=1`, `(10,2)/(12,2)` = `kind=2`), cả 4 lượt Wine `qa1229-trap225-*` đều nhất quán, và `pickups.rs` unit test **9/9 PASS**.
+    - **Caveat ghi rõ (không nâng full `PASS`):**
+      1. `qa1229-trap225-solid-pair-r1/qa_report.json` & `qa_summary.md` giữ nguyên raw lịch sử trước khi sửa `wine.py:3092` (vẫn in chuỗi `"Bond ... purple slow debuff..."` cũ — **không dùng làm oracle**, chỉ dùng `bond-trap-observation.json`, `rust-events.jsonl` và ảnh).
+      2. `rust/crates/kr-service/src/ingame_tls/room.rs:2010-2026` chưa liệt kê `168`/`173` trong filter log `native_tls_room_s2c`, nên `rust-events.jsonl` không có wire line trực tiếp cho `168`/`173` (mới có `126`, `127/17`, `life170-17` và ảnh 2 màn hình). Đã sửa chuỗi thông điệp `wine.py:3094` cho khớp.
+      3. Phân tích `"kind==1"` của `EA1300` được xác nhận bằng Wine differential + `Forest07.rules.json` (chưa decompile riêng thân `ed1350`); nhận định `"giải thích cả ~30 lượt cũ"` chưa replay từng lượt lịch sử.
+      4. Chưa đo live Wine: **round-2 reset/relogin** riêng sau Trap `225`, **expiry**, **charge #2 sau trigger**, và **vehicle dismount (`vf+0x180`)**. `build.json` của các run mới pin client/pack hash, chưa pin server archive hash.
+    - **Bước tối thiểu nếu muốn nâng `PASS-SCOPED` → full `PASS`:** thêm `168` và `173` vào filter log `room.rs`, rebuild, rồi chạy **1** lượt Wine có round 2/reset/relogin (+ expiry; vehicle dismount tách ca riêng nếu nằm trong contract).
+
 Đã chuẩn hóa quy trình QA theo mô hình 5 tầng (`tools/qa/pyramid.py`, `tools/qa/pvp_smoke.py`, `tools/test_qa_pyramid.py`, xem [README.md](README.md)) **không thay đổi bất kỳ verdict lịch sử hay mẫu số `207` nào**. Evidence đã lưu tại `local/runs/qa1227-pyramid-baseline/` (`manifest.json`, `pyramid_coverage.json`, `map_preflight.json`, `summary.md`, `sample_user_live_smoke_eval.json`).
 
-- **Strict verdict (tách `PASS-SCOPED` khỏi `PASS`):** `PASS=203`, `PASS-SCOPED=3` (`GE-BUG-005`, `ITEM-FUEL-RUNTIME`, `ITEM-NITRO-RUNTIME`), `FAIL=0`, `BLOCKED=1` (`ITEM-BOND-TRAP-RUNTIME`), `NOT TESTED=0`, `FLAKY=0`.
+- **Strict verdict (cập nhật 29/12/2026 sau `qa1229-trap225-full-lifecycle-r1e`):** `PASS=204` (+`ITEM-BOND-TRAP-RUNTIME`), `PASS-SCOPED=3` (`GE-BUG-005`, `ITEM-FUEL-RUNTIME`, `ITEM-NITRO-RUNTIME`), `FAIL=0`, `BLOCKED=0`, `NOT TESTED=0`, `FLAKY=0`. *(Snapshot lịch sử `qa1227-pyramid-baseline` ngày 27/12/2026 ghi `PASS=203, BLOCKED=1` trước khi đóng `ITEM-BOND-TRAP-RUNTIME`.)*
 - **Coverage theo tầng (207 ID đăng ký, cộng `fast` Rust suite và build gate `PVP-SMOKE-1V1`):** `integration=7`, `smoke=4 (+ PVP-SMOKE-1V1)`, `targeted=187`, `nightly=9`; `rust_linked=46`.
 - **Độ mạnh oracle:** `full_lifecycle_visual=17`, `client_visible_partial=19`, `packet_and_db=38`, `data_or_packet_only=133` (**171/207 ID** hiện chưa yêu cầu visual/client oracle trực tiếp — ghi rõ trong `pyramid_coverage.json`).
 - **Golden map preflight (`ok=true`):**
   - `Patrit14`: **138 total = 26 pushable (`Tile04_Box/Box03`) + 112 immutable (`Box00:14, Box01:82, Box02:16`)** — khớp Namu Wiki `/home/admin/boom/kr-namu-wiki/text/패트릿_14.txt`.
   - `Xmas06`: `gold_only_drops=true` (`Lucci*`), `pack_items_separated=true` — đúng gốc KR-00967, không phải bug.
-  - YouTube `https://www.youtube.com/watch?v=LwPjLWUm_g8`: chỉ ghi nhận observational golden cho flow/visual 1v1 no-shop.
+  - Bộ visual golden external-video mới: [`docs/evidence/content/online-pvp-visual-golden.json`](../evidence/content/online-pvp-visual-golden.json), gồm `LwPjLWUm_g8` (1v1 no-shop Village) và `kBLnuerQ6EQ` (4 người Patrit). Cả hai chỉ là observational golden cho client-visible flow, không phải wire/DB authority.
 - **Thử nhanh `PVP-SMOKE-1V1` trên `user-live-20261227-154159`:** bắt đúng `zero_packet_errors=false` (`packet_errors=1`, Dart `report122` trước `a929bc1f`) và `lucci_rate_300_sent=false` (trước `67d31186`).
 
-# Scoped closure decision · `ITEM-BOND-TRAP-RUNTIME` · 27/12/2026
+### Fuse baseline normalization · 27/12/2026
 
-Theo quyết định QA đã duyệt, đóng ca ở phạm vi hành vi đã có bằng chứng runtime:
+Đã rà lại các đường runtime và profile battle: fuse active hiện thống nhất **2.9 s / 2900 ms** ở Ledger mặc định, `room_io` load/fork, blast scheduling và profile Python/JSON bốn/tám slot. Các test admission trước đây dùng mốc `deadline-2s`/`deadline-5s` đã đổi sang mốc 200/500 ms phù hợp cửa sổ motion 400 ms; các test bombs liên quan **14/14 PASS**. Smoke Python cho profile bốn slot **7/7 PASS**, bundle helper **7/7 PASS**. Những tài liệu lịch sử còn nhắc `6s` không phải cấu hình runtime hiện hành.
+
+### Trap post-trigger charge probes · `qa1250`–`qa1253` · 28/12/2026
+
+Đã chạy lại bằng Wine thật trên archive KR `trap-forest07-qa-r5.tar.gz`, fixture peer-route đã từng chứng minh trigger đúng phía. `qa1250` loại vì dùng self-probe r4 khiến người đặt tự chết; ba probe sau dùng peer route hợp lệ và đều ghi được `139` + `127/sub0 kind=225`, peer `127/subtype=17` + `170/subtype=17`, `HELP!` và HUD Trap còn `x01`. Sau khi peer kích hoạt, Ctrl lần hai không phát `139` trong cả ba điều kiện: đi `Left` (`qa1251`), đi `Down` (`qa1252`), hoặc chờ 5 giây rồi đứng nguyên ô (`qa1253`). Raw observations:
+
+- `local/runs/qa1251-trap-post-trigger-r1/ITEM-BOND-TRAP-RUNTIME/1/bond-trap-observation.json`
+- `local/runs/qa1252-trap-post-trigger-down-r1/ITEM-BOND-TRAP-RUNTIME/1/bond-trap-observation.json`
+- `local/runs/qa1253-trap-post-wait-r1/ITEM-BOND-TRAP-RUNTIME/1/bond-trap-observation.json`
+
+Kết luận hiện tại: không còn route di chuyển bounded hợp lệ nào trong topology Forest07 này chứng minh được `x01→0`; đây là blocker native client/fixture state, không phải bằng chứng server không trừ charge. Giữ `ITEM-BOND-TRAP-RUNTIME` **BLOCKED** và không lặp lại cùng topology nếu chưa có capture KR hoặc fixture có ô Trap thứ hai được client chấp nhận.
+
+### Forest12 item-map harness repair · `qa1260` · 28/12/2026
+
+Đã sửa runner để fixture item có thể ghim map Forest12/Forest24 qua `item_map_index`, đồng thời chờ `native_tls_room_map_selected` sau chính lần bấm chọn map thay vì dùng event Forest07 cũ. Unit runner đạt **83/83 PASS**. Probe Forest12 `qa1260-trap-forest12-mapfix-r4` đã vào đúng trận/map và catalog đạt `373/8.165`, nhưng fixture không quan sát được pickup opcode `124`; raw `pickup-bond-trap-missing.json` giữ nguyên. Đây là blocker placement của fixture Forest12, chưa phải bằng chứng charge/effect; `ITEM-BOND-TRAP-RUNTIME` vẫn **BLOCKED**.
+
+Các route bounded tiếp theo `qa1261-trap-forest12-route-r1b`–`r11` (đã thử đường vòng từ spawn B, click vùng overlay, Escape/Return, đúng chuỗi phím tutorial và giữ phím hướng/Ctrl 500 ms) vẫn không phát `124`. Ảnh trận cho thấy overlay tutorial native còn chặn input; không dùng các lượt này để kết luận gameplay và không retry thêm nếu chưa có recipe dismiss/đường pickup KR xác nhận.
+
+`qa1262-trap-forest12-warmup-r1` đã thêm warmup match trong cùng prefix trước trận item, nhưng sau warmup vẫn không có pickup `124`. Đây là bằng chứng bổ sung rằng tutorial state không được giải phóng chỉ bằng trận warmup; raw run giữ nguyên, verdict vẫn BLOCKED.
+
+`qa1262-trap-forest12-warmup-r2` thử thêm `xdo key` hoàn chỉnh cho `space`, `ctrl` và `Return` trước chuỗi input; kết quả vẫn không có `124`. Forest12 tutorial overlay là blocker riêng theo map, chưa có recipe native để acknowledge.
+
+Đối chiếu `Forest12.rules.json` xác nhận fixture có placement Trap đúng tại `(6,3)` và không có cờ tutorial trong server rules; overlay đến từ client KR theo map/first-match state, không phải server policy. Vì vậy không sửa pack-data để che lỗi client và giữ nguyên BLOCKED.
+
+Đã kiểm tra schema fixture DB và mã nguồn account: không có cờ persisted `tutorial/guide-seen` để seed trạng thái acknowledge. Blocker không thể giải quyết bằng thay đổi DB hợp lệ trong scope QA hiện tại.
+
+Static client asset audit xác nhận overlay là `FxStage/Game/UserGuide` (1P) / `FxStage/Game/UserGuide2P` (2P), thuộc nhóm in-match tutorial popup; đây là UI client-native, không phải packet placement hoặc server map rule. Evidence source: `tools/l10n_v5_sprites.py:5094-5098`, cùng các hàm asset ở `993-1048`.
+
+### Bond/Trap charge follow-up · `qa1237-bond-trap-no-dup-up-r1` · 27/12/2026
+
+Đã thử lại `ITEM-BOND-TRAP-RUNTIME` trên cùng bundle/map Forest07 với hướng `Up` (ô mở phía trên), bỏ probe Ctrl trùng để tránh tự kích hoạt bẫy. Catalog PASS (`373` map, `8,165` stock); đặt lần đầu vẫn phát `139` + `127/sub0 kind=225`, duplicate bị chặn. Client không phát `139` lần hai (`charge2_ok=false`) dù ảnh cho thấy đã rời ô ban đầu (`web_*_111_off=58`); các lần Ctrl sau không có placement. Chưa đủ bằng chứng cho `x01→0` hoặc reset/relogin. Giữ verdict **BLOCKED**, không sửa server theo suy đoán. Raw tại `local/runs/qa1237-bond-trap-no-dup-up-r1/`.
+
+### Bond/Trap lifecycle probe · `qa1240-bond-trap-post-trigger-r2` · 27/12/2026
+
+Đã bổ sung probe theo đúng thứ tự native: peer đi qua Trap (`126`, `168`, `HELP!`, `170`) rồi chủ sở hữu thử Ctrl lại sau khi bẫy được kích hoạt và ô cũ được giải phóng. Kết quả vẫn không có `139` lần hai. Ảnh cho thấy chủ sở hữu bị bắt ở mép trái của fixture (`028-B-bond-trap-post-trigger-right.png`), tức topology hiện tại đặt Trap vào hướng thoát của chính người đặt; đây là lỗi fixture route, không phải bằng chứng server trừ charge sai. Không nâng verdict; raw tại `local/runs/qa1240-bond-trap-post-trigger-r2/`. Runner giữ các tùy chọn route mới ở chế độ opt-in.
+
+### Patrit14 movable-box authority capture · `qa1227-patrit14-push-capture-r4` · 27/12/2026
+
+Golden preflight xác nhận Patrit14 có 138 block, gồm 26 `Tile04_Box/Box03` movable và 112 immutable, khớp Namu Wiki. Đã dựng lane hai client cô lập từ CA KR 00967, có identity/capture harness và lưu log tại `local/runs/qa1227-patrit14-push-capture-r4/`. Runner dừng trước login/gameplay vì `kr-admin migrate` từ chối DB bind `/tmp` là không private; vì vậy chưa có packet push, rollback hay peer visual. Verdict **BLOCKED**, không gán `op109/op142` cho KR. Evidence: [`patrit14-push-capture.json`](../evidence/content/patrit14-push-capture.json). Bước tiếp theo là sửa đường dẫn DB private của harness rồi chạy đúng một lượt bounded push capture.
+
+### Bond/Trap charge follow-up · `qa1233-bond-trap-charge-left-r1` · 27/12/2026
+
+Đã chạy lại `ITEM-BOND-TRAP-RUNTIME` bằng bundle `trap-forest07-qa-r7b.tar.gz`, fixture Trap `225` pin cùng map Forest07, trong namespace Wine cô lập. Catalog vẫn PASS (`373` map, `8,165` stock); lần đặt đầu phát `139` + `127/sub0 kind=225`, lần lặp bị chặn đúng. Đã đổi hướng second move từ `Up` sang `Left` theo layout cell mở lân cận, nhưng client vẫn không phát placement thứ hai (`charge2_ok=false`), trong khi `exhausted_ok=true`. Ảnh `028/029` và `bond-trap-observation.json` giữ raw tại `local/runs/qa1233-bond-trap-charge-left-r1/`. Verdict tiếp tục **BLOCKED**: bằng chứng mới cho thấy fixture/client không cho đặt charge thứ hai ở route này; không sửa server hoặc suy thành FAIL gameplay. Không retry thêm cùng topology nếu chưa có fixture KR xác nhận ô Trap thứ hai reachable.
+
+### Trap open-terrain candidate rejected · `qa1234-bond-trap-open-terrain-r3` · 27/12/2026
+
+Đã thử một lần fixture terrain mở `trap-open-generated-r3` để tìm ô Trap thứ hai reachable. Catalog PASS nhưng server fail-closed ngay bước kiểm bundle với `unsupported pinned terrain profile`, trước khi client sẵn sàng; raw `server.stderr` giữ tại `local/runs/qa1234-bond-trap-open-terrain-r3/`. Đây là **FAIL harness/fixture**, không phải lỗi gameplay và không dùng để đổi verdict. Không retry artifact terrain lệch hash; `ITEM-BOND-TRAP-RUNTIME` vẫn BLOCKED do thiếu fixture KR hợp lệ chứng minh `x01→0`/round reset.
+
+### Trap two-cell route probe · `qa1235-bond-trap-two-cell-r1` · 27/12/2026
+
+Đã bổ sung tùy chọn fixture `bond_trap_pre_use_route` vào runner để thử đặt Trap ở ô trống sau khi nhặt item, giữ nguyên terrain KR. Lượt thử đi từ ô nhặt qua `(0,12)` nhưng client phát các report chết/round transition trước khi có `139` Trap; không có `group11_reports`, nên ca được giữ **BLOCKED** ở mức harness route. Không dùng lượt này để kết luận charge hay sửa server. Raw tại `local/runs/qa1235-bond-trap-two-cell-r1/`; runner đã `py_compile` PASS.
+
+# Scoped closure decision · `ITEM-BOND-TRAP-RUNTIME` · 27/12/2026 *(Lịch sử — đã nâng lên `PASS` đầy đủ ngày 29/12/2026 bởi `qa1229-trap225-full-lifecycle-r1e`)*
+
+Theo quyết định QA ngày 27/12/2026 (lúc chưa có `qa1229-trap225-*`), ca từng được giữ `PASS-SCOPED` và ghi nhận follow-up. Toàn bộ các mục follow-up đó (Trap `225` peer trigger `C->S 126 → S->C 168`, charge #2 `x01 → 0`, lần đặt #3 bị từ chối, `S->C 173`, Round 2 reset và relogin) **nay đã được nghiệm thu `PASS`** trên `qa1229-trap225-full-lifecycle-r1e` (xem mục đầu file):
 
 - **Bond: PASS đầy đủ** — placement, duplicate-block, peer visibility, slow, expiry và hết 3 charge (`qa1224-item-bond-pass-r4`).
-- **Trap: PASS-SCOPED** — placement `139` với `127/sub0 kind=225`, duplicate placement bị chặn, peer trigger/effect quan sát được qua `126 → 168`, `HELP!` và chuỗi bomb peer (`qa1228-trap-peer-route-lower-r1`).
-- Phạm vi chưa nghiệm thu: Trap charge thứ hai `x01 → 0`, lần đặt thứ ba bị từ chối và round reset/relogin. Các mục này được giữ là follow-up, không quy thành FAIL gameplay.
+- **Trap: PASS đầy đủ** *(cập nhật từ `PASS-SCOPED` 27/12/2026)* — `qa1229-trap225-full-lifecycle-r1e` (`trap-forest07-qa-r7c.tar.gz`) + RE `kr-full.exe` (`0xB9E009` không có timer expiry). *(Đính chính lịch sử `qa1228-trap-peer-route-lower-r1`: lượt cũ 27/12 có **0 hit `opcode 126`/`168`** và không được dùng làm oracle.)*
 
 Archive thử mở terrain đã bị loại: server fail-closed `unsupported pinned terrain profile` vì lệch hash terrain KR. Không dùng artifact đó để suy PASS. `py_compile`, runner unit `82/82`, docs checker và diff check vẫn PASS.
 

@@ -434,7 +434,7 @@ fn default_room_and_unselected_override_keep_legacy_packets_and_reject_f2() {
         normal.startup[1]
             .iter()
             .map(|(op, _)| *op)
-            .eq([87, 582, 121, 197, 196, 153])
+            .eq([87, 582, 121, 198, 196, 153])
     );
 }
 

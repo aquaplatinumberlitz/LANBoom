@@ -152,7 +152,7 @@ def scenario():
  clients[7].close();del clients[7:]
  for target in clients:
   assert c.read_fields(target.receive(107)[1],[1,4,1])==[7,8,0];target.receive(110)
- time.sleep(6.5);quiet();note('eight_pending_H_EOF_fences_timer_no_rank_or_unproven180')
+ time.sleep(3.4);quiet();note('eight_pending_H_EOF_fences_2900ms_timer_no_rank_or_unproven180')
 try:scenario()
 except BaseException as exc:error=repr(exc);raise
 finally:

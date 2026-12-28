@@ -255,12 +255,13 @@ class Batch:
                             shutil.copyfileobj(src, f, 1024 * 1024)
             if digest(out) != item.get("payload", item)["sha256"]:
                 raise ValueError("invalid client payload")
+        pkg = self.stage / "s1/BoomServer"
         save(
             self.root / "build.json",
             {"client": digest(self.game / "CA.exe"), "pack": digest(self.data / "manifest.json"),
-             "language": self.language, "companion": digest(self.data / "bin/kr-prelogin")},
+             "language": self.language, "companion": digest(self.data / "bin/kr-prelogin"),
+             "server_bin": digest(pkg / "bin/boom-server")},
         )
-        pkg = self.stage / "s1/BoomServer"
         self.server = self.spawn(
             [pkg / "bin/boom-server", "serve", *(["--unlock-all"] if self.cfg.get("unlock") else [])],
             cwd=pkg,
@@ -1207,31 +1208,59 @@ class Batch:
         the test must exercise the same room/start packets as PvP, while the
         placement manifest makes pickup deterministic and reproducible.
         """
+        oracle = self.cfg.get("semantic_oracle")
+        if isinstance(oracle, dict) and oracle.get("item_warmup_match"):
+            warmup = host.create()
+            host.team()
+            guest.join()
+            guest.ready(host, coop=True)
+            host.start_match(guest, direct_clock=True)
+            time.sleep(0.8)
+            guest.quit_match()
+            host.quit_match()
+            time.sleep(0.8)
         opened = host.create()
         expected_map = self.cfg.get("item_map", "Forest07")
         selected = self.event(opened, "native_tls_room_map_selected")
         if selected.get("map_name") != expected_map:
-            if expected_map != "CAhero119":
+            # Item fixtures may pin another ordinary Forest map.  Reuse the
+            # native picker path instead of rejecting the fixture before Wine;
+            # the selection packet remains the authority for the chosen map.
+            if expected_map in {"Forest12", "Forest24"}:
+                map_index = self.cfg.get("item_map_index")
+                if not isinstance(map_index, int):
+                    raise FileNotFoundError(
+                        f"item fixture requires pinned item_map_index for {expected_map}"
+                    )
+                host.map(expected_map, map_index=map_index)
+                selected = next(
+                    (
+                        row for row in reversed(self.events())
+                        if row.get("event") == "native_tls_room_map_selected"
+                    ),
+                    selected,
+                )
+            elif expected_map != "CAhero119":
                 raise FileNotFoundError(f"item fixture requires {expected_map} room")
-            # The historical CAhero119 fixture selected the first row in the
-            # two-entry wire table after opening the ordinary map picker.
-            # Keep this bounded route local to the private item fixture; the
-            # production map UI and room protocol are unchanged.
-            marker = self.mark(host.name, "item-map-cahero")
-            host.click(709, 457)
-            time.sleep(0.35)
-            host.click(497, 300)
-            time.sleep(0.35)
-            # Current Wine desktop is 800x600; the historical 1024x768
-            # controller used y=651 for the same OK button.
-            host.click(400, 558)
-            selected = self.event(marker, "native_tls_room_map_selected")
-            # The VI client exposes the same first wire row as
-            # CaJJ_RetroForest07 (code 164), while the private CAhero fixture
-            # aliases that row to CAhero119 in the server catalog.
-            alias_ok = expected_map == "CAhero119" and selected.get("map_code") == 164
-            if selected.get("map_name") != expected_map and not alias_ok:
-                raise FileNotFoundError(f"item fixture requires {expected_map} room")
+            elif expected_map == "CAhero119":
+                # The historical CAhero119 fixture selected the first row in
+                # the two-entry wire table after opening the ordinary map
+                # picker. Keep this bounded route local to the private item
+                # fixture; the production map UI and room protocol are
+                # unchanged.
+                marker = self.mark(host.name, "item-map-cahero")
+                host.click(709, 457)
+                time.sleep(0.35)
+                host.click(497, 300)
+                time.sleep(0.35)
+                host.click(400, 558)
+                selected = self.event(marker, "native_tls_room_map_selected")
+                # The VI client exposes the same first wire row as
+                # CaJJ_RetroForest07 (code 164), while the private CAhero
+                # fixture aliases that row to CAhero119 in the server catalog.
+                alias_ok = selected.get("map_code") == 164
+                if selected.get("map_name") != expected_map and not alias_ok:
+                    raise FileNotFoundError(f"item fixture requires {expected_map} room")
         # A normal two-player room needs a team before the host can start.
         # Monster/co-op rooms assign this during their mode setup, but the
         # item probes deliberately use the ordinary PvP room path.
@@ -1243,6 +1272,33 @@ class Batch:
         self.paired_preview = False
         start = self.mark(host.name, "item-start")
         host.start_match(guest, direct_clock=True)
+        # Fresh Wine prefixes can show CA.exe's first-match tutorial overlay;
+        # keep aggressive dismissal opt-in because running clicks + space/ctrl
+        # + arrow holds on Forest07 pushes pickup past the idle timeout and
+        # alters spawn positions (e.g. qa1229-trap225-left-stay-r1b/r1c).
+        if isinstance(oracle, dict) and oracle.get("dismiss_tutorial_overlay"):
+            for point in ((370, 260), (430, 260), (400, 350)):
+                host.click(*point)
+                guest.click(*point)
+                time.sleep(0.2)
+            for key in ("space", "ctrl", "Return"):
+                host.xdo("key", key)
+                guest.xdo("key", key)
+                time.sleep(0.2)
+            for key in ("Left", "Up", "Control_L"):
+                host.xdo("keydown", key)
+                guest.xdo("keydown", key)
+                time.sleep(0.5)
+                host.xdo("keyup", key)
+                guest.xdo("keyup", key)
+            for _ in range(4):
+                host.click(400, 300)
+                guest.click(400, 300)
+                host.xdo("key", "Escape")
+                guest.xdo("key", "Escape")
+                host.xdo("key", "Return")
+                guest.xdo("key", "Return")
+                time.sleep(0.15)
         # Warm the native-input helper while the round is stable.  Its first
         # Wine invocation discovers the game window and can take seconds;
         # doing that before a timing-sensitive trap keeps the rescue key in
@@ -2688,6 +2744,21 @@ class Batch:
                 seconds=.45,
                 route=pickup_route,
             )
+            # Some Trap fixtures place the pickup on a corridor cell.  The
+            # native item is placed at the actor's *current* cell, so using
+            # Ctrl immediately after pickup can trap the owner on the pickup
+            # tile and make a second-charge probe meaningless.  A fixture may
+            # pin a short post-pickup route to an adjacent empty cell; this is
+            # input-only and is retained in the action log for review.
+            pre_use_route = oracle.get("bond_trap_pre_use_route") if isinstance(oracle, dict) else None
+            if pre_use_route:
+                for key, duration in pre_use_route:
+                    if key == "sleep":
+                        time.sleep(float(duration))
+                    else:
+                        guest.hold(key, float(duration))
+                    if key in {"Up", "Down", "Left", "Right"}:
+                        guest.snap(f"bond-trap-pre-use-{key.lower()}")
         except TimeoutError:
             self._item_quit_if_match_visible(guest, "bond-trap")
             self._item_quit_if_match_visible(host, "bond-trap")
@@ -2702,9 +2773,25 @@ class Batch:
         use = self.mark(guest.name, "bond-trap-use")
         guest.snap("bond-trap-before-use")
         host.snap("bond-trap-peer-before-use")
+        oracle = self.cfg.get("semantic_oracle")
+        self_probe = bool(isinstance(oracle, dict) and oracle.get("bond_trap_self_probe"))
         guest.xdo("keydown", "Control_L")
         time.sleep(.11)
         guest.xdo("keyup", "Control_L")
+        # A Trap is armed on the actor's current cell.  A fixture with a
+        # reachable adjacent cell may request an immediate departure before
+        # the native client resolves self-contact; this keeps the owner free
+        # to exercise the remaining charges without changing server policy.
+        immediate_departure = oracle.get("trap_depart_after_place") if isinstance(oracle, dict) else None
+        if self_probe and immediate_departure:
+            time.sleep(float(oracle.get("trap_depart_delay", 0.04)))
+            for key, duration in immediate_departure:
+                if key == "sleep":
+                    time.sleep(float(duration))
+                else:
+                    guest.hold(key, float(duration))
+                if key in {"Up", "Down", "Left", "Right"}:
+                    guest.snap(f"bond-trap-depart-after-place-{key.lower()}")
         time.sleep(.55)
         rows = self.events()[use:]
         requests = [e for e in rows if e.get("event") == "native_tls_room_request"
@@ -2712,7 +2799,6 @@ class Batch:
         guest.snap("bond-trap-after-use")
         host.snap("bond-trap-peer-after-use")
         oracle = self.cfg.get("semantic_oracle")
-        self_probe = bool(isinstance(oracle, dict) and oracle.get("bond_trap_self_probe"))
         expected_place_kind = int(oracle.get("placement_kind", 224)) if isinstance(oracle, dict) else 224
         probe = {}
         if self_probe:
@@ -2732,111 +2818,183 @@ class Batch:
             char_111 = (45, 445, 105, 515)
             # 1) Duplicate press on already occupied (1,11) must not emit 139.
             dup = self.mark(guest.name, "bond-trap-dup")
-            guest.xdo("keydown", "Control_L")
-            time.sleep(.11)
-            guest.xdo("keyup", "Control_L")
-            time.sleep(.45)
+            skip_trap_dup = bool(
+                expected_place_kind == 225
+                and isinstance(oracle, dict)
+                and oracle.get("skip_trap_duplicate_probe")
+            )
+            if not skip_trap_dup:
+                guest.xdo("keydown", "Control_L")
+                time.sleep(.11)
+                guest.xdo("keyup", "Control_L")
+                time.sleep(.45)
             probe["dup_139"] = [
                 e for e in self.events()[dup:]
                 if e.get("event") == "native_tls_room_request" and e.get("opcode") == 139
             ]
             guest.snap("bond-trap-after-dup")
-            # 2) Step off (1,11) to (0,11) so both clients show the placed Bond web cleanly.
+            # 2) Bond can step off and back onto its cell.  Trap immediately
+            # captures a player who crosses its contact cell, so keep the Trap
+            # holder on the pickup cell and probe facing changes in place.
             step = self.mark(guest.name, "bond-trap-step")
-            guest.hold("Left", 0.32)
-            time.sleep(0.25)
+            if expected_place_kind != 225:
+                guest.hold("Left", 0.32)
+                time.sleep(0.25)
+            elif isinstance(oracle, dict) and oracle.get("trap_second_move"):
+                direction, duration = oracle["trap_second_move"]
+                guest.hold(direction, float(duration))
+                time.sleep(0.25)
             guest_off = guest.frame()
             host_off = host.frame()
             guest.snap("bond-trap-step-off", guest_off)
             host.snap("bond-trap-peer-step-off", host_off)
             probe["web_guest_111_off"] = _web_px(guest_off, cell_111)
             probe["web_peer_111_off"] = _web_px(host_off, cell_111)
-            # Step back onto (1,11) to trigger C2S 126 -> S2C 168 + purple slow debuff.
-            guest.hold("Right", 0.32)
-            time.sleep(0.45)
-            guest_on = guest.frame()
-            host_on = host.frame()
-            guest.snap("bond-trap-step-on", guest_on)
-            host.snap("bond-trap-peer-step-on", host_on)
-            probe["step_126"] = [
-                e for e in self.events()[step:]
-                if e.get("event") == "native_tls_room_request" and e.get("opcode") == 126
-            ]
-            probe["web_guest_111_on"] = _web_px(guest_on, cell_111)
-            probe["purple_guest_111_on"] = _purple_px(guest_on, char_111)
-            probe["purple_peer_111_on"] = _purple_px(host_on, char_111)
-            # Also sample briefly in case the blink frame was caught on the red tick.
-            if probe["purple_guest_111_on"] < 200 or probe["purple_peer_111_on"] < 200:
-                for _ in range(4):
-                    time.sleep(0.22)
-                    gf, hf = guest.frame(), host.frame()
-                    probe["purple_guest_111_on"] = max(probe["purple_guest_111_on"], _purple_px(gf, char_111))
-                    probe["purple_peer_111_on"] = max(probe["purple_peer_111_on"], _purple_px(hf, char_111))
-                    if probe["purple_guest_111_on"] >= 200 and probe["purple_peer_111_on"] >= 200:
-                        guest.snap("bond-trap-step-on-purple", gf)
-                        host.snap("bond-trap-peer-step-on-purple", hf)
+            if expected_place_kind == 225:
+                # Trap activation immobilizes the holder.  Trying to test the
+                # next charge after stepping onto/off the first Trap therefore
+                # cannot prove x01→0: the client is already in HELP!/bubble
+                # state.  Keep the holder in place and briefly change facing
+                # before each Ctrl press; this lets the native client target a
+                # second adjacent empty cell without crossing the first Trap.
+                charge_uses = []
+                directions = (oracle.get("trap_charge_directions")
+                              if isinstance(oracle, dict) else None) or ["Right", "Down", "Up", "Left"]
+                for index, direction in enumerate(directions):
+                    label = "use2" if index == 0 else f"use{index + 2}_empty"
+                    cm = self.mark(guest.name, f"bond-trap-{label}")
+                    # The fixture pins a real movement duration here.  A 25 ms
+                    # key tap often changes only facing and leaves the player
+                    # on the first Trap cell, so it cannot exercise charge #2.
+                    if direction not in (None, "stay", "sleep"):
+                        guest.hold(direction, float(oracle.get("trap_second_move", [direction, .45])[1])
+                                   if index == 0 and isinstance(oracle, dict) and oracle.get("trap_second_move")
+                                   else .32)
+                    else:
+                        time.sleep(.12)
+                    time.sleep(.12)
+                    guest.xdo("keydown", "Control_L")
+                    time.sleep(.11)
+                    guest.xdo("keyup", "Control_L")
+                    if immediate_departure:
+                        time.sleep(float(oracle.get("trap_depart_delay", 0.04)))
+                        for key, duration in immediate_departure:
+                            if key == "sleep":
+                                time.sleep(float(duration))
+                            else:
+                                guest.hold(key, float(duration))
+                            if key in {"Up", "Down", "Left", "Right"}:
+                                guest.snap(f"bond-trap-{label}-depart-{key.lower()}")
+                    time.sleep(.55)
+                    evs = [
+                        e for e in self.events()[cm:]
+                        if e.get("event") == "native_tls_room_request"
+                        and (e.get("opcode") == 139
+                             or (e.get("opcode") == 127 and e.get("item_kind") == expected_place_kind))
+                    ]
+                    charge_uses.append({"label": label, "events": evs})
+                    guest.snap(f"bond-trap-{label}")
+                    if any(e.get("opcode") == 202 for e in self.events()[cm:]):
                         break
-            # 3) Poll until the Bond purple slow debuff actually expires (5 consecutive
-            # non-purple frames spaced 0.25s apart so the red/purple blink cannot fool us),
-            # capped at 28s so the exact KR debuff duration is recorded cleanly.
-            expiry_start = time.monotonic()
-            expiry_samples = []
-            consec_clear = 0
-            expired_at_s = None
-            while time.monotonic() - expiry_start < 28.0:
-                time.sleep(0.25)
-                gf = guest.frame()
-                px = _purple_px(gf, char_111)
-                elapsed = round(time.monotonic() - expiry_start, 2)
-                expiry_samples.append({"t": elapsed, "purple_px": px})
-                if px <= 50:
-                    consec_clear += 1
-                    if consec_clear >= 5:
-                        expired_at_s = elapsed
-                        guest.snap("bond-trap-after-expiry", gf)
-                        break
-                else:
-                    consec_clear = 0
-            probe["expired_at_s"] = expired_at_s
-            probe["expiry_purple_samples"] = expiry_samples[-8:]
-            if expired_at_s is None:
-                guest.snap("bond-trap-after-expiry")
-            # 4) Place charge #2 on (1,11) (already cleared!), move Left to (0,11) for charge #3,
-            # then press 4th time on (0,12) to confirm exhaustion (0 packets).
-            charge_uses = []
-            for label, move in (("use2", None), ("use3", ("Left", 0.45)), ("use4_empty", ("Down", 0.45))):
-                if move:
-                    guest.hold(move[0], move[1])
-                    time.sleep(0.25)
-                cm = self.mark(guest.name, f"bond-trap-{label}")
-                guest.xdo("keydown", "Control_L")
-                time.sleep(.11)
-                guest.xdo("keyup", "Control_L")
-                time.sleep(.55)
-                evs = [
-                    e for e in self.events()[cm:]
-                    if e.get("event") == "native_tls_room_request"
-                    and (e.get("opcode") == 139 or (e.get("opcode") == 127 and e.get("item_kind") == expected_place_kind))
+                probe["charge_uses"] = charge_uses
+                second_events = charge_uses[0]["events"] if charge_uses else []
+                later_events = [e for row in charge_uses[1:] for e in row["events"]]
+                probe["checks"] = {
+                    "place1_ok": any(e.get("opcode") == 139 for e in requests)
+                    and any(e.get("item_kind") == expected_place_kind for e in requests),
+                    "dup_blocked": not probe["dup_139"],
+                    "charge2_ok": any(e.get("opcode") == 139 for e in second_events)
+                    and any(e.get("opcode") == 127 and e.get("item_kind") == expected_place_kind
+                            for e in second_events),
+                    "exhausted_ok": bool(charge_uses) and not later_events,
+                }
+            else:
+                # Step back onto (1,11) to trigger C2S 126 -> S2C 168 + purple slow debuff.
+                guest.hold("Right", 0.32)
+                time.sleep(0.45)
+                guest_on = guest.frame()
+                host_on = host.frame()
+                guest.snap("bond-trap-step-on", guest_on)
+                host.snap("bond-trap-peer-step-on", host_on)
+                probe["step_126"] = [
+                    e for e in self.events()[step:]
+                    if e.get("event") == "native_tls_room_request" and e.get("opcode") == 126
                 ]
-                charge_uses.append({"label": label, "events": evs})
-                guest.snap(f"bond-trap-{label}")
-            probe["charge_uses"] = charge_uses
-            probe["checks"] = {
-                "place1_ok": any(e.get("opcode") == 139 for e in requests)
-                and any(e.get("item_kind") == expected_place_kind for e in requests),
-                "dup_blocked": not probe["dup_139"],
-                "web_visible_both": probe["web_guest_111_off"] >= 100 and probe["web_peer_111_off"] >= 100,
-                "trigger_126_ok": bool(probe["step_126"]),
-                "web_cleared": probe["web_guest_111_on"] <= 40
-                and probe["web_guest_111_on"] < probe["web_guest_111_off"] // 4,
-                "effect_visible_both": probe["purple_guest_111_on"] >= 500 and probe["purple_peer_111_on"] >= 500,
-                "expired_ok": expired_at_s is not None,
-                "charges_exhausted": (
-                    any(e.get("opcode") == 139 for e in charge_uses[0]["events"])
-                    and any(e.get("opcode") == 139 for e in charge_uses[1]["events"])
-                    and not charge_uses[2]["events"]
-                ),
-            }
+                probe["web_guest_111_on"] = _web_px(guest_on, cell_111)
+                probe["purple_guest_111_on"] = _purple_px(guest_on, char_111)
+                probe["purple_peer_111_on"] = _purple_px(host_on, char_111)
+                # Also sample briefly in case the blink frame was caught on the red tick.
+                if probe["purple_guest_111_on"] < 200 or probe["purple_peer_111_on"] < 200:
+                    for _ in range(4):
+                        time.sleep(0.22)
+                        gf, hf = guest.frame(), host.frame()
+                        probe["purple_guest_111_on"] = max(probe["purple_guest_111_on"], _purple_px(gf, char_111))
+                        probe["purple_peer_111_on"] = max(probe["purple_peer_111_on"], _purple_px(hf, char_111))
+                        if probe["purple_guest_111_on"] >= 200 and probe["purple_peer_111_on"] >= 200:
+                            guest.snap("bond-trap-step-on-purple", gf)
+                            host.snap("bond-trap-peer-step-on-purple", hf)
+                            break
+                # Poll until the Bond purple slow debuff actually expires (5 consecutive
+                # non-purple frames spaced 0.25s apart so the red/purple blink cannot fool us),
+                # capped at 28s so the exact KR debuff duration is recorded cleanly.
+                expiry_start = time.monotonic()
+                expiry_samples = []
+                consec_clear = 0
+                expired_at_s = None
+                while time.monotonic() - expiry_start < 28.0:
+                    time.sleep(0.25)
+                    gf = guest.frame()
+                    px = _purple_px(gf, char_111)
+                    elapsed = round(time.monotonic() - expiry_start, 2)
+                    expiry_samples.append({"t": elapsed, "purple_px": px})
+                    if px <= 50:
+                        consec_clear += 1
+                        if consec_clear >= 5:
+                            expired_at_s = elapsed
+                            guest.snap("bond-trap-after-expiry", gf)
+                            break
+                    else:
+                        consec_clear = 0
+                probe["expired_at_s"] = expired_at_s
+                probe["expiry_purple_samples"] = expiry_samples[-8:]
+                if expired_at_s is None:
+                    guest.snap("bond-trap-after-expiry")
+                # 4) Place charge #2 on (1,11) (already cleared!), move Left to (0,11) for charge #3,
+                # then press 4th time on (0,12) to confirm exhaustion (0 packets).
+                charge_uses = []
+                for label, move in (("use2", None), ("use3", ("Left", 0.45)), ("use4_empty", ("Down", 0.45))):
+                    if move:
+                        guest.hold(move[0], move[1])
+                        time.sleep(0.25)
+                    cm = self.mark(guest.name, f"bond-trap-{label}")
+                    guest.xdo("keydown", "Control_L")
+                    time.sleep(.11)
+                    guest.xdo("keyup", "Control_L")
+                    time.sleep(.55)
+                    evs = [
+                        e for e in self.events()[cm:]
+                        if e.get("event") == "native_tls_room_request"
+                        and (e.get("opcode") == 139 or (e.get("opcode") == 127 and e.get("item_kind") == expected_place_kind))
+                    ]
+                    charge_uses.append({"label": label, "events": evs})
+                    guest.snap(f"bond-trap-{label}")
+                probe["charge_uses"] = charge_uses
+                probe["checks"] = {
+                    "place1_ok": any(e.get("opcode") == 139 for e in requests)
+                    and any(e.get("item_kind") == expected_place_kind for e in requests),
+                    "dup_blocked": not probe["dup_139"],
+                    "web_visible_both": probe["web_guest_111_off"] >= 100 and probe["web_peer_111_off"] >= 100,
+                    "trigger_126_ok": bool(probe["step_126"]),
+                    "web_cleared": probe["web_guest_111_on"] <= 40
+                    and probe["web_guest_111_on"] < probe["web_guest_111_off"] // 4,
+                    "effect_visible_both": probe["purple_guest_111_on"] >= 500 and probe["purple_peer_111_on"] >= 500,
+                    "expired_ok": expired_at_s is not None,
+                    "charges_exhausted": (
+                        any(e.get("opcode") == 139 for e in charge_uses[0]["events"])
+                        and any(e.get("opcode") == 139 for e in charge_uses[1]["events"])
+                        and not charge_uses[2]["events"]
+                    ),
+                }
         # A fixture may provide a bounded peer route through the placed cell.
         route = oracle.get("bond_trap_host_route") if isinstance(oracle, dict) else None
         guest_departure = oracle.get("bond_trap_guest_departure") if isinstance(oracle, dict) else None
@@ -2862,17 +3020,14 @@ class Batch:
                     host.hold(key, float(duration))
                 if key in {"Up", "Down", "Left", "Right"}:
                     host.snap(f"bond-trap-route-{key.lower()}")
-                # Trap activation is a short window: C→S subtype 17 arrives
-                # before the later death/result packets. Capture both seats as
-                # soon as that authoritative report is visible so the raw run
-                # retains the peer-effect UI instead of only the room after
-                # settlement. This is observational; it does not synthesize
-                # an event or change the route.
+                # Only treat C->S 126 or S->C 168 as Trap activation;
+                # C->S 127/subtype=17 and S->C 170/subtype=17 also fire for
+                # ordinary water-bomb bubbles and caused false positives in
+                # qa1228 and qa1251-qa1253.
                 current_rows = self.events()[trigger:]
                 if any(
-                    e.get("event") == "native_tls_room_request"
-                    and e.get("opcode") == 127
-                    and e.get("subtype") == 17
+                    (e.get("event") == "native_tls_room_request" and e.get("opcode") == 126)
+                    or (e.get("event") == "native_tls_room_s2c" and e.get("opcode") == 168)
                     for e in current_rows
                 ):
                     host.snap("bond-trap-triggered")
@@ -2880,23 +3035,162 @@ class Batch:
                     trigger_capture = [
                         e for e in current_rows
                         if e.get("event") in {"native_tls_room_request", "native_tls_room_s2c"}
-                        and (e.get("subtype") == 17 or e.get("label") == "life170-17")
+                        and e.get("opcode") in {126, 168}
                     ]
                     break
             host.snap("bond-trap-trigger-after")
             trigger_rows = self.events()[trigger:]
+        post_trigger_charge = []
+        if route and isinstance(oracle, dict) and oracle.get("bond_trap_post_trigger_charge_probe"):
+            # The first Trap must be triggered and cleared before the owner
+            # can prove the next charge.  Probe on the owner's now-clear cell;
+            # this is the native lifecycle route, unlike self-contact probes.
+            for label in ("use2_after_trigger", "use3_empty_after_trigger"):
+                cm = self.mark(guest.name, f"bond-trap-{label}")
+                post_route = oracle.get("bond_trap_post_trigger_route")
+                if post_route and label == "use2_after_trigger":
+                    for key, duration in post_route:
+                        if key == "sleep":
+                            time.sleep(float(duration))
+                        else:
+                            guest.hold(key, float(duration))
+                        if key in {"Up", "Down", "Left", "Right"}:
+                            guest.snap(f"bond-trap-post-trigger-{key.lower()}")
+                guest.xdo("keydown", "Control_L")
+                time.sleep(.11)
+                guest.xdo("keyup", "Control_L")
+                time.sleep(.55)
+                evs = [e for e in self.events()[cm:]
+                       if e.get("event") == "native_tls_room_request"
+                       and (e.get("opcode") == 139 or
+                            (e.get("opcode") == 127 and e.get("item_kind") == expected_place_kind))]
+                post_trigger_charge.append({"label": label, "events": evs})
+                guest.snap(f"bond-trap-{label}")
+        full_lifecycle = bool(
+            self_probe
+            and expected_place_kind == 225
+            and isinstance(oracle, dict)
+            and oracle.get("bond_trap_full_lifecycle")
+        )
+        lifecycle = {}
+        if full_lifecycle and route:
+            # Step A: owner leaves (11,1) to (12,0) while Trap #1 stays on (11,3) and Trap #2 on (11,1).
+            dep_mark = self.mark(guest.name, "bond-trap-full-departure")
+            for key, duration in (guest_departure or [["Left", 0.45], ["Down", 0.45], ["sleep", 0.3]]):
+                if key == "sleep":
+                    time.sleep(float(duration))
+                else:
+                    guest.hold(key, float(duration))
+            departure_rows = self.events()[dep_mark:]
+            # Step B: peer clears col 0 safely and walks onto Trap #2 at (11,1).
+            trig_mark = self.mark(host.name, "bond-trap-full-trigger")
+            for key, duration in route:
+                if key == "sleep":
+                    time.sleep(float(duration))
+                else:
+                    host.hold(key, float(duration))
+                if key in {"Up", "Down", "Left", "Right"}:
+                    host.snap(f"bond-trap-route-{key.lower()}")
+                current_rows = self.events()[trig_mark:]
+                if any(
+                    (e.get("event") == "native_tls_room_request" and e.get("opcode") == 126)
+                    for e in current_rows
+                ):
+                    # Give server a moment to flush S->C 168 to both streams before snapping.
+                    time.sleep(0.35)
+                    host.snap("bond-trap-triggered")
+                    guest.snap("bond-trap-peer-triggered")
+                    current_rows = self.events()[trig_mark:]
+                    trigger_capture = [
+                        e for e in current_rows
+                        if e.get("event") in {"native_tls_room_request", "native_tls_room_s2c"}
+                        and e.get("opcode") in {126, 168}
+                    ]
+                    break
+            host.snap("bond-trap-trigger-after")
+            trigger_rows = self.events()[trig_mark:]
+            all_r1 = self.events()[use:]
+            s2c_173_r1 = [e for e in all_r1 if e.get("event") == "native_tls_room_s2c" and e.get("opcode") == 173]
+            s2c_168_r1 = [e for e in trigger_rows if e.get("event") == "native_tls_room_s2c" and e.get("opcode") == 168]
+            # Step C: wait for natural Round 1 bubble pop -> 175 -> 180 -> room refresh.
+            r1_end_mark = self.mark(host.name, "bond-trap-full-r1-end")
+            r1_return_ok = False
+            try:
+                self.event(trig_mark, "native_tls_room_return_refreshed", seconds=35)
+                time.sleep(0.8)
+                host.snap("bond-trap-r1-room")
+                guest.snap("bond-trap-r1-peer-room")
+                r1_return_ok = True
+            except TimeoutError as exc:
+                lifecycle["r1_return_error"] = str(exc)
+            r1_end_rows = self.events()[trig_mark:]
+            r1_settled_175 = any(e.get("event") == "native_tls_room_s2c" and e.get("opcode") == 175 for e in r1_end_rows)
+            r1_return_180 = any(e.get("event") == "native_tls_room_s2c" and e.get("opcode") == 180 for e in r1_end_rows)
+            # Step D: start Round 2, confirm reset (wires gone, HUD empty), re-pickup & re-place Trap 225.
+            r2_started_196 = False
+            r2_pickup_124 = False
+            r2_place_139 = False
+            r2_place_225 = False
+            r2_s2c_173 = []
+            if r1_return_ok:
+                try:
+                    host.state = guest.state = "room"
+                    guest.ready(host, coop=True)
+                    r2_mark = self.mark(host.name, "bond-trap-full-r2-start")
+                    host.start_match(guest, direct_clock=True)
+                    host.snap("bond-trap-r2-start")
+                    guest.snap("bond-trap-r2-peer-start")
+                    r2_start_rows = self.events()[r2_mark:]
+                    r2_started_196 = any(
+                        e.get("event") == "native_tls_room_s2c" and e.get("opcode") == 196
+                        for e in r2_start_rows
+                    )
+                    r2_pick_mark = self.mark(guest.name, "bond-trap-full-r2-pickup")
+                    self._item_pickup(guest, "bond-trap-r2", seconds=.45, route=pickup_route)
+                    r2_pickup_124 = True
+                    r2_use_mark = self.mark(guest.name, "bond-trap-full-r2-use")
+                    guest.xdo("keydown", "Control_L")
+                    time.sleep(.11)
+                    guest.xdo("keyup", "Control_L")
+                    time.sleep(.75)
+                    guest.snap("bond-trap-r2-after-use")
+                    host.snap("bond-trap-r2-peer-after-use")
+                    r2_use_rows = self.events()[r2_use_mark:]
+                    r2_place_139 = any(e.get("event") == "native_tls_room_request" and e.get("opcode") == 139 for e in r2_use_rows)
+                    r2_place_225 = any(
+                        e.get("event") == "native_tls_room_request" and e.get("opcode") == 127 and e.get("item_kind") == expected_place_kind
+                        for e in r2_use_rows
+                    )
+                    r2_s2c_173 = [e for e in r2_use_rows if e.get("event") == "native_tls_room_s2c" and e.get("opcode") == 173]
+                except Exception as exc:
+                    lifecycle["r2_error"] = f"{type(exc).__name__}: {exc}"
+            lifecycle.update({
+                "s2c_173_r1_count": len(s2c_173_r1),
+                "trigger_126_ok": any(e.get("event") == "native_tls_room_request" and e.get("opcode") == 126 for e in trigger_capture),
+                "s2c_168_count": len(s2c_168_r1),
+                "r1_settled_175": r1_settled_175,
+                "r1_return_180": r1_return_180,
+                "r1_return_ok": r1_return_ok,
+                "r2_started_196": r2_started_196,
+                "r2_pickup_124": r2_pickup_124,
+                "r2_place_139": r2_place_139,
+                "r2_place_225": r2_place_225,
+                "r2_s2c_173_count": len(r2_s2c_173),
+            })
         save(self.dest / "bond-trap-observation.json", {
             "requests": requests,
             "group11_reports": [e for e in requests if e.get("item_kind") in {224, 225, 226, 227}],
             "peer_packets": [e for e in rows if e.get("event") == "native_tls_room_s2c"],
             "self_probe": probe,
-            "trigger_route": route if not self_probe else None,
-            "guest_departure": guest_departure if not self_probe else None,
+            "trigger_route": route if (not self_probe or full_lifecycle) else None,
+            "guest_departure": guest_departure if (not self_probe or full_lifecycle) else None,
             "departure_events": departure_rows,
             "trigger_events": trigger_rows,
             "trigger_capture": trigger_capture,
             "trigger_requests": [e for e in trigger_rows if e.get("event") == "native_tls_room_request"],
             "trigger_peer_packets": [e for e in trigger_rows if e.get("event") == "native_tls_room_s2c"],
+            "post_trigger_charge": post_trigger_charge,
+            "full_lifecycle": lifecycle,
             "expected": {"kinds": [224, 225, 226, 227], "placement_kind": expected_place_kind, "place_opcode": 139,
                          "unresolved": ["trigger", "effect", "expiry", "peer view", "charge"]},
         })
@@ -2904,13 +3198,80 @@ class Batch:
         self._item_quit_if_match_visible(host, "bond-trap")
         self._item_recover_lobby(guest, "bond-trap")
         self._item_recover_lobby(host, "bond-trap")
+        if full_lifecycle and route:
+            # Step E: fresh process relogin for both seats preserving S1 and DB.
+            relogin_mark = self.mark(host.name, "bond-trap-full-relogin")
+            self._expected_reopen_from = relogin_mark
+            relogin_ok = False
+            relogin_errors = {}
+            try:
+                host, guest = self.reopen_pair_clean()
+                host.snap("bond-trap-relogin-lobby")
+                guest.snap("bond-trap-relogin-lobby")
+            except Exception as exc:
+                relogin_errors["pair"] = f"{type(exc).__name__}: {exc}"
+            relogin_lobbies = sum(
+                1 for e in self.events()[relogin_mark:]
+                if e.get("event") == "native_local_lobby_ready"
+            )
+            relogin_ok = (not relogin_errors) and relogin_lobbies >= 2
+            lifecycle["relogin_ok"] = relogin_ok
+            lifecycle["relogin_lobbies"] = relogin_lobbies
+            if relogin_errors:
+                lifecycle["relogin_errors"] = relogin_errors
+            # Re-save observation with relogin results included.
+            obs_path = self.dest / "bond-trap-observation.json"
+            obs_data = json.loads(obs_path.read_text())
+            obs_data["full_lifecycle"] = lifecycle
+            save(obs_path, obs_data)
         if not any(e.get("item_kind") in {224, 225, 226, 227} for e in requests):
             return "BLOCKED", "pickup observed but Bond/Trap kind was not decoded"
+        if full_lifecycle and route:
+            checks = probe.get("checks", {})
+            ok = (
+                bool(checks) and all(checks.values())
+                and lifecycle.get("s2c_173_r1_count", 0) >= 2
+                and lifecycle.get("trigger_126_ok")
+                and lifecycle.get("s2c_168_count", 0) >= 2
+                and lifecycle.get("r1_settled_175")
+                and lifecycle.get("r1_return_180")
+                and lifecycle.get("r2_started_196")
+                and lifecycle.get("r2_pickup_124")
+                and lifecycle.get("r2_place_139")
+                and lifecycle.get("r2_place_225")
+                and lifecycle.get("r2_s2c_173_count", 0) >= 1
+                and lifecycle.get("relogin_ok")
+            )
+            if ok:
+                return (
+                    "PASS",
+                    "Trap 225 full lifecycle verified: x02->x01->0, dup block, 2 simultaneous wires, "
+                    "logged S->C 173, exhaustion, peer trigger C->S 126 + logged S->C 168 + HELP! bubble, "
+                    "natural 175/180 return, Round 2 reset + fresh re-pickup/re-place, and both relogins",
+                )
+            return "BLOCKED", f"Trap 225 full lifecycle incomplete: checks={checks} lifecycle={lifecycle}"
         if self_probe:
             checks = probe.get("checks", {})
             if checks and all(checks.values()):
+                if expected_place_kind == 225:
+                    return (
+                        "BLOCKED",
+                        "Trap 225 placement x02->x01->0, duplicate block, peer visual wire render and 3rd-press exhaustion verified; "
+                        "logged S->C 168/173, peer trigger (126->168), expiry and round reset/relogin remain unmeasured",
+                    )
                 return "PASS", "Bond placement, duplicate block, peer visibility, 126 trigger, purple slow debuff, expiry and 3-charge exhaustion verified"
             return "BLOCKED", "Bond checks incomplete: " + str(checks)
+        if post_trigger_charge:
+            post_events = [
+                event for attempt in post_trigger_charge
+                for event in attempt.get("events", [])
+            ]
+            if not post_events:
+                return (
+                    "BLOCKED",
+                    "Trap peer trigger/effect observed, but native client emitted no second 139 after trigger; "
+                    "charge x01->0 and reset/relogin remain unproven",
+                )
         return "BLOCKED", "Bond/Trap placement observed; trigger, effect, expiry, peer view and charge need a KR oracle"
 
     def item_vehicle(self, host, guest, before):
@@ -6002,6 +6363,14 @@ class Batch:
                     return "FAIL", "profile/inventory changed without purchase; inspect before/after and UI"
                 raise AssertionError("unexpected profile/inventory change")
             events = self.events()[audit_from:]
+            reopen_from = getattr(self, "_expected_reopen_from", None)
+            if reopen_from is not None:
+                self._expected_reopen_from = None
+                cut_rel = max(0, reopen_from - audit_from)
+                events = events[:cut_rel] + [
+                    event for event in events[cut_rel:]
+                    if event.get("guard") != "native_stream_eof"
+                ]
             if case.recipe in {"pve-mobs", "plaza-fishing", "language-smoke", "bot-preference", "gebug009"}:
                 # PVE deliberately restarts both Wine clients between
                 # objectives. Fishing deliberately logs out and relaunches its

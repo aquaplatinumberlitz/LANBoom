@@ -14,7 +14,7 @@ from server.test_four_player_service import fixtures
 
 SLOTS = dict(zip('ABCD', range(4)))
 SPEC = dict(mode='four_current_baseline', capacities={'A':1,'B':2,'C':1,'D':1},
-            powers=dict.fromkeys('ABCD',1),fuse_seconds=6)
+            powers=dict.fromkeys('ABCD',1),fuse_seconds=2.9)
 
 class FourBombTests(unittest.TestCase):
     def policy(self):

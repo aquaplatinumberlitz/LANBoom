@@ -1,0 +1,79 @@
+{
+  "schema": "lanboom.external_repo_audit.v1",
+  "generated_utc": "2026-12-27T10:00:00Z",
+  "source": {
+    "repository": "https://github.com/krrr/BnbEmu",
+    "commit": "4778edd2a499e8e133e3332e3df335c9989c8bfe",
+    "scope": "docs/ and referenced regression tools",
+    "client_scope": "BnbEmu North America/EN client; not automatically KR 00967 authority"
+  },
+  "transferable_findings": [
+    {
+      "priority": "P0-candidate",
+      "topic": "Patrit14 movable-box authority",
+      "source": "docs/agents-notes-battle.md#movable-box",
+      "url": "https://github.com/krrr/BnbEmu/blob/main/docs/agents-notes-battle.md",
+      "finding": "BnbEmu documents C2S op109 as a 7-byte push request and S2C op142 as the authoritative move. It validates source/destination and box sequence, broadcasts the same move to every client, sends a rollback report on rejection, and deduplicates repeated same-box/same-src/dst reports with a finite 400 ms window.",
+      "lanboom_comparison": "LanBoom has Patrit14 map preflight (138/26/112) but no confirmed op109/op142 movable-box authority path in the current Rust tree; current bot collision behavior is not sufficient evidence of client gameplay.",
+      "action": "Use this as an RE hypothesis. Capture KR 00967 push samples before implementing; then add object-table-backed server authority, bounded dedupe, rollback, peer visual check and a Patrit14 full-flow recipe.",
+      "status": "candidate_requires_KR_capture"
+    },
+    {
+      "priority": "P1-candidate",
+      "topic": "Explosion and box-collision timing",
+      "source": "docs/client/physics.md",
+      "url": "https://github.com/krrr/BnbEmu/blob/main/docs/client/physics.md",
+      "finding": "The EN client analysis distinguishes center-flame duration (270 ms at power 1, increasing by 30 ms per power) from arm cells (570 ms), and keeps a destroyed box collision-blocking until its broken animation completes (about 210–450 ms).",
+      "lanboom_comparison": "LanBoom has reported water/trap/animation timing issues but does not currently cite this center-vs-arm and broken-animation collision split as a KR acceptance invariant.",
+      "action": "Verify the same values against KR 00967 ObjectTable/CA.exe before changing runtime; add timing assertions and frame evidence if confirmed.",
+      "status": "candidate_requires_KR_validation"
+    },
+    {
+      "priority": "P1",
+      "topic": "Pickup idempotency and item sequence reuse",
+      "source": "docs/agents-notes-battle.md#item-loop",
+      "url": "https://github.com/krrr/BnbEmu/blob/main/docs/agents-notes-battle.md",
+      "finding": "The document warns that item sequence values can be recycled; deduping only by itemSeq can grant a buff twice. The safe key must include the live cell/item generation and must distinguish a late report for an already-removed item from a valid new item using a recycled sequence.",
+      "lanboom_comparison": "LanBoom already guards pickup races, but this gives a concrete property to audit in the hidden-item and Lucci paths.",
+      "action": "Add a property test for delayed duplicate pickup after sequence reuse, and require the visual Lucci popup plus DB receipt in the targeted recipe.",
+      "status": "reusable_method"
+    },
+    {
+      "priority": "P1",
+      "topic": "Packet action variants",
+      "source": "docs/agents-notes-battle.md#op154",
+      "url": "https://github.com/krrr/BnbEmu/blob/main/docs/agents-notes-battle.md",
+      "finding": "One opcode carries multiple action variants (death, trapped/rescued, token sync, active-item slot replacement, box-drop report). The parser must branch on action before reading variant-specific fields; unconditional reads can misparse a box report as death and disconnect.",
+      "lanboom_comparison": "This directly matches LanBoom's recent Dart/report122 and malformed packet failures.",
+      "action": "Audit every variable-length/variant packet for action-first parsing, bounded lengths, unknown-variant telemetry and no disconnect on recoverable variants.",
+      "status": "reusable_method"
+    },
+    {
+      "priority": "P2",
+      "topic": "Deterministic simulation and virtual time",
+      "source": "docs/architecture.md",
+      "url": "https://github.com/krrr/BnbEmu/blob/main/docs/architecture.md",
+      "finding": "BnbEmu uses one room actor, a zero-network deterministic simulation core, a virtual clock in tests and the same physics core for online bot and headless evaluation.",
+      "lanboom_comparison": "LanBoom has layered QA and Rust room tests but does not have a standalone headless authoritative PvP physics core with virtual time that can run thousands of seeded matches without Wine.",
+      "action": "Adopt the seam concept only: isolate pure round/state transitions and a test clock around existing Rust rules; do not import BnbEmu code or assume its EN packet semantics.",
+      "status": "architecture_candidate"
+    },
+    {
+      "priority": "P2",
+      "topic": "Replay-driven regression",
+      "source": "README.md and tools/replay_test.py",
+      "url": "https://github.com/krrr/BnbEmu/blob/main/README.md",
+      "finding": "BnbEmu keeps raw client replays and asserts complete opcode sequences, CRC and byte-exact payloads for first connection, login, channel, practice room, bomb, death and result flows.",
+      "lanboom_comparison": "LanBoom has packet fixtures and Wine evidence, but the BnbEmu layout is a useful compact pattern for keeping one replay per lifecycle edge and asserting ordered responses.",
+      "action": "Extend the existing LanBoom fixtures with named lifecycle replays: pre-GO bomb rejection, normal bomb, Dart, trap, simultaneous death, result and room return.",
+      "status": "reusable_method"
+    }
+  ],
+  "not_safe_to_import_directly": [
+    "EN/TW opcode numbers and field layouts without KR 00967 capture",
+    "BnbEmu ItemAttr indices and exact timing constants",
+    "single-player/server-bot assumptions",
+    "BnbEmu's client IP/SSD blobs or captured binaries"
+  ],
+  "recommended_first_step": "Capture one KR 00967 Patrit14 push interaction from both clients, decode the request/reply/rollback path, and compare it against BnbEmu's op109/op142 hypothesis before writing a handler."
+}

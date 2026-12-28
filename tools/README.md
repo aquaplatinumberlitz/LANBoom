@@ -173,7 +173,7 @@ Tests: `python3 -m unittest server.test_four_player_service`; nguồn chuẩn th
 CP201 thêm opt-in `--bomb-profile /absolute/local/four-bomb.json` cho entrypoint4, cấu hình rõ:
 
 ```json
-{"mode":"four_current_baseline","capacities":{"A":1,"B":2,"C":1,"D":1},"powers":{"A":1,"B":1,"C":1,"D":1},"fuse_seconds":6}
+{"mode":"four_current_baseline","capacities":{"A":1,"B":2,"C":1,"D":1},"powers":{"A":1,"B":1,"C":1,"D":1},"fuse_seconds":2.9}
 ```
 
 [Baseline/giới hạn](../docs/PROTOCOL.md#four-owner-bombs) chỉ profile/char đã đo; capacity/fuse là policy emulator.
@@ -193,7 +193,7 @@ python3 tools/export_probe_profile.py --source-root local/research/codex --out l
 python3 -I local/four-player-bundle/run.py --verify-only
 ```
 
-Preset này dùng đúng47alias đãpin/43fixturefile của profile4 và policy capacity1/2/1/1,power1,fuse6.
+Preset này dùng đúng47alias đãpin/43fixturefile của profile4 và policy capacity1/2/1/1,power1,fuse2.9.
 Gói64file chứaentry4/profile/policy/source, có thể chuyển thư mục; không chứa client/assets/DB và không tự dựng networkisolation.
 Launcher gắn sẵn `--battle-outcome`/profile/bombprofile; không truyền overrideprofile/policy. Với topology đã kiểm:
 

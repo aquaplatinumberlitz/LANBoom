@@ -156,7 +156,7 @@ def main():
 
             A.send(118,bomb());A.quiet();B.quiet();note('serial_stays_consumed_after_explosion')
             A.send(118,bomb(serial=2,column=4));spawn(0,2,3,4,4);note('released_capacity_next_ID4')
-            A.close();B.receive(107);B.receive(110);time.sleep(6.2);B.quiet();note('owner_EOF_fences_pending158_no_late_delivery')
+            A.close();B.receive(107);B.receive(110);time.sleep(3.4);B.quiet();note('owner_EOF_fences_pending158_no_late_delivery_after_2900ms_fuse')
         for s in clients:s.close()
         clients=[];time.sleep(.1);snapshot('before-SIGTERM');os.killpg(proc.pid,signal.SIGTERM)
         try:rc=proc.wait(timeout=5)

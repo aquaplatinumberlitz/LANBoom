@@ -255,7 +255,7 @@ impl Session {
                     immediate.subject = (!next.player_round()).then_some(member.key);
                     effects.push((peer.key.identity, immediate));
                     if let Some(blast) = &blast {
-                        let fuse_ms = if r.rules.c2_c3.utilities { 2900 } else { 6000 };
+                        let fuse_ms = 2900;
                         let mut due = Runtime::member_batch(
                             peer.key,
                             Some(ticket.round),

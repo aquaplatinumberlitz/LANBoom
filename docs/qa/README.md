@@ -256,7 +256,7 @@ ghi tiến độ cùng bằng chứng ở [STATUS](STATUS.md), không tự phát
 - **Golden & map preflight:**
   - Namu Wiki (`/home/admin/boom/kr-namu-wiki`) là golden cho luật chung; **`Patrit14`** kiểm cứng **138 block = 26 pushable (`Tile04_Box/Box03`) + 112 immutable**.
   - **`Xmas06`** đối chiếu KR `docs/content/census.json`: chỉ rơi vàng (`LucciBronze/Silver/Gold/Pocket*`) là đúng gốc KR-00967, không phải bug.
-  - Video `https://www.youtube.com/watch?v=LwPjLWUm_g8` chỉ là **observational golden** cho flow/visual của trận 1v1 no-shop; **không** dùng làm oracle cho packet/DB hoặc luật đẩy hộp `Patrit14`.
+  - Bộ video/frame golden được ghim ở [`docs/evidence/content/online-pvp-visual-golden.json`](../evidence/content/online-pvp-visual-golden.json): `LwPjLWUm_g8` cho flow/visual 1v1 no-shop và `kBLnuerQ6EQ` cho visual 4 người trên Patrit. Đây chỉ là **observational golden**; **không** dùng làm oracle cho packet/DB, timing nội bộ hoặc luật đẩy hộp `Patrit14`.
 - **Quy tắc verdict mới (giữ nguyên toàn bộ lịch sử và mẫu số `207`):** phân biệt rõ `PASS`, `PASS-SCOPED`, `FAIL`, `BLOCKED`, `NOT TESTED`, `FLAKY`. Không nâng `PASS-SCOPED` thành `PASS` khi charge/reset/peer/result chưa đo. Bug code nhỏ có thể đóng bằng unit/integration regression; tính năng combat/result cần targeted full-flow + visual; build/release chỉ gọi **full gameplay PASS** khi `PVP-SMOKE-1V1`, các targeted P0, visual oracle và post-match lifecycle đều `PASS`.
 
 ## Chọn lô ngắn nhất đủ phát hiện lỗi
