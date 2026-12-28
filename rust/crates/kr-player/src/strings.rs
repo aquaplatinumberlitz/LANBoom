@@ -119,6 +119,8 @@ strings! {
     Logs => "Mở thư mục log", "Open log folder", "로그 폴더 열기";
     DisplayCompat => "Tối ưu hiển thị trên màn hình DPI cao", "Improve display on high-DPI screens", "고해상도 화면 표시 최적화";
     DisplayMode => "Kích thước màn hình game", "Game display size", "게임 화면 크기";
+    BackdropAnimation => "Chuyển động nền", "Backdrop animation", "배경 애니메이션";
+    BackdropAnimationHint => "Mẫu 1 nhẹ hơn; Mẫu 2 chuyển động rõ hơn.", "Sample 1 is calmer; Sample 2 has stronger motion.", "샘플 1은 잔잔하고 샘플 2는 움직임이 큽니다.";
     DisplayModeHint => "Có thể kéo góc cửa sổ để phóng 4:3 tự do; bấm Alt+Enter hoặc F11 để bật/tắt Toàn màn hình 4:3.", "Drag any corner to resize freely in 4:3; press Alt+Enter or F11 for Borderless 4:3 Fullscreen.", "창 모서리를 끌어 4:3 비율로 자유롭게 크기 조절; Alt+Enter 또는 F11로 테두리 없는 4:3 전체 화면 전환.";
     DisplayAuto => "Tự động (theo màn hình)", "Auto (fit screen)", "자동 (화면 맞춤)";
     Display1x => "800×600 (1× gốc)", "800×600 (1× classic)", "800×600 (1× 원본)";

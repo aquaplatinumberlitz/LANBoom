@@ -20,6 +20,19 @@ pub struct Pin {
 }
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
+pub struct LauncherLayers {
+    pub background: Pin,
+    pub hair: Pin,
+    pub orb: Pin,
+}
+#[derive(Clone)]
+pub struct LauncherLayerBytes {
+    pub background: Vec<u8>,
+    pub hair: Vec<u8>,
+    pub orb: Vec<u8>,
+}
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct Entry {
     pub path: String,
     pub payload: Pin,
@@ -49,6 +62,10 @@ pub struct Manifest {
     pub limits: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub launcher_art: Option<Pin>,
+    /// Optional transparent layers used by the animated launcher backdrop.
+    /// A package without these layers keeps the static artwork path above.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub launcher_layers: Option<LauncherLayers>,
     // The offline package check validates guide files; they are not part of
     // any language's game installation.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -306,6 +323,35 @@ pub fn launcher_art(bundle: &Path, expected: &str) -> io::Result<Option<Vec<u8>>
         return Err(invalid());
     }
     Ok(Some(bytes))
+}
+
+/// Return the pinned launcher animation layers, if the package carries them.
+/// Animation is decorative, so malformed or absent layers are allowed to fall
+/// back to the regular static launcher artwork by the caller.
+pub fn launcher_layers(bundle: &Path, expected: &str) -> io::Result<Option<LauncherLayerBytes>> {
+    const MAX_BYTES: u64 = 4 * 1024 * 1024;
+    let Some(layers) = read_manifest(bundle, expected)?.launcher_layers else {
+        return Ok(None);
+    };
+    let read = |pin: &Pin| -> io::Result<Vec<u8>> {
+        if pin.bytes == 0 || pin.bytes > MAX_BYTES {
+            return Err(invalid());
+        }
+        let path = ordinary(bundle, &pin.path)?;
+        let mut bytes = Vec::new();
+        File::open(path)?
+            .take(pin.bytes + 1)
+            .read_to_end(&mut bytes)?;
+        if bytes.len() as u64 != pin.bytes || digest_hex(&Sha256::digest(&bytes)) != pin.sha256 {
+            return Err(invalid());
+        }
+        Ok(bytes)
+    };
+    Ok(Some(LauncherLayerBytes {
+        background: read(&layers.background)?,
+        hair: read(&layers.hair)?,
+        orb: read(&layers.orb)?,
+    }))
 }
 
 fn destination(root: &Path, name: &str) -> io::Result<PathBuf> {
@@ -757,6 +803,7 @@ mod tests {
                 .collect(),
             limits: String::new(),
             launcher_art: None,
+            launcher_layers: None,
             guide_images: BTreeMap::new(),
         };
         let bytes = serde_json::to_vec(&manifest).unwrap();

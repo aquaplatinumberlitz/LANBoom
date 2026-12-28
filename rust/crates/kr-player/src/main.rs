@@ -118,6 +118,8 @@ enum Message {
     WebShopDone(Result<(), ()>),
     CopyCode,
     Tick,
+    AnimationTick,
+    AnimationStyle(look::AnimationStyle),
     MinimizedState(Option<bool>),
     Resize(iced::Size),
     FitWindow(window::Id, iced::Size),
@@ -233,6 +235,9 @@ struct Player {
     reveal_room_code: bool,
     pending_invite: Option<kr_p2p::ParsedInvite>,
     art: Option<image::Handle>,
+    animated: Option<AnimationAssets>,
+    animation_phase: f32,
+    animation_style: look::AnimationStyle,
     language: Language,
     mode: Mode,
     screen: Option<Screen>,
@@ -256,6 +261,13 @@ struct Player {
     tick: usize,
     size: iced::Size,
     paint: u8,
+}
+
+#[derive(Clone)]
+struct AnimationAssets {
+    background: image::Handle,
+    hair: image::Handle,
+    orb: image::Handle,
 }
 
 fn play_state(
@@ -311,6 +323,7 @@ const DISPLAY_MODE_FILE: &str = "display_mode.json";
 const WINDOW_SIZE_SAVE_FILE: &str = "window_size.txt";
 const IME_GUARD_FILE: &str = "ime_guard.json";
 const AUTO_MINIMIZE_FILE: &str = "auto_minimize.json";
+const ANIMATION_STYLE_FILE: &str = "animation_style.json";
 const FRIENDS_BOTS_FILE: &str = "friends-bots.json";
 // 16:9, the aspect of the launcher key art (local/assets/launcher/launch.png).
 const WINDOW_SIZE: iced::Size = iced::Size::new(1456.0, 819.0);
@@ -446,6 +459,26 @@ impl Player {
                 .ok()
                 .flatten()
         }));
+        let animated = config
+            .as_ref()
+            .and_then(|c| {
+                kr_player::launcher_layers(&c.bundle, &c.manifest_sha256)
+                    .ok()
+                    .flatten()
+            })
+            .and_then(|layers| {
+                Some(AnimationAssets {
+                    background: look::decode_layer(layers.background)?,
+                    hair: look::decode_layer(layers.hair)?,
+                    orb: look::decode_layer(layers.orb)?,
+                })
+            });
+        let animation_style = std::env::var("LANBOOM_ANIMATION_STYLE")
+            .ok()
+            .or_else(|| state.and_then(|p| read_preference(Some(p), ANIMATION_STYLE_FILE)))
+            .map_or(look::AnimationStyle::Calm, |id: String| {
+                look::AnimationStyle::from_id(&id)
+            });
         let tray = tray::TrayHandle::spawn(
             look::icon_rgba(),
             tray::TrayLabels {
@@ -482,6 +515,9 @@ impl Player {
             reveal_room_code: false,
             pending_invite: cli_invite,
             art,
+            animated,
+            animation_phase: 0.0,
+            animation_style,
             language,
             mode,
             screen: None,
@@ -1711,6 +1747,19 @@ impl Player {
                 }
                 return Task::batch(tasks);
             }
+            Message::AnimationTick => {
+                if self.animated.is_some() && !self.hidden_to_tray && !self.closing {
+                    self.animation_phase += 0.04;
+                }
+            }
+            Message::AnimationStyle(style) => {
+                self.animation_style = style;
+                self.preference_error = !save_preference(
+                    self.config.as_ref().map(|c| c.state.as_path()),
+                    ANIMATION_STYLE_FILE,
+                    style.id(),
+                );
+            }
             _ => {}
         }
         Task::none()
@@ -1889,6 +1938,7 @@ fn main() -> iced::Result {
                 #[cfg(unix)]
                 terminate(),
                 iced::time::every(Duration::from_millis(250)).map(|_| Message::Tick),
+                iced::time::every(Duration::from_millis(40)).map(|_| Message::AnimationTick),
                 window::close_requests().map(|_| Message::Close),
                 window::resize_events().map(|(_, size)| Message::Resize(size)),
                 event::listen_with(keys),

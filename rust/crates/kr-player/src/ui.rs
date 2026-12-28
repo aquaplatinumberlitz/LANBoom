@@ -46,6 +46,23 @@ impl std::fmt::Display for DisplayModeChoice {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct AnimationStyleChoice(look::AnimationStyle, Language);
+
+impl std::fmt::Display for AnimationStyleChoice {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let label = match (self.0, self.1) {
+            (look::AnimationStyle::Calm, Language::Vi) => "Mẫu 1 · Êm",
+            (look::AnimationStyle::Calm, Language::En) => "Sample 1 · Calm",
+            (look::AnimationStyle::Calm, Language::Ko) => "샘플 1 · 잔잔",
+            (look::AnimationStyle::Playful, Language::Vi) => "Mẫu 2 · Năng động",
+            (look::AnimationStyle::Playful, Language::En) => "Sample 2 · Playful",
+            (look::AnimationStyle::Playful, Language::Ko) => "샘플 2 · 활기",
+        };
+        f.write_str(label)
+    }
+}
+
 impl Player {
     fn t(&self, key: Copy) -> &'static str {
         self.language.get(key)
@@ -71,6 +88,25 @@ impl Player {
             options,
             Some(DisplayModeChoice(self.launch_options.display_mode, lang)),
             |choice| Message::DisplayMode(choice.0),
+        )
+        .text_size(13.5)
+        .padding([9, 12])
+        .width(260)
+        .style(look::dropdown)
+        .menu_style(look::dropdown_menu)
+        .into()
+    }
+
+    fn animation_style_menu(&self) -> Element<'_, Message> {
+        let lang = self.language;
+        let options: Vec<_> = look::AnimationStyle::ALL
+            .into_iter()
+            .map(|style| AnimationStyleChoice(style, lang))
+            .collect();
+        pick_list(
+            options,
+            Some(AnimationStyleChoice(self.animation_style, lang)),
+            |choice| Message::AnimationStyle(choice.0),
         )
         .text_size(13.5)
         .padding([9, 12])
@@ -781,6 +817,18 @@ impl Player {
                             .color(look::MUTED),
                     ]
                     .spacing(6),
+                    column![
+                        row![
+                            wrap(Copy::BackdropAnimation),
+                            Space::new().width(Length::Fill),
+                            self.animation_style_menu()
+                        ]
+                        .align_y(Alignment::Center),
+                        text(self.t(Copy::BackdropAnimationHint))
+                            .size(12)
+                            .color(look::MUTED),
+                    ]
+                    .spacing(6),
                     toggler(self.launch_options.display_compat)
                         .label(self.t(Copy::DisplayCompat))
                         .text_size(14)
@@ -1040,7 +1088,18 @@ impl Player {
 
     pub(super) fn view(&self) -> Element<'_, Message> {
         let size = self.size;
-        let backdrop: Element<'_, Message> = if let Some(art) = &self.art {
+        let backdrop: Element<'_, Message> = if let Some(animated) = &self.animated {
+            canvas::Canvas::new(look::AnimatedBackdrop {
+                background: animated.background.clone(),
+                hair: animated.hair.clone(),
+                orb: animated.orb.clone(),
+                phase: self.animation_phase,
+                style: self.animation_style,
+            })
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .into()
+        } else if let Some(art) = &self.art {
             look::art(art, size).into()
         } else {
             canvas::Canvas::new(look::Backdrop)

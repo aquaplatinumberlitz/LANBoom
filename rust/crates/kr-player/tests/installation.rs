@@ -122,6 +122,7 @@ fn fixture(root: &Path) -> String {
         languages,
         limits: "Synthetic integrity regression, not native evidence".into(),
         launcher_art: None,
+        launcher_layers: None,
         guide_images: BTreeMap::new(),
     };
     fs::write(

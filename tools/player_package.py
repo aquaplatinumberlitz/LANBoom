@@ -27,6 +27,11 @@ DEFAULT_FRIENDS_DIRECTORY = ('wss://relay.damus.io', 'wss://nostr.mom',
                              'wss://nos.lol', 'wss://relay.primal.net')
 DEFAULT_LAUNCHER_ART = ROOT / 'local/assets/launcher/launch.png'
 BACKDROP = 'payload/launcher/backdrop.jpg'
+LAUNCHER_LAYERS = {
+    'background': 'payload/launcher/animated/background.jpg',
+    'hair': 'payload/launcher/animated/hair.png',
+    'orb': 'payload/launcher/animated/orb.png',
+}
 ONECLICK = 'LoginStage/OneClick_Back'
 ONECLICK_PINS = {
     'vi': '0626678ddd677574c8ca5fd85db76622657d03be2a4735d52884d3b5abf1b3fa',
@@ -113,6 +118,8 @@ def _manifest_rows(manifest):
     rows.extend(manifest.get('guide_images', {}).values())
     if manifest.get('launcher_art'):
         rows.append(manifest['launcher_art'])
+    for row in (manifest.get('launcher_layers') or {}).values():
+        rows.append(row)
     return rows
 
 
@@ -330,6 +337,24 @@ def stage_launcher_art(source, out):
     return dict(path=destination, bytes=target.stat().st_size, sha256=digest(target))
 
 
+def stage_launcher_layers(source_root, out):
+    """Stage the optional transparent launcher animation layers."""
+    source_root = Path(source_root)
+    rows = {}
+    for name, destination in LAUNCHER_LAYERS.items():
+        source = source_root / name
+        suffix = '.jpg' if name == 'background' else '.png'
+        source = source.with_suffix(suffix)
+        if not source.is_file():
+            return None
+        target = out / destination
+        target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with source.open('rb') as src, target.open('xb') as dst:
+            shutil.copyfileobj(src, dst, length=1024 * 1024)
+        rows[name] = dict(path=destination, bytes=target.stat().st_size, sha256=digest(target))
+    return rows
+
+
 def validate_guide_images():
     for name, pin in GUIDE_IMAGES.items():
         path = local_asset(pin['path'])
@@ -421,7 +446,8 @@ def build(recipe, out, launcher_art=DEFAULT_LAUNCHER_ART, require_release_assets
     if set(recipe['languages']) != set(LANGUAGES):
         raise ValueError('Gói phải khai đủ vi/en/ko đã vá')
     _check_language_images(recipe['languages'])
-    if launcher_art == DEFAULT_LAUNCHER_ART:
+    default_art_requested = launcher_art == DEFAULT_LAUNCHER_ART
+    if default_art_requested:
         launcher_art = local_asset('local/assets/launcher/launch.png')
     if require_release_assets and (launcher_art is None or not launcher_art.is_file()):
         raise ValueError(f'Thiếu ảnh nền phát hành để dựng {BACKDROP}')
@@ -459,6 +485,12 @@ def build(recipe, out, launcher_art=DEFAULT_LAUNCHER_ART, require_release_assets
            if launcher_art is not None and launcher_art.is_file() else None)
     if art is not None:
         payload[art['path']] = art
+    animation_layers = (
+        stage_launcher_layers(local_asset('assets/launcher/animated'), out)
+        if default_art_requested else None
+    )
+    if animation_layers:
+        payload.update(animation_layers)
 
     packs, pack_sources = [], {}
     originals = {name: p for name, p in files.items() if p.suffix.lower() == '.idd'}
@@ -584,6 +616,8 @@ def build(recipe, out, launcher_art=DEFAULT_LAUNCHER_ART, require_release_assets
         manifest['guide_images'] = guide_images
     if art is not None:
         manifest['launcher_art'] = art
+    if animation_layers:
+        manifest['launcher_layers'] = animation_layers
     path = out / 'manifest.json'
     path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
     return dict(manifest_sha256=digest(path), payload_bytes=sum(row['bytes'] for row in payload.values()),

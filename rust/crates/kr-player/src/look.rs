@@ -2,7 +2,7 @@
 use iced::theme::Base;
 use iced::{
     Background, Border, Color, ContentFit, Font, Gradient, Length, Point, Radians, Rectangle,
-    Shadow, Size, Theme,
+    Shadow, Size, Theme, Vector,
     font::Weight,
     gradient::Linear,
     mouse,
@@ -274,6 +274,122 @@ pub fn decode_art(bytes: Option<Vec<u8>>) -> Option<image::Handle> {
         rgba.height(),
         rgba.into_raw(),
     ))
+}
+
+/// Decode one transparent launcher layer. The package pins the encoded bytes;
+/// the renderer keeps the decoded RGBA handle in memory for the window life.
+pub fn decode_layer(bytes: Vec<u8>) -> Option<image::Handle> {
+    let reader = ::image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .ok()?;
+    let rgba = reader.decode().ok()?.into_rgba8();
+    Some(image::Handle::from_rgba(
+        rgba.width(),
+        rgba.height(),
+        rgba.into_raw(),
+    ))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AnimationStyle {
+    Calm,
+    Playful,
+}
+
+impl AnimationStyle {
+    pub const ALL: [Self; 2] = [Self::Calm, Self::Playful];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Calm => "calm",
+            Self::Playful => "playful",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Self {
+        if id.eq_ignore_ascii_case("playful") || id == "2" {
+            Self::Playful
+        } else {
+            Self::Calm
+        }
+    }
+}
+
+/// A 2D layered backdrop. Coordinates are in the 1920×1080 artwork space;
+/// the complete scene is scaled and centered to match the static art crop.
+pub struct AnimatedBackdrop {
+    pub background: image::Handle,
+    pub hair: image::Handle,
+    pub orb: image::Handle,
+    pub phase: f32,
+    pub style: AnimationStyle,
+}
+
+impl<M> canvas::Program<M> for AnimatedBackdrop {
+    type State = ();
+
+    fn draw(
+        &self,
+        _: &(),
+        renderer: &iced::Renderer,
+        _: &Theme,
+        bounds: Rectangle,
+        _: mouse::Cursor,
+    ) -> Vec<canvas::Geometry> {
+        let mut frame = canvas::Frame::new(renderer, bounds.size());
+        let scale = (bounds.width / 1920.0).max(bounds.height / 1080.0);
+        let ox = (bounds.width - 1920.0 * scale) / 2.0;
+        let oy = (bounds.height - 1080.0 * scale) / 2.0;
+        frame.with_save(|frame| {
+            frame.translate(Vector::new(ox, oy));
+            frame.scale(scale);
+            frame.draw_image(
+                Rectangle {
+                    x: 0.0,
+                    y: 0.0,
+                    width: 1920.0,
+                    height: 1080.0,
+                },
+                iced::widget::canvas::Image::new(self.background.clone()),
+            );
+            let (hair_amp, orb_amp, hair_speed, orb_speed) = match self.style {
+                AnimationStyle::Calm => (2.5, 4.0, 1.25, 0.85),
+                AnimationStyle::Playful => (6.0, 9.0, 1.75, 1.15),
+            };
+            let hair_x = 1260.0 + (self.phase * hair_speed).sin() * hair_amp;
+            let hair_y = 172.0 + (self.phase * hair_speed * 0.73).sin() * hair_amp * 0.35;
+            frame.with_save(|frame| {
+                frame.translate(Vector::new(hair_x, hair_y));
+                frame.rotate(Radians((self.phase * hair_speed).sin() * hair_amp * 0.0015));
+                frame.draw_image(
+                    Rectangle {
+                        x: 0.0,
+                        y: 0.0,
+                        width: 364.0,
+                        height: 252.0,
+                    },
+                    iced::widget::canvas::Image::new(self.hair.clone()),
+                );
+            });
+            let orb_x = 1550.0 + (self.phase * orb_speed).sin() * orb_amp;
+            let orb_y = 300.0 + (self.phase * orb_speed + 0.8).sin() * orb_amp * 0.5;
+            frame.with_save(|frame| {
+                frame.translate(Vector::new(orb_x + 105.5, orb_y + 125.0));
+                frame.rotate(Radians((self.phase * orb_speed).sin() * 0.035));
+                frame.translate(Vector::new(-105.5, -125.0));
+                frame.draw_image(
+                    Rectangle {
+                        x: 0.0,
+                        y: 0.0,
+                        width: 211.0,
+                        height: 250.0,
+                    },
+                    iced::widget::canvas::Image::new(self.orb.clone()),
+                );
+            });
+        });
+        vec![frame.into_geometry()]
+    }
 }
 
 pub fn dot(color: Color) -> impl Fn(&Theme) -> container::Style {

@@ -37,6 +37,10 @@ __pycache__/
 !/assets/l10n/s_cha_cleanplates/*.png
 !/assets/l10n/ladder_cleanplates/*.png
 !/assets/screenshots/*.jpg
+!/assets/launcher/
+!/assets/launcher/animated/
+!/assets/launcher/animated/*.jpg
+!/assets/launcher/animated/*.png
 !/tools/assets/f6_cleanplates/*.jpg
 !/tools/assets/f6_cleanplates/*.png
 !/tools/assets/season2/*.png
