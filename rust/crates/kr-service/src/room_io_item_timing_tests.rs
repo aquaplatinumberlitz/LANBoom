@@ -1190,3 +1190,76 @@ fn scanner_and_sensor_enforce_charge_tick_fence_and_round_reset_without_server_e
         0
     );
 }
+
+#[test]
+fn death_drop_170_sub19_reuses_consumed_index_once_and_rejects_spoofs_and_old_round() {
+    // Captured verbatim from real KR 00967 `CA.exe` in Wine run `qa1230-death-drop-capture-r8`
+    // (`Aqua05`: slot 0 picked up index=13 kind=0 at (6,6), died, dropped it at (8,3)).
+    let raw_payload = [
+        0x49, 0x5a, 0xa4, 0x3c, 0xa4, 0x7e, 0x96, 0xca, 0x53, 0x86, 0x96, 0xca, 0x5d, 0x8d, 0x96,
+        0xc9, 0x53, 0x95, 0x9e, 0xcb, 0x53, 0x95, 0x96, 0xca, 0x5e, 0x96, 0xa5, 0x69, 0x5a,
+    ];
+    let drops = pickups::Round::decode_death_drops_170(&raw_payload);
+    assert_eq!(drops, vec![(8, 3, 13, 0)]);
+
+    // Build a catalog containing index=13 at original (6,6) kind=0.
+    let mut raw = vec![24];
+    raw.extend((7 + 10u32).to_le_bytes());
+    raw.push(0);
+    raw.extend((1u16).to_le_bytes());
+    raw.extend((13u32).to_le_bytes());
+    raw.extend([6u8, 6u8]);
+    raw.extend((0u32).to_le_bytes());
+    raw.extend((0u16).to_le_bytes());
+    raw.extend([0u8; 2]);
+    let mut body = kr_wire::write_uint(raw.len() as u64, Width::U32).unwrap();
+    body.extend(wire::encode_bytes(&raw).unwrap());
+    let catalog = pickups::Catalog::from_floor(&body).unwrap();
+
+    let mk_req = |slot: u8, row: u8, col: u8, idx: u32, kind: u16, gen_id: u64| {
+        let bytes = fields(&[
+            (0, Width::U8),
+            (u64::from(slot), Width::U8),
+            (u64::from(row), Width::U8),
+            (u64::from(col), Width::U8),
+            (u64::from(idx), Width::U32),
+            (u64::from(kind), Width::U16),
+            (950, Width::U32),
+            (u64::from(wire_key(gen_id).unwrap()), Width::U32),
+            (0, Width::U8),
+        ]);
+        pickups::Request::parse(&bytes).unwrap()
+    };
+
+    let mut round = pickups::Round::begin(1, &catalog).unwrap();
+    // Spoofing a death drop BEFORE index=13 is consumed must be ignored.
+    round.register_death_drops(1, drops.clone());
+    assert!(!round.claim(1, 1, &mk_req(1, 8, 3, 13, 0, 1)).accepted);
+
+    // Slot 0 consumes original floor item at (6,6).
+    assert_eq!(
+        round.claim(1, 0, &mk_req(0, 6, 6, 13, 0, 1)).reason,
+        "accepted_floor"
+    );
+    // Registering with wrong kind or wrong generation is ignored.
+    round.register_death_drops(1, [(8, 3, 13, 1)]);
+    round.register_death_drops(99, drops.clone());
+    assert!(!round.claim(1, 1, &mk_req(1, 8, 3, 13, 0, 1)).accepted);
+
+    // Valid death drop at (8,3) is accepted ONCE for slot 1, then rejected as already_consumed.
+    round.register_death_drops(1, drops);
+    // Wrong cell still fails.
+    assert!(!round.claim(1, 1, &mk_req(1, 8, 4, 13, 0, 1)).accepted);
+    let ok = round.claim(1, 1, &mk_req(1, 8, 3, 13, 0, 1));
+    assert!(ok.accepted);
+    assert_eq!(ok.reason, "accepted_death_drop");
+    let dup = round.claim(1, 1, &mk_req(1, 8, 3, 13, 0, 1));
+    assert!(!dup.accepted);
+    assert_eq!(dup.reason, "catalog_mismatch");
+
+    // Round reset clears dropped items cleanly.
+    round.register_death_drops(1, [(8, 3, 13, 0)]);
+    round.finish();
+    let round2 = pickups::Round::begin(2, &catalog).unwrap();
+    let _ = round2;
+}

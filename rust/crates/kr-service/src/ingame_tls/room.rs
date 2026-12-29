@@ -1460,11 +1460,15 @@ impl State {
                 }),
             );
         }
-        if let Some(ref d) = observation.pickup
-            && !d.accepted
-        {
+        if let Some(ref d) = observation.pickup {
+            let bytes_hex: String = body.iter().take(32).map(|b| format!("{b:02x}")).collect();
+            let event_name = if d.accepted {
+                "native_tls_pickup_accepted"
+            } else {
+                "native_tls_pickup_rejected"
+            };
             let _ = resources.events.try_send(serde_json::json!({
-                "event": "native_tls_pickup_rejected",
+                "event": event_name,
                 "opcode": opcode,
                 "reason": d.reason,
                 "slot": d.slot,
@@ -1473,6 +1477,7 @@ impl State {
                 "col": d.column,
                 "has_clearance": d.has_clearance,
                 "client_tick": d.client_tick,
+                "bytes_hex": bytes_hex,
                 "stream_id": stream_id,
             }));
         }
@@ -2037,12 +2042,56 @@ impl State {
                         | 624
                         | 659
                 ) {
-                    let _ = resources.events.try_send(serde_json::json!({
+                    let mut ev = serde_json::json!({
                         "event": "native_tls_room_s2c",
                         "opcode": reply.opcode,
                         "label": label,
                         "stream_id": stream_id,
-                    }));
+                    });
+                    if label == "life170-19" {
+                        ev["payload_len"] = serde_json::json!(reply.payload.len());
+                        ev["payload_hex"] = serde_json::json!(
+                            reply
+                                .payload
+                                .iter()
+                                .take(96)
+                                .map(|b| format!("{b:02x}"))
+                                .collect::<String>()
+                        );
+                        if reply.payload.len() >= 14
+                            && let Ok(stream) = kr_wire::kr00967::decode_bytes(&reply.payload[10..])
+                        {
+                            ev["stream_len"] = serde_json::json!(stream.len());
+                            ev["stream_hex"] = serde_json::json!(
+                                stream
+                                    .iter()
+                                    .take(96)
+                                    .map(|b| format!("{b:02x}"))
+                                    .collect::<String>()
+                            );
+                            if stream.len() >= 11 && stream[0] == 24 && stream[5] == 0 {
+                                let count = usize::from(stream[10]);
+                                let tail = &stream[11..];
+                                if tail.len() == count * 8 {
+                                    let drops: Vec<serde_json::Value> = tail
+                                        .as_chunks::<8>()
+                                        .0
+                                        .iter()
+                                        .map(|e| {
+                                            serde_json::json!({
+                                                "row": e[0],
+                                                "col": e[1],
+                                                "index": u32::from_le_bytes([e[2], e[3], e[4], e[5]]),
+                                                "kind": u16::from_le_bytes([e[6], e[7]]),
+                                            })
+                                        })
+                                        .collect();
+                                    ev["drops"] = serde_json::Value::Array(drops);
+                                }
+                            }
+                        }
+                    }
+                    let _ = resources.events.try_send(ev);
                 }
             }
             session

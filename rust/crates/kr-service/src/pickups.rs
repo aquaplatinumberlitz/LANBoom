@@ -638,7 +638,7 @@ impl Request {
     }
     pub fn decision(&self, reason: &'static str) -> Decision {
         Decision {
-            accepted: reason == "accepted_floor",
+            accepted: matches!(reason, "accepted_floor" | "accepted_death_drop"),
             reason,
             index: self.item.index,
             slot: self.slot,
@@ -666,6 +666,11 @@ pub(crate) struct Round {
     key: u32,
     catalog: Catalog,
     consumed: BTreeSet<u32>,
+    /// Active death-dropped items forwarded via KR 00967 `S->C 170/sub19`
+    /// (`qa1230-death-drop-capture-r8` proved `CA.exe` reuses the original
+    /// `Floor582` `item_index` with its new `(row, col)` drop cell).
+    /// Cleared on `begin()`/`finish()` so drops remain strictly generation-fenced.
+    dropped: BTreeMap<u32, Item>,
     revealed_cells: BTreeSet<(u8, u8)>,
     inventory: BTreeMap<(Membership, u16), InventoryCredit>,
     action_charges: BTreeMap<(Membership, u16), u16>,
@@ -691,12 +696,83 @@ impl Round {
         self.generation = None;
         self.catalog = Catalog::default();
         self.consumed.clear();
+        self.dropped.clear();
         self.revealed_cells.clear();
         self.inventory.clear();
         self.action_charges.clear();
         self.placed_cells.clear();
         self.mounted_vehicles.clear();
         self.lucci_by_slot.clear();
+    }
+    /// Decode `(row, col, index, kind)` entries from a validated KR 00967 `S->C 170/sub19`
+    /// peer payload (`[..6]` hdr, `[6..10]` len, `[10..]` encoded stream `[24, len, 0, contact_u32, count_u8, count*(r, c, idx_u32, kind_u16)]`).
+    pub(crate) fn decode_death_drops_170(forward: &[u8]) -> Vec<(u8, u8, u32, u16)> {
+        if forward.len() < 14 {
+            return Vec::new();
+        }
+        let Ok(stream) = kr_wire::kr00967::decode_bytes(&forward[10..]) else {
+            return Vec::new();
+        };
+        if stream.len() < 11 || stream[0] != 24 || stream[5] != 0 {
+            return Vec::new();
+        }
+        let count = usize::from(stream[10]);
+        let tail = &stream[11..];
+        if tail.len() != count * 8 {
+            return Vec::new();
+        }
+        tail.as_chunks::<8>()
+            .0
+            .iter()
+            .map(|e| {
+                (
+                    e[0],
+                    e[1],
+                    u32::from_le_bytes([e[2], e[3], e[4], e[5]]),
+                    u16::from_le_bytes([e[6], e[7]]),
+                )
+            })
+            .collect()
+    }
+    /// Register KR 00967 death-dropped items from `S->C 170/sub19` for one-shot
+    /// re-claim via `C->S 124`. Only admits `index` values already consumed in
+    /// the current round whose `kind` matches the floor/hidden catalog, preventing
+    /// spoofed or duplicated drops.
+    pub(crate) fn register_death_drops(
+        &mut self,
+        generation: u64,
+        drops: impl IntoIterator<Item = (u8, u8, u32, u16)>,
+    ) {
+        if self.generation != Some(generation) {
+            return;
+        }
+        let (width, height) = self.catalog.grid;
+        for (row, column, index, kind) in drops {
+            if row >= height || column >= width {
+                continue;
+            }
+            if !self.consumed.contains(&index) || self.dropped.contains_key(&index) {
+                continue;
+            }
+            let expected_kind = self
+                .catalog
+                .floor
+                .get(&index)
+                .or_else(|| self.catalog.hidden.get(&index))
+                .map(|item| item.kind);
+            if expected_kind != Some(kind) {
+                continue;
+            }
+            self.dropped.insert(
+                index,
+                Item {
+                    index,
+                    row,
+                    column,
+                    kind,
+                },
+            );
+        }
     }
     /// p97b/o8: Keep the active mount across claims, except KR 1370710 (`MonS2Tank 53 -> 54`).
     pub(crate) fn mount_vehicle(&mut self, member: Membership, kind: u16) {
@@ -905,6 +981,11 @@ impl Round {
             "slot_mismatch"
         } else if request.context != 0 {
             "context_mismatch"
+        } else if self.dropped.get(&request.item.index) == Some(&request.item)
+            && request.within_grid(self.catalog.grid)
+        {
+            self.dropped.remove(&request.item.index);
+            "accepted_death_drop"
         } else if self.catalog.hidden.contains_key(&request.item.index) {
             "hidden_unrevealed"
         } else if !request.within_grid(self.catalog.grid)

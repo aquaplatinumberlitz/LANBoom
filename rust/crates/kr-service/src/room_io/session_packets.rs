@@ -3734,6 +3734,15 @@ impl Session {
                                     .life
                                     .forward_report_targets(&report.digest, &recipients)?;
                             }
+                            if report.subtype == 19
+                                && r.rules.c2_c3.utilities
+                                && let Some(ref forward) = report.forward
+                            {
+                                let drops = pickups::Round::decode_death_drops_170(forward);
+                                if !drops.is_empty() {
+                                    next.pickups.register_death_drops(round, drops);
+                                }
+                            }
                             for recipient in recipients {
                                 let mut batch = Runtime::member_batch(
                                     recipient,

@@ -1,5 +1,18 @@
 # Test-Pyramid Audit & Coverage Snapshot · 27/12/2026
 
+### Death-drop `S->C 170/sub19` unblocked by Wine capture (`qa1230-death-drop-capture-r8`) · 30/12/2026
+
+- **Bằng chứng Wine thật (`qa1230-death-drop-capture-r8`, `Aqua05`, `fullgame-drop-probe-r1.tar.gz`):**
+  - `pipiz` (`slot 0`, client KR `CA.exe` thật) nhặt `index=13` (`kind=0`, Bomb) tại `(6, 6)` (`accepted_floor`, `client_tick=928`), sau đó chết bởi `slot 3` (thả 2 bom tự sát: bom 1 phá cá mập, bom 2 chết khi còn cầm đồ).
+  - Client KR thật gửi `C->S 127/sub19`, server relay `S->C 170/sub19` tới các stream `8, 9, 10`: **`stream_hex = "180e00000000030000000108030d0000000000"`**, giải mã **`drops = [{ row: 8, col: 3, index: 13, kind: 0 }]`**.
+  - Xác nhận nguyên nhân cũ: KR 00967 **tái dùng nguyên `item_index` gốc (`13`)** nhưng đổi ô rơi `(8, 3)` — trước đây `pickups::Round::claim()` từ chối vì `consumed.contains(&13)` và `(8, 3) != (6, 6)`.
+  - Đồng thời xác nhận **`native_tls_room_sync_audit_summary` chạy thật trên Wine** ở cả 4 stream (`{"counts": {"chain_wave_emitted": 2, "pickup_rejected": 1}, "retained": 3, "total": 3}`), `60` pickup accepted, `0` lỗi/disconnect.
+  - Ghi chú phụ: bot (`bot_ai/peer.rs:1177`) luôn gửi `count=0` trong `SendDeath19` (chỉ client thật rơi đồ).
+- **Đã nối runtime thật (`pickups.rs`, `room_io/session_packets.rs`, `ingame_tls/room.rs`):**
+  - Thêm `dropped: BTreeMap<u32, Item>` (xóa ở `begin()`/`finish()`), `decode_death_drops_170`, `register_death_drops` (chỉ nhận `index` đã `consumed` trong đúng ván hiện tại & khớp `kind` gốc để chống dup/spoof), cho nhặt lại đúng 1 lần (`accepted_death_drop`).
+  - Log `drops` bên trong `life170-19` và `native_tls_pickup_accepted` / `native_tls_pickup_rejected` (kèm `bytes_hex`).
+  - **Còn giữ `status=design`:** `MapEventDropPlan` (`CGOItemBird` `S->C 199/355/662`) chưa xuất hiện trong các lượt `Village10`/`Desert00`/`Aqua05`, giữ tắt mặc định chờ map có sự kiện máy bay thật.
+
 ### Wiring `equipment_rules` + `bot_ai/safety` (`16c3fbbf`) & Wine runtime check (`qa1230-emu-trap225-r7`) · 30/12/2026
 
 - **`equipment_rules.rs` + `account_serving.rs` (`16c3fbbf`, `source=emu_choice`, `status=design`):**
