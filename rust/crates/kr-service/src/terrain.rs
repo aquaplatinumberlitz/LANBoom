@@ -48,6 +48,28 @@ pub(crate) struct Blast {
     pub processed: Vec<u16>,
     pub cleared: BTreeSet<(u8, u8)>,
 }
+
+/// Server-side Dart grid ray trace result (`source=emu_choice`, `status=candidate`).
+/// Honors `ray_barriers` and `ray_ports` masks (grass/wire passable when open).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DartTrace {
+    InvalidDir,
+    OutOfBounds,
+    HitBomb {
+        id: u16,
+        row: u8,
+        col: u8,
+        range_px: u16,
+    },
+    HitWall {
+        row: u8,
+        col: u8,
+        range_px: u16,
+    },
+    Miss {
+        range_px: u16,
+    },
+}
 #[derive(Clone, Debug)]
 pub(crate) struct Terrain {
     seed: Vec<u8>,
@@ -622,6 +644,77 @@ impl Terrain {
         }
         Blast { processed, cleared }
     }
+    /// Trace a Dart ray cell-by-cell from `(start_row, start_col)` along KR
+    /// direction `0=W, 1=N, 2=E, 3=S` (`source=emu_choice`, `status=candidate`).
+    /// Passes open floor/grass/wire per `ray_ports`/`ray_barriers`, stops at
+    /// walls (`kind == 1`), boxes (`kind == 2`), or active bombs reported by
+    /// `active_bomb_at(row, col)`.
+    pub(crate) fn trace_dart_ray(
+        &self,
+        generation: u64,
+        start_row: u8,
+        start_col: u8,
+        dir: u8,
+        max_distance_px: u16,
+        mut active_bomb_at: impl FnMut(u8, u8) -> Option<u16>,
+    ) -> DartTrace {
+        if self.generation != generation {
+            return DartTrace::OutOfBounds;
+        }
+        let (dr, dc) = match dir {
+            0 => (0i16, -1i16), // W (Left)
+            1 => (-1i16, 0i16), // N (Up)
+            2 => (0i16, 1i16),  // E (Right)
+            3 => (1i16, 0i16),  // S (Down)
+            _ => return DartTrace::InvalidDir,
+        };
+        if start_row >= self.height || start_col >= self.width {
+            return DartTrace::OutOfBounds;
+        }
+        let outgoing = 1u8 << dir;
+        let incoming = 1u8 << (dir ^ 2);
+        let max_steps = (max_distance_px / 40)
+            .max(1)
+            .min(u16::from(self.width.max(self.height)));
+        let mut previous =
+            usize::from(start_row) * usize::from(self.width) + usize::from(start_col);
+        let mut range_px = 40u16;
+        for step in 1..=max_steps {
+            if self.ray_ports[previous] & outgoing == 0 {
+                return DartTrace::HitWall {
+                    row: start_row,
+                    col: start_col,
+                    range_px,
+                };
+            }
+            let nr = i16::from(start_row) + dr * step as i16;
+            let nc = i16::from(start_col) + dc * step as i16;
+            if nr < 0 || nc < 0 || nr >= i16::from(self.height) || nc >= i16::from(self.width) {
+                return DartTrace::Miss { range_px };
+            }
+            let row = nr as u8;
+            let col = nc as u8;
+            let index = usize::from(row) * usize::from(self.width) + usize::from(col);
+            if self.ray_barriers[index] != 0 || self.ray_ports[index] & incoming == 0 {
+                return DartTrace::HitWall { row, col, range_px };
+            }
+            if let Some(id) = active_bomb_at(row, col) {
+                return DartTrace::HitBomb {
+                    id,
+                    row,
+                    col,
+                    range_px,
+                };
+            }
+            if self.kinds[index] != 0 {
+                return DartTrace::HitWall { row, col, range_px };
+            }
+            range_px = range_px.saturating_add(40);
+            previous = index;
+        }
+        DartTrace::Miss { range_px }
+    }
+
     /// Immediately clears a live box cell (used by Drill 127/sub3) and records
     /// clearance for hidden-item reveal without triggering exploding-box chains.
     pub(crate) fn clear_box(&mut self, generation: u64, row: u8, column: u8) -> bool {

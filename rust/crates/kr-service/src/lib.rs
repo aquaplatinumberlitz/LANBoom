@@ -49,6 +49,7 @@ pub mod f7_custom_map_sync;
 mod four_results;
 pub mod hidden_catch;
 pub mod ingame_tls;
+mod item_drop_design;
 mod item_scope;
 mod item_timing;
 mod life;

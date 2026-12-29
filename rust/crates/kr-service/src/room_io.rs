@@ -1129,6 +1129,7 @@ pub fn load(
     floor_catalog.validate_stat_policy(rules.item_policy)?;
     let mut model = Room::with_allocation(count, rules.slot_allocation)?;
     model.full_game_fast_timing = rules.c2_c3.utilities;
+    model.emu_item_timing = rules.c2_c3.utilities;
     model.bombs.set_fuse_ms(bombs::DEFAULT_BOMB_FUSE_MS);
     if let Some(layout) = cfg.eight_team_layout {
         model.set_eight_layout(layout)?;
@@ -1262,6 +1263,7 @@ pub(crate) fn fork(
     rules.player_choices = player_choices;
     model.free_multi_team = rules.teams == TeamPolicy::FreeMultiTeam;
     model.full_game_fast_timing = rules.c2_c3.utilities;
+    model.emu_item_timing = rules.c2_c3.utilities;
     model.bombs.set_fuse_ms(bombs::DEFAULT_BOMB_FUSE_MS);
     model.validate_emit_f3_spawn_203_204()?;
     if model.allow_coop_single_team_start
@@ -1716,6 +1718,10 @@ mod item_policy_integration_tests;
 #[cfg(test)]
 #[path = "room_io_chat_tests.rs"]
 mod chat_integration_tests;
+
+#[cfg(test)]
+#[path = "room_io_item_timing_tests.rs"]
+mod item_timing_integration_tests;
 
 #[cfg(test)]
 mod p532_crash_hunter_tests;

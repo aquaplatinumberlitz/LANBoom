@@ -287,6 +287,10 @@ pub struct Room {
     pub(crate) pvp_draw_after: std::time::Duration,
     pub(crate) participants: BTreeMap<Membership, Participant>,
     pub(crate) full_game_fast_timing: bool,
+    /// Opt-in `source=emu_choice` active-item temporal locks (shield overlap,
+    /// dart cooldown, spring airborne, post-rescue release lock). Kept separate
+    /// from existing LANBoom pickup/charge contracts.
+    pub(crate) emu_item_timing: bool,
     /// Members that requested the result return before the delayed native
     /// `return180` batch became due.
     outcome_returns_requested: BTreeSet<Membership>,
@@ -340,6 +344,7 @@ impl Default for Room {
             pvp_draw_after: crate::four_results::PVP_ROUND_TIMEOUT_DRAW,
             participants: BTreeMap::new(),
             full_game_fast_timing: false,
+            emu_item_timing: false,
             outcome_returns_requested: BTreeSet::new(),
         }
     }

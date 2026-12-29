@@ -61,6 +61,18 @@ impl Session {
         } else {
             false
         };
+        let now = Instant::now();
+        let member_action_locked = if next.emu_item_timing {
+            let timing = &mut next
+                .members
+                .get_mut(&self.identity)
+                .expect("current bomb actor")
+                .item_timing;
+            let _ = timing.poll_spring_landing(now);
+            timing.action_locked(now)
+        } else {
+            false
+        };
         let result = if wrong_profile_power {
             Err("unsupported_profile_power")
         } else if r.managed_round.is_none()
@@ -73,6 +85,9 @@ impl Session {
             && next.members[&self.identity].life.death.is_some()
         {
             Err("dead_owner")
+        } else if matches!(next.phase, Phase::Armed { .. }) && member_action_locked {
+            // emu_choice: block bomb placement while airborne (Spring) or in post-rescue release lock.
+            Err("item_action_locked")
         } else if let Phase::Armed { round } = next.phase {
             let roster: Vec<_> = next.members.values().map(|m| m.key).collect();
             let capacity = next.bomb_capacity[usize::from(member.slot)];

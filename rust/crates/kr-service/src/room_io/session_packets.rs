@@ -2830,8 +2830,21 @@ impl Session {
                         return Err(err("pickup outside measured profile"));
                     }
                 } else {
+                    let now = Instant::now();
+                    let airborne = {
+                        let timing = &mut next
+                            .members
+                            .get_mut(&self.identity)
+                            .expect("current pickup actor")
+                            .item_timing;
+                        let _ = timing.poll_spring_landing(now);
+                        next.emu_item_timing && timing.spring_airborne(now)
+                    };
                     let decision = if next.members[&self.identity].life.blocked_pickup() {
                         request.decision("report_ineligible")
+                    } else if airborne {
+                        // emu_choice: airborne Spring actors cannot collect floor items until landing.
+                        request.decision("spring_airborne")
                     } else if let Phase::Armed { round } = next.phase {
                         let cleared = next.terrain.as_ref().is_some_and(|t| {
                             t.clearance(round, request.row(), request.column())
@@ -2987,19 +3000,57 @@ impl Session {
                     Err(e) => return Err(e),
                 };
                 let now = Instant::now();
+                let (dart_blocked, dart_cooldown) = {
+                    let timing = &mut next
+                        .members
+                        .get_mut(&self.identity)
+                        .expect("current dart actor")
+                        .item_timing;
+                    let _ = timing.poll_spring_landing(now);
+                    (
+                        timing.action_locked(now),
+                        next.emu_item_timing && !timing.dart_ready(now),
+                    )
+                };
                 if let Some(dart) = dart
+                    && dart.dir <= 3
                     && let Phase::Armed { round } = next.phase
                     && !next.members[&self.identity].life.blocked_pickup()
-                    && !next.members[&self.identity].item_timing.release_locked(now)
+                    && !dart_blocked
+                    && !dart_cooldown
                     && next
                         .pickups
                         .take_action_charge(round, m.key, wire::DART_KIND)
                 {
+                    // emu_choice: trace grid ray server-side (honors wall/box/ray_ports masks).
+                    // Misses and wall hits still consume charge per BnbEmu `tryUseDart`.
+                    // KR opcode 138->172 and 122/108 fallback remain unchanged.
+                    let origin_col = (dart.x_px / 40) as u8;
+                    let origin_row = (dart.y_px / 40).saturating_sub(1) as u8;
+                    let (range_px, hit_bomb_id) = match next.terrain.as_ref() {
+                        Some(terrain) => match terrain.trace_dart_ray(
+                            round,
+                            origin_row,
+                            origin_col,
+                            dart.dir,
+                            dart.distance_px,
+                            |r, c| next.bombs.active_bomb_at(round, r, c),
+                        ) {
+                            crate::terrain::DartTrace::HitBomb { id, range_px, .. } => {
+                                (range_px, Some(id))
+                            }
+                            crate::terrain::DartTrace::HitWall { range_px, .. }
+                            | crate::terrain::DartTrace::Miss { range_px } => (range_px, None),
+                            crate::terrain::DartTrace::InvalidDir
+                            | crate::terrain::DartTrace::OutOfBounds => (dart.distance_px, None),
+                        },
+                        None => (dart.distance_px, None),
+                    };
                     next.members
                         .get_mut(&self.identity)
                         .expect("current dart actor")
                         .item_timing
-                        .mark_dart_used(now);
+                        .record_dart(now, origin_row, origin_col, dart.dir, range_px, hit_bomb_id);
                     let reply = packet(172, wire::dart172(dart)?);
                     for peer in next.members.values().filter(|peer| peer.key != m.key) {
                         let mut batch = Runtime::member_batch(
@@ -3127,21 +3178,30 @@ impl Session {
                     if let Some(report) = parsed {
                         let now = Instant::now();
                         let direction = report.packed_step & 0x0f;
-                        let distance_px = (i32::from(report.x) - i32::from(report.col) * 40).abs()
-                            + (i32::from(report.y) - i32::from(report.row) * 40).abs();
-                        let ticks =
-                            ((distance_px.max(1) as u64 + 6) / 7) + u64::from(direction == 1) * 2;
-                        let spring_duration_ms = ticks.max(1) * 30;
+                        // emu_choice: BnbEmu sub_45D1D9/sub_45D572 distance-based airborne arc.
+                        let spring_duration_ms = crate::item_timing::spring_duration_ms(
+                            report.x, report.y, report.row, report.col, direction,
+                        );
+                        let spring_eligible = {
+                            let timing = &mut next
+                                .members
+                                .get_mut(&self.identity)
+                                .expect("current spring actor")
+                                .item_timing;
+                            let _ = timing.poll_spring_landing(now);
+                            timing.spring_ready(now) && !timing.release_locked(now)
+                        };
                         let (reason, forward) = if report.slot != m.slot {
                             ("slot_mismatch", false)
                         } else if let Phase::Armed { round } = next.phase
                             && !next.members[&self.identity].life.blocked_pickup()
-                            && next.members[&self.identity].item_timing.spring_ready(now)
-                            && !next.members[&self.identity].item_timing.release_locked(now)
+                            && spring_eligible
                             && next
                                 .pickups
                                 .has_action_charge(round, m.key, wire::SPRING_KIND)
                         {
+                            // Keep 1 charge per KR 00967 contract until multi-charge jumpCount is
+                            // verified by a KR runtime capture.
                             let _ =
                                 next.pickups
                                     .take_action_charge(round, m.key, wire::SPRING_KIND);
@@ -3149,7 +3209,7 @@ impl Session {
                                 .get_mut(&self.identity)
                                 .expect("current spring actor")
                                 .item_timing
-                                .mark_spring(now, spring_duration_ms);
+                                .mark_spring(now, report.row, report.col, spring_duration_ms);
                             let reply = packet(
                                 170,
                                 wire::spring170(
@@ -3196,10 +3256,21 @@ impl Session {
                         Err(e) => return Err(e),
                     };
                     if let Some(report) = parsed {
+                        let now = Instant::now();
+                        let drill_locked = {
+                            let timing = &mut next
+                                .members
+                                .get_mut(&self.identity)
+                                .expect("current drill actor")
+                                .item_timing;
+                            let _ = timing.poll_spring_landing(now);
+                            next.emu_item_timing && timing.action_locked(now)
+                        };
                         let (reason, forward) = if report.slot != m.slot {
                             ("slot_mismatch", false)
                         } else if let Phase::Armed { round } = next.phase
                             && report.dir <= 3
+                            && !drill_locked
                             && !next.members[&self.identity].life.blocked_pickup()
                             && next
                                 .pickups
@@ -3251,15 +3322,27 @@ impl Session {
                         // Shield floor exists only under remote-sensor; it then needs a charge.
                         let uncharged = !r.rules.item_policy.f1b_remote_sensor();
                         let now = Instant::now();
+                        let shield_timing_ok = {
+                            let timing = &mut next
+                                .members
+                                .get_mut(&self.identity)
+                                .expect("current shield actor")
+                                .item_timing;
+                            let _ = timing.poll_spring_landing(now);
+                            if next.emu_item_timing {
+                                // emu_choice: prevent overlapping active shields & activation during release lock.
+                                timing.shield_ready(now) && !timing.action_locked(now)
+                            } else {
+                                // Existing LANBoom policy contract allows sequential charge relays without sleep.
+                                true
+                            }
+                        };
                         let (reason, forward) = if report.slot != m.slot {
                             ("slot_mismatch", false)
                         } else if let Phase::Armed { round } = next.phase
                             && !next.members[&self.identity].life.blocked_pickup()
                             && (uncharged
-                                || next.members[&self.identity].item_timing.shield_ready(now)
-                                    && !next.members[&self.identity]
-                                        .item_timing
-                                        .release_locked(now)
+                                || shield_timing_ok
                                     && next.pickups.take_action_charge(
                                         round,
                                         m.key,
@@ -3420,6 +3503,7 @@ impl Session {
                                                 && peer.slot == *aux
                                                 && peer.team == m.team
                                                 && !peer.life.blocked_pickup()
+                                                && !peer.item_timing.spring_airborne(now)
                                         })
                                     } else {
                                         false
@@ -3450,7 +3534,24 @@ impl Session {
                                 report.decision("unmeasured_life_action", false)
                             }
                         } else {
-                            if report.subtype == 17
+                            let airborne = {
+                                let timing = &mut next
+                                    .members
+                                    .get_mut(&self.identity)
+                                    .expect("current life actor")
+                                    .item_timing;
+                                let _ = timing.poll_spring_landing(now);
+                                timing.spring_airborne(now)
+                            };
+                            if report.subtype == 17 && airborne {
+                                // emu_choice: airborne Spring actors are immune to flame/touch until landing.
+                                next.members
+                                    .get_mut(&self.identity)
+                                    .expect("current spring actor")
+                                    .life
+                                    .record_report(&report);
+                                report.decision("spring_airborne", false)
+                            } else if report.subtype == 17
                                 && next.members.get(&self.identity).is_some_and(|member| {
                                     member.item_timing.rescue_invulnerable(now)
                                 })
@@ -3499,19 +3600,29 @@ impl Session {
                                     )
                             }
                         };
-                        // emu_choice: a successful self-needle/couple-rescue
-                        // starts the 990 ms invulnerability and 480 ms release
-                        // lock. The wire action remains the authority for KR;
-                        // this state only prevents same-frame reuse locally.
-                        if decision.accepted
-                            && ((report.subtype == 0 && r.rules.life_actions.needle())
-                                || (report.subtype == 18 && r.rules.life_actions.rescue()))
-                        {
-                            next.members
-                                .get_mut(&self.identity)
-                                .expect("current rescue actor")
-                                .item_timing
-                                .mark_rescue(now);
+                        // emu_choice: self-needle grants 990 ms invulnerability + 480 ms release lock;
+                        // teammate touch rescue (`sub=18`) grants 480 ms release lock ONLY (no invulnerability,
+                        // aligned with BnbEmu `rescueActor(..., grantInvuln = false)`).
+                        if decision.accepted {
+                            if report.subtype == 0 && r.rules.life_actions.needle() {
+                                next.members
+                                    .get_mut(&self.identity)
+                                    .expect("current rescue actor")
+                                    .item_timing
+                                    .mark_rescue_kind(
+                                        now,
+                                        crate::item_timing::RescueKind::SelfNeedle,
+                                    );
+                            } else if report.subtype == 18 && r.rules.life_actions.rescue() {
+                                next.members
+                                    .get_mut(&self.identity)
+                                    .expect("current rescue actor")
+                                    .item_timing
+                                    .mark_rescue_kind(
+                                        now,
+                                        crate::item_timing::RescueKind::TeammateTouch,
+                                    );
+                            }
                         }
                         if decision.forward {
                             let recipients: Vec<_> = next

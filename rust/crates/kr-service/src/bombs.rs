@@ -604,6 +604,17 @@ impl Ledger {
         Ok(active.ticket.clone())
     }
 
+    /// Returns the ID of an active, non-detonated bomb at `(row, col)` in `round`.
+    pub(crate) fn active_bomb_at(&self, round: u64, row: u8, column: u8) -> Option<u16> {
+        if self.generation != Some(round) || row >= self.grid.1 || column >= self.grid.0 {
+            return None;
+        }
+        self.active.iter().find_map(|(id, active)| {
+            (!active.detonated && active.request.row == row && active.request.column == column)
+                .then_some(*id)
+        })
+    }
+
     /// Accept a C2S 108 object-hit report. The object ID is authoritative when
     /// present; 0xffff and stale IDs fall back to the reported grid cell, as
     /// the native client can report a hit before S2C 159 has filled the ID.
