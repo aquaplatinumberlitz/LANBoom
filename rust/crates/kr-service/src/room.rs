@@ -92,7 +92,6 @@ pub struct Member {
     pub(crate) pet: Option<kr_wire::kr00967::PetInfo>,
     pub(crate) level: u16,
     pub(crate) bot_carried_needle: bool,
-    pub(crate) item_timing: crate::item_timing::State,
 }
 /// Frozen admission/choice rows for one round, independent of live membership.
 /// A departed transport never remains a command owner merely to retain a rank row.
@@ -443,7 +442,6 @@ impl Room {
             member.life.begin();
             member.punch = false;
             member.shoe = false;
-            member.item_timing.reset();
         }
     }
 
@@ -1013,7 +1011,6 @@ impl Room {
                 pet: None,
                 level: 0,
                 bot_carried_needle: false,
-                item_timing: crate::item_timing::State::default(),
             },
         );
         if create {
@@ -1228,7 +1225,6 @@ impl Room {
             member.item_stats = None;
             member.punch = false;
             member.shoe = false;
-            member.item_timing.reset();
             member.late_after_abort = 0;
         }
         self.aborted = None;
