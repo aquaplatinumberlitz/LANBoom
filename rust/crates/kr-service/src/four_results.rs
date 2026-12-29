@@ -113,21 +113,26 @@ pub(crate) fn outcome(room: &Room, now: Instant) -> Option<Outcome> {
         .filter_map(|m| m.life.death)
         .chain(room.participants.values().filter_map(|p| p.departed))
         .max()?;
-    let latest = room
-        .last_blast
-        .map_or(latest_death, |b| b.max(latest_death));
+    let latest = if room.full_game_fast_timing {
+        latest_death
+    } else {
+        room.last_blast
+            .map_or(latest_death, |b| b.max(latest_death))
+    };
     if now.checked_duration_since(latest)? < room.settle_window() {
         return None;
     }
     if all_dead {
         return Some(Outcome::AllDead);
     }
-    if !room.members.values().any(|m| {
-        m.life.death.is_none()
-            && m.life
-                .survivor
-                .is_some_and(|at| at > latest && m.life.current_survivor(at, room.last_blast))
-    }) {
+    if !room.full_game_fast_timing
+        && !room.members.values().any(|m| {
+            m.life.death.is_none()
+                && m.life
+                    .survivor
+                    .is_some_and(|at| at > latest && m.life.current_survivor(at, room.last_blast))
+        })
+    {
         return None;
     }
     alive.first().copied().map(Outcome::Team)

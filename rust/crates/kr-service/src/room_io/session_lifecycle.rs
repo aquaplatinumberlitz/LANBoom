@@ -483,14 +483,20 @@ impl Session {
                     }
                     Template::AllDead175
                 } else if let Some(&(slot, at)) = dead.first() {
-                    if now.duration_since(at) < settle_window
-                        || r.model.bombs.pending()
-                        || !members.iter().any(|m| {
-                            m.slot != slot
-                                && m.life.survivor.is_some_and(|s| {
-                                    s > at && m.life.current_survivor(s, r.model.last_blast)
-                                })
-                        })
+                    if now.duration_since(at) < settle_window {
+                        return Ok(());
+                    }
+                    // Full-game mode mirrors BnbEmu: once <= 1 team remains alive
+                    // for `settle_window` (1.0s), end immediately without blocking on
+                    // remaining bombs or a post-blast `survivor21` witness packet.
+                    if !r.model.full_game_fast_timing
+                        && (r.model.bombs.pending()
+                            || !members.iter().any(|m| {
+                                m.slot != slot
+                                    && m.life.survivor.is_some_and(|s| {
+                                        s > at && m.life.current_survivor(s, r.model.last_blast)
+                                    })
+                            }))
                     {
                         return Ok(());
                     }

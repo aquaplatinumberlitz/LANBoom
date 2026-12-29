@@ -269,7 +269,7 @@ fn full_game_authentic_bomb_fuse_and_result_settle_timing() {
     room.round_roster = rules::RoundRoster::Players;
     room.full_game_fast_timing = true;
     room.bombs.set_fuse_ms(crate::bombs::DEFAULT_BOMB_FUSE_MS);
-    assert_eq!(room.settle_window(), Duration::from_millis(2500));
+    assert_eq!(room.settle_window(), Duration::from_millis(1000));
 
     let a = room.enter(1, 11, true).unwrap();
     let b = room.enter(2, 22, false).unwrap();
@@ -367,12 +367,13 @@ fn full_game_authentic_bomb_fuse_and_result_settle_timing() {
         .unwrap()
         .life
         .apply(0, &surv, at + Duration::from_millis(500), None);
+    room.last_blast = Some(at + Duration::from_millis(700));
     assert_eq!(
-        crate::four_results::outcome(&room, at + Duration::from_millis(2499)),
+        crate::four_results::outcome(&room, at + Duration::from_millis(999)),
         None
     );
     assert_eq!(
-        crate::four_results::outcome(&room, at + Duration::from_millis(2500)),
+        crate::four_results::outcome(&room, at + Duration::from_millis(1000)),
         Some(crate::four_results::Outcome::Team(0))
     );
 }

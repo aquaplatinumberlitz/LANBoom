@@ -92,6 +92,7 @@ pub struct Member {
     pub(crate) pet: Option<kr_wire::kr00967::PetInfo>,
     pub(crate) level: u16,
     pub(crate) bot_carried_needle: bool,
+    pub(crate) item_timing: crate::item_timing::State,
 }
 /// Frozen admission/choice rows for one round, independent of live membership.
 /// A departed transport never remains a command owner merely to retain a rank row.
@@ -373,12 +374,12 @@ impl Room {
     pub(crate) fn capacity(&self) -> usize {
         self.capacity
     }
-    /// Result settle window after the last player death / blast before emitting `S->C 175`.
-    /// Full-game mode uses authentic Crazy Arcade timing (`2.5s`); legacy diagnostic tests
-    /// retain the measured `8s` CP242 baseline.
+    /// Result settle window after the last player death before emitting `S->C 175`.
+    /// Full-game mode matches BnbEmu `DEFAULT_ONLINE_GAME_OVER_DELAY_MS` (`1.0s`);
+    /// legacy diagnostic tests retain the measured `8s` CP242 baseline.
     pub(crate) fn settle_window(&self) -> std::time::Duration {
         if self.full_game_fast_timing {
-            std::time::Duration::from_millis(2500)
+            std::time::Duration::from_millis(1000)
         } else {
             std::time::Duration::from_secs(8)
         }
@@ -442,6 +443,7 @@ impl Room {
             member.life.begin();
             member.punch = false;
             member.shoe = false;
+            member.item_timing.reset();
         }
     }
 
@@ -1011,6 +1013,7 @@ impl Room {
                 pet: None,
                 level: 0,
                 bot_carried_needle: false,
+                item_timing: crate::item_timing::State::default(),
             },
         );
         if create {
@@ -1225,6 +1228,7 @@ impl Room {
             member.item_stats = None;
             member.punch = false;
             member.shoe = false;
+            member.item_timing.reset();
             member.late_after_abort = 0;
         }
         self.aborted = None;
