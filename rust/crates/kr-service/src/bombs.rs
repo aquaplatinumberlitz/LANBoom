@@ -9,6 +9,17 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// BnbEmu's deterministic equivalent of the KR fuse: 2.6 s. The original
+/// FxServer nominal value is 2.8 s, but its 400 ms loop makes the observed
+/// average about 2.6 s.
+pub(crate) const DEFAULT_BOMB_FUSE_MS: u64 = 2_600;
+/// Maximum delay accepted for C2S 108 dart/object-hit reports.
+pub(crate) const DART_DETONATION_MAX_DELAY_MS: u16 = 500;
+/// Minimum launched-bomb activation delay from BnbEmu.
+pub(crate) const LAUNCHED_BOMB_ACTIVATION_DELAY_MS: u64 = 600;
+/// Fuse after a moving bomb reaches its landing cell.
+pub(crate) const DEFAULT_LANDING_FUSE_MS: u64 = 2_000;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Request {
     key: u32,
@@ -132,6 +143,7 @@ pub(crate) struct Ticket {
     allocation: u64,
     pub id: u16,
     pub owner: Membership,
+    revision: u32,
 }
 #[derive(Clone, Copy)]
 pub(crate) struct Limits {
@@ -194,7 +206,7 @@ impl Default for Ledger {
             next_allocation: 0,
             active: BTreeMap::new(),
             serials: BTreeMap::new(),
-            fuse_ms: 2900,
+            fuse_ms: DEFAULT_BOMB_FUSE_MS,
         }
     }
 }
@@ -397,6 +409,7 @@ impl Ledger {
             allocation,
             id,
             owner,
+            revision: 0,
         };
         self.next_wire += 1;
         self.next_allocation = allocation;
@@ -551,6 +564,9 @@ impl Ledger {
         active.request.row = motion.target_row;
         active.request.column = motion.target_column;
         active.motion = Some(motion);
+        // Invalidate the original placement deadline. A moving bomb gets a
+        // fresh activation/landing schedule owned by the returned revision.
+        active.ticket.revision = active.ticket.revision.wrapping_add(1);
         Ok(active.ticket.clone())
     }
     /// Validates a C2S 122 reason=2 RemoteBomb detonation request once per placed remote bomb.
@@ -587,6 +603,36 @@ impl Ledger {
         active.detonated = true;
         Ok(active.ticket.clone())
     }
+
+    /// Accept a C2S 108 object-hit report. The object ID is authoritative when
+    /// present; 0xffff and stale IDs fall back to the reported grid cell, as
+    /// the native client can report a hit before S2C 159 has filled the ID.
+    pub(crate) fn trigger_hit(
+        &mut self,
+        round: u64,
+        target_id: u16,
+        row: u8,
+        column: u8,
+    ) -> Result<Ticket, &'static str> {
+        if self.generation != Some(round) || row >= self.grid.1 || column >= self.grid.0 {
+            return Err("inactive_bomb");
+        }
+        let id = (target_id != u16::MAX)
+            .then_some(target_id)
+            .filter(|id| self.active.contains_key(id))
+            .or_else(|| {
+                self.active.iter().find_map(|(id, active)| {
+                    ((active.request.row, active.request.column) == (row, column)).then_some(*id)
+                })
+            })
+            .ok_or("inactive_bomb")?;
+        let active = self.active.get_mut(&id).expect("selected active bomb");
+        if active.detonated {
+            return Err("bomb_already_detonated");
+        }
+        active.detonated = true;
+        Ok(active.ticket.clone())
+    }
     /// Close action admission before the first recipient starts its blast write.
     /// The stored deadline, owner, quota and allocation remain unchanged.
     pub(crate) fn prepare_blast(
@@ -609,6 +655,7 @@ impl Ledger {
             && self.active.get(&ticket.id).is_some_and(|a| {
                 a.ticket.allocation == ticket.allocation
                     && a.ticket.owner == ticket.owner
+                    && a.ticket.revision == ticket.revision
                     && a.pending.contains(&recipient)
             })
     }
@@ -621,7 +668,9 @@ impl Ledger {
         Arc::ptr_eq(&self.scope, &ticket.scope)
             && self.generation == Some(ticket.round)
             && self.active.get(&ticket.id).is_some_and(|a| {
-                a.ticket.allocation == ticket.allocation && a.ticket.owner == ticket.owner
+                a.ticket.allocation == ticket.allocation
+                    && a.ticket.owner == ticket.owner
+                    && a.ticket.revision == ticket.revision
             })
     }
     pub fn delivered(&mut self, ticket: &Ticket, recipient: Membership) -> bool {
@@ -806,7 +855,7 @@ mod tests {
                 .unwrap_err(),
             "motion_deadline_closed"
         );
-        ledger
+        let moved = ledger
             .move_shoe(1, a, 0, action, deadline - Duration::from_millis(500))
             .unwrap();
         let crossing = BombAction119 {
@@ -840,7 +889,7 @@ mod tests {
                 .unwrap_err(),
             "motion_path_reserved"
         );
-        assert!(ledger.delivered(&first, a));
+        assert!(ledger.delivered(&moved, a));
         assert_eq!(
             ledger
                 .place(1, b, 1, &placement, &roster, 2)
@@ -848,7 +897,7 @@ mod tests {
                 .unwrap_err(),
             "motion_path_reserved"
         );
-        assert!(ledger.delivered(&first, b));
+        assert!(ledger.delivered(&moved, b));
         assert!(
             ledger
                 .place(1, b, 1, &placement, &roster, 2)
@@ -916,7 +965,7 @@ mod tests {
         );
         assert!(ledger.delivered(&second, a));
         assert!(ledger.delivered(&second, b));
-        ledger.move_punch(1, a, 0, action, Instant::now()).unwrap();
+        let moved = ledger.move_punch(1, a, 0, action, Instant::now()).unwrap();
         let next = Request {
             serial: 1,
             ..peer_request
@@ -928,7 +977,7 @@ mod tests {
                 .unwrap_err(),
             "motion_path_reserved"
         );
-        assert!(ledger.delivered(&first, a));
+        assert!(ledger.delivered(&moved, a));
         assert_eq!(
             ledger
                 .place(1, b, 1, &next, &roster, 2)
@@ -936,7 +985,7 @@ mod tests {
                 .unwrap_err(),
             "motion_path_reserved"
         );
-        assert!(ledger.delivered(&first, b));
+        assert!(ledger.delivered(&moved, b));
         assert!(ledger.place(1, b, 1, &next, &roster, 2).unwrap().is_ok());
     }
     #[test]
@@ -1001,7 +1050,7 @@ mod tests {
         );
         assert!(ledger.delivered(&other, a));
         assert!(ledger.delivered(&other, b));
-        ledger.move_punch(1, a, 0, action, Instant::now()).unwrap();
+        let moved = ledger.move_punch(1, a, 0, action, Instant::now()).unwrap();
         for column in [0, 3, 4, 5, 11, 14] {
             let next = Request {
                 serial: 1,
@@ -1138,7 +1187,7 @@ mod tests {
         );
         assert!(ledger.delivered(&other, a));
         assert!(ledger.delivered(&other, b));
-        ledger.move_punch(1, a, 0, action, Instant::now()).unwrap();
+        let moved = ledger.move_punch(1, a, 0, action, Instant::now()).unwrap();
         for column in [0, 3, 4, 5, 11, 14] {
             let next = Request {
                 serial: 1,
@@ -1258,7 +1307,7 @@ mod tests {
                 "unmeasured_motion_geometry"
             );
         }
-        ledger.move_punch(1, a, 0, action, Instant::now()).unwrap();
+        let moved = ledger.move_punch(1, a, 0, action, Instant::now()).unwrap();
         // Entire-column quarantine includes the vacated source and every
         // possible wrapped cell. A peer cannot allocate a Shoe bomb there.
         let peer = Request {
@@ -1273,7 +1322,7 @@ mod tests {
                 .unwrap_err(),
             "motion_path_reserved"
         );
-        assert!(ledger.delivered(&ticket, a));
+        assert!(ledger.delivered(&moved, a));
         assert_eq!(
             ledger
                 .place(1, b, 1, &peer, &[a, b], 2)
@@ -1281,7 +1330,7 @@ mod tests {
                 .unwrap_err(),
             "motion_path_reserved"
         );
-        assert!(ledger.delivered(&ticket, b));
+        assert!(ledger.delivered(&moved, b));
         let second = ledger.place(1, b, 1, &peer, &[a, b], 2).unwrap().unwrap();
         let shoe = BombAction119 {
             motion: BombMotion162 {
@@ -1668,5 +1717,24 @@ mod tests {
         assert!(ledger.deliverable(&ticket, a));
         assert!(ledger.delivered(&ticket, a));
         assert!(!ledger.pending());
+    }
+
+    #[test]
+    fn object_hit_prefers_id_falls_back_to_cell_and_deduplicates() {
+        let a = member(1, 11);
+        let b = member(2, 22);
+        let roster = [a, b];
+        let mut ledger = Ledger::default();
+        ledger.begin(1);
+        let ticket = ledger
+            .place(1, a, 0, &request(1), &roster, 1)
+            .unwrap()
+            .unwrap();
+        assert_eq!(ticket.id, 1);
+        assert_eq!(ledger.trigger_hit(1, u16::MAX, 3, 3).unwrap().id, ticket.id);
+        assert!(matches!(
+            ledger.trigger_hit(1, ticket.id, 3, 3),
+            Err("bomb_already_detonated")
+        ));
     }
 }

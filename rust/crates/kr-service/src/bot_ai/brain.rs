@@ -10,16 +10,22 @@ use std::{
 pub const UDP_MOVE_FRAME_LEN: usize = 17;
 /// `12.5 packets/sec` (`80ms` interval), well within `CP377` (`<= 27 pkt/s`).
 pub const UDP_MOVE_INTERVAL: Duration = Duration::from_millis(80);
-/// Authentic full-game bomb fuse (`ms`) before server detonation (`2900ms`).
-pub const DEFAULT_BOMB_FUSE_MS: u64 = 2900;
-/// Bubble-trapped survival window before automatic pop-death (`~5000ms`).
-pub const BUBBLE_TRAP_DURATION_MS: u64 = 5000;
+/// BnbEmu-aligned deterministic bomb fuse (`ms`).
+pub const DEFAULT_BOMB_FUSE_MS: u64 = crate::bombs::DEFAULT_BOMB_FUSE_MS;
+/// Authoritative flame/water damage window used after S2C 158. Keeping the
+/// window alive for several AI ticks prevents a bot from visually entering a
+/// flame cell between the explosion packet and the next movement update.
+pub const FLAME_DAMAGE_WINDOW_MS: u64 = 570;
+/// Bubble-trapped survival window before automatic pop-death (`7000ms`).
+pub const BUBBLE_TRAP_DURATION_MS: u64 = 7000;
 /// Delay (`ms`) after round start (`play196`/`153`) during `READY! GO!` countdown
 /// where bots stand still like human players.
 pub const ROUND_START_FREEZE_MS: u64 = 3000;
-/// Minimum time (`ms`) a trapped bot stays inside the bubble before enemy touch
-/// pop-kills it, so the trap animation renders clearly instead of snapping to pop.
-pub const MIN_TRAP_BEFORE_ENEMY_POP_MS: u64 = 550;
+/// BnbEmu bubble touch protection lock (`840ms`) before enemy pop or rescue.
+pub const MIN_TRAP_BEFORE_ENEMY_POP_MS: u64 = 840;
+/// Needle rescue invulnerability and release animation lock from BnbEmu.
+pub const RESCUE_INVULN_MS: u64 = 990;
+pub const RELEASE_ANIM_LOCK_MS: u64 = 480;
 const ALL_RAY_PORTS: u8 = 0b1111;
 
 pub type Tile = (u8, u8);
@@ -614,10 +620,13 @@ pub struct BotBrain {
     pub has_needle: bool,
     pub shield_charges: u8,
     pub shield_active_until_ms: u64,
+    pub invulnerable_until_ms: u64,
+    pub release_lock_until_ms: u64,
     pub start_freeze_until_ms: u64,
     pub needle_supported: bool,
     pub rescue_supported: bool,
     pub shield_supported: bool,
+    active_flames: BTreeMap<Tile, u64>,
     last_decision_ms: Option<u64>,
     last_move_step_ms: Option<u64>,
     last_udp_emit_ms: Option<u64>,
@@ -655,10 +664,13 @@ impl BotBrain {
             has_needle: false,
             shield_charges: 0,
             shield_active_until_ms: 0,
+            invulnerable_until_ms: 0,
+            release_lock_until_ms: 0,
             start_freeze_until_ms: 0,
             needle_supported: true,
             rescue_supported: true,
             shield_supported: false,
+            active_flames: BTreeMap::new(),
             last_decision_ms: None,
             last_move_step_ms: None,
             last_udp_emit_ms: None,
@@ -749,6 +761,30 @@ impl BotBrain {
         );
     }
 
+    fn apply_flame_damage(&mut self, now_ms: u64) -> Option<BotAction> {
+        self.active_flames.retain(|_, expires| *expires > now_ms);
+        if self.life != BotLifeState::Alive
+            || now_ms < self.invulnerable_until_ms
+            || !self.active_flames.contains_key(&(self.row, self.col))
+        {
+            return None;
+        }
+        let (min_d, max_d) = self.difficulty.profile().needle_delay_range_ms;
+        let span = (max_d.saturating_sub(min_d)).max(1);
+        let needle_delay = min_d + (self.next_rand() % span);
+        self.life = BotLifeState::Trapped {
+            trapped_at_ms: now_ms,
+            needle_pop_at_ms: now_ms + needle_delay,
+            deadline_ms: now_ms + BUBBLE_TRAP_DURATION_MS,
+        };
+        self.target_tile = None;
+        self.moving = false;
+        Some(BotAction::SendTrap17 {
+            pixel_x: self.pixel_x.max(0) as u16,
+            pixel_y: self.pixel_y.max(0) as u16,
+        })
+    }
+
     /// Handle `S->C 158` bomb detonation: update soft-boxes, reveal hidden items,
     /// and check whether this bot's tile lies inside the unobstructed blast ray!
     pub fn on_bomb_exploded(&mut self, root_id: u16, now_ms: u64) -> Vec<BotAction> {
@@ -779,6 +815,11 @@ impl BotBrain {
                     queue.push_back(cb);
                 }
             }
+        }
+
+        for cell in &all_affected {
+            self.active_flames
+                .insert(*cell, now_ms.saturating_add(FLAME_DAMAGE_WINDOW_MS));
         }
 
         let mut secondary = VecDeque::new();
@@ -840,33 +881,24 @@ impl BotBrain {
         }
 
         if self.life == BotLifeState::Alive && all_affected.contains(&(self.row, self.col)) {
-            if now_ms < self.shield_active_until_ms {
+            if now_ms < self.shield_active_until_ms || now_ms < self.invulnerable_until_ms {
                 // Active Shield absorbs the blast.
+                self.active_flames.remove(&(self.row, self.col));
             } else if self.shield_charges > 0
                 && self.shield_supported
                 && self.difficulty.profile().use_active_items
             {
                 self.shield_charges -= 1;
                 self.shield_active_until_ms = now_ms + 1500;
+                self.active_flames.remove(&(self.row, self.col));
                 actions.push(BotAction::UseShield127 {
                     pixel_x: self.pixel_x.max(0) as u16,
                     pixel_y: self.pixel_y.max(0) as u16,
                 });
             } else {
-                let (min_d, max_d) = self.difficulty.profile().needle_delay_range_ms;
-                let span = (max_d.saturating_sub(min_d)).max(1);
-                let needle_delay = min_d + (self.next_rand() % span);
-                self.life = BotLifeState::Trapped {
-                    trapped_at_ms: now_ms,
-                    needle_pop_at_ms: now_ms + needle_delay,
-                    deadline_ms: now_ms + BUBBLE_TRAP_DURATION_MS,
-                };
-                self.target_tile = None;
-                self.moving = false;
-                actions.push(BotAction::SendTrap17 {
-                    pixel_x: self.pixel_x.max(0) as u16,
-                    pixel_y: self.pixel_y.max(0) as u16,
-                });
+                if let Some(action) = self.apply_flame_damage(now_ms) {
+                    actions.push(action);
+                }
             }
         }
         actions
@@ -956,6 +988,14 @@ impl BotBrain {
         if slot == self.slot {
             match subtype {
                 1 | 18 | 21 => {
+                    if subtype == 1 {
+                        self.invulnerable_until_ms =
+                            now_ms.saturating_add(RESCUE_INVULN_MS);
+                    }
+                    if subtype == 1 || subtype == 18 {
+                        self.release_lock_until_ms =
+                            now_ms.saturating_add(RELEASE_ANIM_LOCK_MS);
+                    }
                     if matches!(self.life, BotLifeState::Trapped { .. }) {
                         self.life = BotLifeState::Alive;
                     }
@@ -1193,6 +1233,13 @@ impl BotBrain {
         if now_ms < self.start_freeze_until_ms {
             return actions;
         }
+        if now_ms < self.release_lock_until_ms {
+            return actions;
+        }
+
+        if let Some(action) = self.apply_flame_damage(now_ms) {
+            return vec![action];
+        }
         let profile = self.difficulty.profile();
 
         match self.life {
@@ -1203,7 +1250,9 @@ impl BotBrain {
                 deadline_ms,
             } => {
                 // 1. Living teammate touch-rescue on our tile!
-                if self.rescue_supported {
+                if self.rescue_supported
+                    && now_ms >= trapped_at_ms.saturating_add(MIN_TRAP_BEFORE_ENEMY_POP_MS)
+                {
                     let rescuer = self
                         .world
                         .peers
@@ -1216,6 +1265,8 @@ impl BotBrain {
                         .map(|p| p.slot);
                     if let Some(rescuer_slot) = rescuer {
                         self.life = BotLifeState::Alive;
+                        self.release_lock_until_ms =
+                            now_ms.saturating_add(RELEASE_ANIM_LOCK_MS);
                         actions.push(BotAction::SendRescue18 {
                             rescuer_slot,
                             pixel_x: self.pixel_x.max(0) as u16,
@@ -1249,6 +1300,9 @@ impl BotBrain {
                 {
                     self.has_needle = false;
                     self.life = BotLifeState::Alive;
+                    self.invulnerable_until_ms = now_ms.saturating_add(RESCUE_INVULN_MS);
+                    self.release_lock_until_ms =
+                        now_ms.saturating_add(RELEASE_ANIM_LOCK_MS);
                     actions.push(BotAction::SendNeedleEscape {
                         pixel_x: self.pixel_x.max(0) as u16,
                         pixel_y: self.pixel_y.max(0) as u16,
@@ -1557,6 +1611,10 @@ impl BotBrain {
             return None;
         }
         if now_ms > 0 && now_ms < self.start_freeze_until_ms {
+            self.last_move_step_ms = Some(now_ms);
+            return None;
+        }
+        if now_ms < self.release_lock_until_ms {
             self.last_move_step_ms = Some(now_ms);
             return None;
         }

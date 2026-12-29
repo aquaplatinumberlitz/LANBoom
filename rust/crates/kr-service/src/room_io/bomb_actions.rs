@@ -255,7 +255,7 @@ impl Session {
                     immediate.subject = (!next.player_round()).then_some(member.key);
                     effects.push((peer.key.identity, immediate));
                     if let Some(blast) = &blast {
-                        let fuse_ms = 2900;
+                        let fuse_ms = bombs::DEFAULT_BOMB_FUSE_MS;
                         let mut due = Runtime::member_batch(
                             peer.key,
                             Some(ticket.round),
@@ -368,6 +368,8 @@ impl Session {
                     }));
                 }
                 let reply = packet(162, motion.encode()?);
+                let activated = packet(138, wire::bomb_state138(ticket.id, 1, 0)?);
+                let blast = packet(158, bombs::explode158(ticket.id)?);
                 for peer in next.members.values() {
                     let mut batch = Runtime::member_batch(
                         peer.key,
@@ -387,6 +389,43 @@ impl Session {
                         ticket: ticket.clone(),
                     };
                     effects.push((peer.key.identity, batch));
+
+                    // BnbEmu keeps a launched/moved bomb inactive for at least
+                    // 600 ms, then gives it a 2 s landing fuse. The old
+                    // placement deadline carries the previous ticket revision
+                    // and is rejected by the ledger after move_action().
+                    let mut activation = Runtime::member_batch(
+                        peer.key,
+                        Some(ticket.round),
+                        bombs::LAUNCHED_BOMB_ACTIVATION_DELAY_MS,
+                        vec![("bomb_state138_active".into(), activated.clone())],
+                    );
+                    activation.subject = (!next.player_round()).then_some(member.key);
+                    activation.guard = Guard::Bomb {
+                        member: peer.key,
+                        ticket: ticket.clone(),
+                    };
+                    effects.push((peer.key.identity, activation));
+
+                    let mut due = Runtime::member_batch(
+                        peer.key,
+                        Some(ticket.round),
+                        bombs::LAUNCHED_BOMB_ACTIVATION_DELAY_MS
+                            + bombs::DEFAULT_LANDING_FUSE_MS,
+                        vec![("bomb158_landing".into(), blast.clone())],
+                    );
+                    due.subject = (!next.player_round()).then_some(member.key);
+                    due.guard = Guard::Bomb {
+                        member: peer.key,
+                        ticket: ticket.clone(),
+                    };
+                    due.bomb_complete = Some((ticket.clone(), peer.key));
+                    due.bomb_partner = next
+                        .members
+                        .values()
+                        .find(|m| m.key != peer.key && m.key.connection == peer.key.connection)
+                        .map(|m| m.key);
+                    effects.push((peer.key.identity, due));
                 }
                 *bomb = Some(BombObservation {
                     accepted: true,

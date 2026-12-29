@@ -1992,12 +1992,43 @@ fn punch_place_cell(c: &mut Case, row: u8, column: u8) -> (u16, Vec<Batch>) {
     }
     (id, deadlines)
 }
+
+/// Drain the three server batches produced by a launched bomb: motion,
+/// activation (138/state=1), and the landing explosion (158). The placement
+/// fuse batch is intentionally left untouched by the caller; its old ticket
+/// revision must be rejected after the move.
+fn launched_batches(c: &mut Case, expected_motion: &[u8]) -> (Vec<Batch>, Vec<Batch>) {
+    let mut motions = Vec::new();
+    let mut landings = Vec::new();
+    for session in &mut c.sessions {
+        let motion = session.inbox.try_recv().unwrap();
+        assert!(session.valid(&motion));
+        assert_eq!(motion.packets[0].1.opcode, 162);
+        assert_eq!(motion.packets[0].1.payload, expected_motion);
+        let motion_due = motion.due;
+        motions.push(motion);
+
+        let activation = session.inbox.try_recv().unwrap();
+        assert!(session.valid(&activation));
+        assert_eq!(activation.packets[0].1.opcode, 138);
+        assert!(activation.due.duration_since(motion_due)
+            >= std::time::Duration::from_millis(590));
+
+        let landing = session.inbox.try_recv().unwrap();
+        assert!(session.valid(&landing));
+        assert_eq!(landing.packets[0].1.opcode, 158);
+        let activation_due = activation.due;
+        assert!(landing.due.duration_since(activation_due)
+            >= std::time::Duration::from_millis(1_990));
+        landings.push(landing);
+    }
+    (motions, landings)
+}
 #[test]
 fn punch_keeps_deadline_quota_and_owner_then_commits_terrain_at_moved_root() {
     let mut c = punch_case();
     punch_pickup(&mut c);
-    let (id, mut deadlines) = punch_place(&mut c, 6);
-    let due = deadlines.iter().map(|b| b.due).collect::<Vec<_>>();
+    let (id, placement_deadlines) = punch_place(&mut c, 6);
     let request = punch_body(0, id, 6);
     assert!(
         c.sessions[0]
@@ -2007,12 +2038,7 @@ fn punch_keeps_deadline_quota_and_owner_then_commits_terrain_at_moved_root() {
             .unwrap()
             .accepted
     );
-    for session in &mut c.sessions {
-        let motion = session.inbox.try_recv().unwrap();
-        assert!(session.valid(&motion));
-        assert_eq!(motion.packets[0].1.opcode, 162);
-        assert_eq!(motion.packets[0].1.payload, request[..9]);
-    }
+    let (_, mut deadlines) = launched_batches(&mut c, &request[..9]);
     assert_eq!(
         c.sessions[0]
             .packet(119, &request)
@@ -2034,7 +2060,7 @@ fn punch_keeps_deadline_quota_and_owner_then_commits_terrain_at_moved_root() {
     );
     for (i, session) in c.sessions.iter().enumerate() {
         assert!(session.prepare_delivery(&mut deadlines[i]).unwrap());
-        assert_eq!(deadlines[i].due, due[i]);
+        assert!(deadlines[i].due >= placement_deadlines[i].due);
         assert_eq!(
             deadlines[i]
                 .packets
@@ -2073,8 +2099,7 @@ fn punch_keeps_deadline_quota_and_owner_then_commits_terrain_at_moved_root() {
 fn punch_down_queue_rollback_reserves_target_and_keeps_owner_quota_until_all_receipts() {
     let mut c = punch_case();
     punch_pickup(&mut c);
-    let (id, mut deadlines) = punch_place(&mut c, 6);
-    let original_due = deadlines.iter().map(|batch| batch.due).collect::<Vec<_>>();
+    let (id, placement_deadlines) = punch_place(&mut c, 6);
     let mut request = punch_body(0, id, 6);
     request[2] = write_uint(1, Width::U8).unwrap()[0];
     request[7] = write_uint(7, Width::U8).unwrap()[0];
@@ -2100,12 +2125,7 @@ fn punch_down_queue_rollback_reserves_target_and_keeps_owner_quota_until_all_rec
             .unwrap()
             .accepted
     );
-    for session in &mut c.sessions {
-        let batch = session.inbox.try_recv().unwrap();
-        assert!(session.valid(&batch));
-        assert_eq!(batch.packets[0].1.opcode, 162);
-        assert_eq!(batch.packets[0].1.payload, request[..9]);
-    }
+    let (_, mut deadlines) = launched_batches(&mut c, &request[..9]);
     {
         let r = c.shared.lock().unwrap();
         let terrain = r.model.terrain.as_ref().unwrap();
@@ -2136,7 +2156,7 @@ fn punch_down_queue_rollback_reserves_target_and_keeps_owner_quota_until_all_rec
     );
     for (index, session) in c.sessions.iter().enumerate() {
         assert!(session.prepare_delivery(&mut deadlines[index]).unwrap());
-        assert_eq!(deadlines[index].due, original_due[index]);
+        assert!(deadlines[index].due >= placement_deadlines[index].due);
         assert_eq!(
             deadlines[index].packets[0].1.payload,
             wire::rebind158(id).unwrap()
@@ -2370,7 +2390,7 @@ fn queued_punch_cannot_survive_actor_departure_or_a_new_membership_visit() {
 fn admitted_punch_and_deadline_survive_actor_departure_in_current_player_round_only() {
     let mut c = punch_case();
     punch_pickup(&mut c);
-    let (id, mut deadlines) = punch_place(&mut c, 6);
+    let (id, placement_deadlines) = punch_place(&mut c, 6);
     assert!(
         c.sessions[0]
             .packet(119, &punch_body(0, id, 6))
@@ -2379,7 +2399,8 @@ fn admitted_punch_and_deadline_survive_actor_departure_in_current_player_round_o
             .unwrap()
             .accepted
     );
-    let motion = c.sessions[1].inbox.try_recv().unwrap();
+    let (motions, mut deadlines) = launched_batches(&mut c, &punch_body(0, id, 6)[..9]);
+    let motion = motions.into_iter().nth(1).unwrap();
     let actor = c.keys[0];
     {
         let mut r = c.shared.lock().unwrap();
@@ -2394,7 +2415,7 @@ fn admitted_punch_and_deadline_survive_actor_departure_in_current_player_round_o
     // from the departed account. Both162 and its deadline must still agree.
     assert!(c.sessions[1].valid(&motion));
     assert!(c.sessions[0].packet(119, &punch_body(0, id, 6)).is_err());
-    assert!(!c.sessions[0].valid(&deadlines[0]));
+    assert!(!c.sessions[0].valid(&placement_deadlines[0]));
     assert!(c.sessions[1].prepare_delivery(&mut deadlines[1]).unwrap());
     assert_eq!(
         deadlines[1].packets[0].1.payload,
@@ -2472,8 +2493,7 @@ fn cell_bomb(slot: u8, serial: u32, row: u8, column: u8, key: u32) -> Vec<u8> {
 fn shoe_corridor_stays_reserved_until_all_deadlines_finish_then_quota_and_terrain_commit() {
     let mut c = shoe_case();
     shoe_pickup(&mut c);
-    let (id, mut deadlines) = punch_place(&mut c, 6);
-    let due = deadlines.iter().map(|d| d.due).collect::<Vec<_>>();
+    let (id, placement_deadlines) = punch_place(&mut c, 6);
     let body = shoe_body(0, id);
     assert!(
         c.sessions[0]
@@ -2483,12 +2503,7 @@ fn shoe_corridor_stays_reserved_until_all_deadlines_finish_then_quota_and_terrai
             .unwrap()
             .accepted
     );
-    for session in &mut c.sessions {
-        let batch = session.inbox.try_recv().unwrap();
-        assert!(session.valid(&batch));
-        assert_eq!(batch.packets[0].1.opcode, 162);
-        assert_eq!(batch.packets[0].1.payload, body[..9]);
-    }
+    let (_, mut deadlines) = launched_batches(&mut c, &body[..9]);
     assert_eq!(
         c.sessions[0]
             .packet(119, &body)
@@ -2517,7 +2532,7 @@ fn shoe_corridor_stays_reserved_until_all_deadlines_finish_then_quota_and_terrai
                 .prepare_delivery(&mut deadlines[index])
                 .unwrap()
         );
-        assert_eq!(deadlines[index].due, due[index]);
+        assert!(deadlines[index].due >= placement_deadlines[index].due);
         assert_eq!(
             deadlines[index]
                 .packets
@@ -2719,7 +2734,7 @@ fn shoe_terrain_or_queue_rejection_can_retry_without_publishing_moved_root() {
 fn admitted_shoe_corridor_and_peer_motion_survive_actor_departure_but_not_allocation_retirement() {
     let mut c = shoe_case();
     shoe_pickup(&mut c);
-    let (id, mut deadlines) = punch_place(&mut c, 6);
+    let (id, placement_deadlines) = punch_place(&mut c, 6);
     assert!(
         c.sessions[0]
             .packet(119, &shoe_body(0, id))
@@ -2728,7 +2743,8 @@ fn admitted_shoe_corridor_and_peer_motion_survive_actor_departure_but_not_alloca
             .unwrap()
             .accepted
     );
-    let motion = c.sessions[1].inbox.try_recv().unwrap();
+    let (motions, mut deadlines) = launched_batches(&mut c, &shoe_body(0, id)[..9]);
+    let motion = motions.into_iter().nth(1).unwrap();
     {
         let mut r = c.shared.lock().unwrap();
         r.model.depart_player(c.keys[0], Instant::now()).unwrap();
@@ -2746,6 +2762,7 @@ fn admitted_shoe_corridor_and_peer_motion_survive_actor_departure_but_not_alloca
             .reason,
         "motion_path_reserved"
     );
+    assert!(!c.sessions[1].valid(&placement_deadlines[1]));
     assert!(c.sessions[1].prepare_delivery(&mut deadlines[1]).unwrap());
     c.sessions[1].finish(&deadlines[1]).unwrap();
     assert!(!c.sessions[1].valid(&motion));
@@ -2766,8 +2783,7 @@ fn admitted_shoe_corridor_and_peer_motion_survive_actor_departure_but_not_alloca
 fn punch_horizontal_queue_rollback_keeps_row_reservation_and_original_deadline() {
     let mut c = punch_case();
     punch_pickup(&mut c);
-    let (id, mut deadlines) = punch_place(&mut c, 6);
-    let original_due = deadlines.iter().map(|batch| batch.due).collect::<Vec<_>>();
+    let (id, placement_deadlines) = punch_place(&mut c, 6);
     let mut request = punch_body(0, id, 6);
     request[2] = write_uint(0, Width::U8).unwrap()[0];
     request[7] = write_uint(6, Width::U8).unwrap()[0];
@@ -2794,12 +2810,7 @@ fn punch_horizontal_queue_rollback_keeps_row_reservation_and_original_deadline()
             .unwrap()
             .accepted
     );
-    for session in &mut c.sessions {
-        let batch = session.inbox.try_recv().unwrap();
-        assert!(session.valid(&batch));
-        assert_eq!(batch.packets[0].1.opcode, 162);
-        assert_eq!(batch.packets[0].1.payload, request[..9]);
-    }
+    let (_, mut deadlines) = launched_batches(&mut c, &request[..9]);
     {
         let r = c.shared.lock().unwrap();
         let terrain = r.model.terrain.as_ref().unwrap();
@@ -2830,7 +2841,7 @@ fn punch_horizontal_queue_rollback_keeps_row_reservation_and_original_deadline()
     );
     for (index, session) in c.sessions.iter().enumerate() {
         assert!(session.prepare_delivery(&mut deadlines[index]).unwrap());
-        assert_eq!(deadlines[index].due, original_due[index]);
+        assert!(deadlines[index].due >= placement_deadlines[index].due);
         assert_eq!(
             deadlines[index].packets[0].1.payload,
             wire::rebind158(id).unwrap()
@@ -2971,8 +2982,7 @@ fn horizontal_punch_cancellation_anywhere_on_row_rejects_without_partial_motion(
 fn selector2_queue_rollback_keeps_row_reservation_and_original_deadline() {
     let mut c = punch_case();
     punch_pickup(&mut c);
-    let (id, mut deadlines) = punch_place_cell(&mut c, 6, 4);
-    let original_due = deadlines.iter().map(|batch| batch.due).collect::<Vec<_>>();
+    let (id, placement_deadlines) = punch_place_cell(&mut c, 6, 4);
     let mut request = punch_body(0, id, 6);
     request[2] = write_uint(2, Width::U8).unwrap()[0];
     request[7] = write_uint(6, Width::U8).unwrap()[0];
@@ -3000,12 +3010,7 @@ fn selector2_queue_rollback_keeps_row_reservation_and_original_deadline() {
             .unwrap()
             .accepted
     );
-    for session in &mut c.sessions {
-        let batch = session.inbox.try_recv().unwrap();
-        assert!(session.valid(&batch));
-        assert_eq!(batch.packets[0].1.opcode, 162);
-        assert_eq!(batch.packets[0].1.payload, request[..9]);
-    }
+    let (_, mut deadlines) = launched_batches(&mut c, &request[..9]);
     {
         let r = c.shared.lock().unwrap();
         let terrain = r.model.terrain.as_ref().unwrap();
@@ -3036,7 +3041,7 @@ fn selector2_queue_rollback_keeps_row_reservation_and_original_deadline() {
     );
     for (index, session) in c.sessions.iter().enumerate() {
         assert!(session.prepare_delivery(&mut deadlines[index]).unwrap());
-        assert_eq!(deadlines[index].due, original_due[index]);
+        assert!(deadlines[index].due >= placement_deadlines[index].due);
         assert_eq!(
             deadlines[index].packets[0].1.payload,
             wire::rebind158(id).unwrap()

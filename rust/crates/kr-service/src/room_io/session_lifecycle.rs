@@ -553,6 +553,7 @@ impl Session {
                 | 118
                 | 119
                 | 122
+                | 108
                 | 126
                 | 138
                 | 139
@@ -737,7 +738,12 @@ impl Session {
             return Ok(false);
         }
         if let Some((ticket, recipient)) = &batch.bomb_complete {
-            if batch.packets.len() != 1 || batch.packets[0].1.opcode != 158 {
+            let valid_blast = batch.packets.len() == 1
+                && batch.packets[0].1.opcode == 158
+                || batch.packets.len() == 2
+                    && batch.packets[0].1.opcode == 138
+                    && batch.packets[1].1.opcode == 158;
+            if !valid_blast {
                 return Err(err("invalid bomb deadline batch"));
             }
             let mut runtime = self.shared.lock().map_err(|_| err("room unavailable"))?;

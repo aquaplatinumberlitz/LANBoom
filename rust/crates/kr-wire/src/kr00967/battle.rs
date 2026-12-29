@@ -709,6 +709,42 @@ pub fn dart172(dart: Dart138) -> io::Result<Vec<u8>> {
     Ok(out)
 }
 
+/// C2S 108 object-hit report used by darts and other early-detonation paths.
+/// The same opcode is used by the lobby map selector, so this decoder is only
+/// meaningful while a battle is armed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BombHit108 {
+    pub target_object_id: u16,
+    pub row: u8,
+    pub column: u8,
+    pub delay_ms: u16,
+}
+
+pub fn bomb_hit108(body: &[u8]) -> io::Result<BombHit108> {
+    if body.len() != 6 {
+        return Err(io::Error::other("unsupported bomb hit108 shape"));
+    }
+    Ok(BombHit108 {
+        target_object_id: uint(&body[..2], Width::U16)? as u16,
+        row: uint(&body[2..3], Width::U8)? as u8,
+        column: uint(&body[3..4], Width::U8)? as u8,
+        delay_ms: uint(&body[4..6], Width::U16)? as u16,
+    })
+}
+
+/// S2C 138 single bomb state update. State zero carries the opaque native
+/// parameter dword and is the authoritative early-detonation notification.
+pub fn bomb_state138(id: u16, state: u8, param: u32) -> io::Result<Vec<u8>> {
+    let mut out = Vec::with_capacity(if state == 0 { 8 } else { 4 });
+    out.extend(write_uint(1, Width::U8).map_err(io::Error::other)?);
+    out.extend(write_uint(u64::from(id), Width::U16).map_err(io::Error::other)?);
+    out.extend(write_uint(u64::from(state), Width::U8).map_err(io::Error::other)?);
+    if state == 0 {
+        out.extend(write_uint(u64::from(param), Width::U32).map_err(io::Error::other)?);
+    }
+    Ok(out)
+}
+
 /// Measured C2S 139 4-byte Group 11 cell placement report (E781B0 -> E646E0 S2C 173).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PlaceItem139 {
@@ -1903,5 +1939,45 @@ mod tests {
         req_bytes[0] = 1 ^ 0x5a;
         assert_eq!(reply, req_bytes);
         assert!(decode_block_move123(&[0u8; 9]).is_err());
+    }
+
+    #[test]
+    fn bomb_hit108_and_state138_use_measured_shapes() {
+        let body = [
+            write_uint(540, Width::U16).unwrap(),
+            write_uint(6, Width::U8).unwrap(),
+            write_uint(5, Width::U8).unwrap(),
+            write_uint(96, Width::U16).unwrap(),
+        ]
+        .concat();
+        assert_eq!(
+            bomb_hit108(&body).unwrap(),
+            BombHit108 {
+                target_object_id: 540,
+                row: 6,
+                column: 5,
+                delay_ms: 96,
+            }
+        );
+        assert!(bomb_hit108(&body[..5]).is_err());
+        assert_eq!(
+            bomb_state138(540, 0, 0).unwrap(),
+            [
+                write_uint(1, Width::U8).unwrap(),
+                write_uint(540, Width::U16).unwrap(),
+                write_uint(0, Width::U8).unwrap(),
+                write_uint(0, Width::U32).unwrap(),
+            ]
+            .concat()
+        );
+        assert_eq!(
+            bomb_state138(540, 1, 0).unwrap(),
+            [
+                write_uint(1, Width::U8).unwrap(),
+                write_uint(540, Width::U16).unwrap(),
+                write_uint(1, Width::U8).unwrap(),
+            ]
+            .concat()
+        );
     }
 }

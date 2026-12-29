@@ -2435,7 +2435,17 @@ impl Session {
                             // derive an item, index or eligibility from it.
                             // Bound observations, then use the same current-cell
                             // clearance policy as the sentinel reports below.
-                            next.observe_opaque142(member.key)?;
+                            // On large maps (e.g. CaJJ_Forest07), breaking 64+
+                            // blocks naturally emits >64 C->S 142 packets: soft-
+                            // guard budget exhaustion instead of disconnecting.
+                            if let Err(e) = next.observe_opaque142(member.key) {
+                                if r.rules.c2_c3.utilities {
+                                    soft_guard_ignored =
+                                        Some(("opaque142_budget", opcode, body.len(), None));
+                                } else {
+                                    return Err(e);
+                                }
+                            }
                         }
                         if !next.pickups.hidden_cell(row, col) {
                             "unknown_hidden_cell"
@@ -2472,7 +2482,14 @@ impl Session {
                     {
                         return Err(err("unsupported four bomb-only142 report"));
                     }
-                    next.observe_opaque142(member.key)?;
+                    if let Err(e) = next.observe_opaque142(member.key) {
+                        if r.rules.c2_c3.utilities {
+                            soft_guard_ignored =
+                                Some(("opaque142_budget", opcode, body.len(), None));
+                        } else {
+                            return Err(e);
+                        }
+                    }
                     "four_bomb_only_observed_no_reveal"
                 } else if let Phase::Armed { round } = next.phase {
                     if slot != u64::from(member.slot) || outside_grid || aux != u64::from(u32::MAX)
@@ -2579,6 +2596,94 @@ impl Session {
                         due.subject = Some(member.key);
                         effects.push((peer.key.identity, due));
                     }
+                }
+            }
+            108 => {
+                // In battle, C2S 108 is the object-hit report used by darts
+                // and early bomb detonation. (The lobby uses the same opcode
+                // for map selection, so scope it to an armed F1-b round.)
+                let member = r.member(self.identity, self.connection)?;
+                if !r.rules.item_policy.f1b_aux() {
+                    return Err(err("unsupported bomb hit108 without F1-b aux policy"));
+                }
+                let report = match wire::bomb_hit108(body) {
+                    Ok(report) => report,
+                    Err(_) if r.rules.c2_c3.utilities => {
+                        soft_guard_ignored = Some(("bomb_hit108_shape", opcode, body.len(), None));
+                        soft_guard_hex = Some(hex_preview(body));
+                        // Keep this packet bounded and leave room state untouched.
+                        wire::BombHit108 {
+                            target_object_id: u16::MAX,
+                            row: u8::MAX,
+                            column: u8::MAX,
+                            delay_ms: 0,
+                        }
+                    }
+                    Err(error) => return Err(error),
+                };
+                if report.row != u8::MAX
+                    && let Phase::Armed { round } = next.phase
+                {
+                    match next.bombs.trigger_hit(
+                        round,
+                        report.target_object_id,
+                        report.row,
+                        report.column,
+                    ) {
+                        Ok(ticket) => {
+                            let delay = u64::from(
+                                report
+                                    .delay_ms
+                                    .min(bombs::DART_DETONATION_MAX_DELAY_MS),
+                            );
+                            let state = packet(138, wire::bomb_state138(ticket.id, 0, 0)?);
+                            let blast = packet(158, bombs::explode158(ticket.id)?);
+                            for peer in Runtime::transport_representatives(next.members.values()) {
+                                let mut due = Runtime::member_batch(
+                                    peer.key,
+                                    Some(round),
+                                    delay,
+                                    vec![("bomb_state138".into(), state.clone()), ("bomb158".into(), blast.clone())],
+                                );
+                                due.guard = Guard::Bomb {
+                                    member: peer.key,
+                                    ticket: ticket.clone(),
+                                };
+                                due.subject = (!next.player_round()).then_some(member.key);
+                                due.bomb_complete = Some((ticket.clone(), peer.key));
+                                due.bomb_partner = next
+                                    .members
+                                    .values()
+                                    .find(|m| m.key != peer.key && m.key.connection == peer.key.connection)
+                                    .map(|m| m.key);
+                                effects.push((peer.key.identity, due));
+                            }
+                            bomb = Some(BombObservation {
+                                accepted: true,
+                                id: Some(ticket.id),
+                                reason: "bomb_hit_accepted",
+                            });
+                        }
+                        Err(reason) => {
+                            bomb = Some(BombObservation {
+                                accepted: false,
+                                id: None,
+                                reason,
+                            });
+                        }
+                    }
+                } else if matches!(next.phase, Phase::Armed { .. }) {
+                    bomb = Some(BombObservation {
+                        accepted: false,
+                        id: None,
+                        reason: "bomb_hit_outside_grid",
+                    });
+                } else {
+                    bomb = Some(BombObservation {
+                        accepted: false,
+                        id: None,
+                        reason: "inactive_round",
+                    });
                 }
             }
             124 => {

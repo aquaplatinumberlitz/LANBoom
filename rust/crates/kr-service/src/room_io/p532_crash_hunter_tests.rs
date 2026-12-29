@@ -268,7 +268,7 @@ fn full_game_authentic_bomb_fuse_and_result_settle_timing() {
     let mut room = Room::with_allocation(2, rules::SlotAllocation::FirstVacant).unwrap();
     room.round_roster = rules::RoundRoster::Players;
     room.full_game_fast_timing = true;
-    room.bombs.set_fuse_ms(2900);
+    room.bombs.set_fuse_ms(crate::bombs::DEFAULT_BOMB_FUSE_MS);
     assert_eq!(room.settle_window(), Duration::from_millis(2500));
 
     let a = room.enter(1, 11, true).unwrap();
@@ -326,7 +326,7 @@ fn full_game_authentic_bomb_fuse_and_result_settle_timing() {
         room.bombs
             .move_shoe(round, a, 0, action, Instant::now())
             .is_ok(),
-        "shoe kick must remain allowed under authentic 2900ms full-game fuse"
+        "shoe kick must remain allowed under BnbEmu-aligned 2600ms full-game fuse"
     );
     room.bombs.finish();
 
@@ -540,6 +540,17 @@ fn full_game_soft_guards_malformed_item_and_report_packets_and_budgets() {
     }
     let obs = host.packet(123, &[0; 10]).unwrap();
     assert_eq!(obs.soft_guard_ignored.map(|x| x.0), Some("opaque123_budget"));
+    // Exhaust opaque142 budget (64) and verify 65th packet is soft-guarded instead of disconnecting.
+    let mut body142 = Vec::with_capacity(7);
+    for (v, w) in [(0u64, Width::U8), (0, Width::U8), (0, Width::U8), (0, Width::U32)] {
+        body142.extend(kr_wire::write_uint(v, w).unwrap());
+    }
+    for _ in 0..64 {
+        let obs = host.packet(142, &body142).unwrap();
+        assert_eq!(obs.soft_guard_ignored, None);
+    }
+    let obs = host.packet(142, &body142).unwrap();
+    assert_eq!(obs.soft_guard_ignored.map(|x| x.0), Some("opaque142_budget"));
     // Strict mode keeps returning Err for malformed 126.
     shared.lock().unwrap().rules.c2_c3.utilities = false;
     assert!(host.packet(126, &[0x01, 0x02]).is_err());

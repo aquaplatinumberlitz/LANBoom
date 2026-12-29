@@ -325,7 +325,7 @@ fn layer1_never_self_traps_in_dead_end_and_escapes_when_escape_exists() {
 fn layer1_propagates_chain_detonation_eta_and_dodges_linked_ray() {
     let mut world = BrainWorld::new(9, 9);
     // Bomb #1 at (2, 2), power=3, exploding in 450ms!
-    // Bomb #2 at (2, 4), power=3, nominal fuse 2900ms, linked inside Bomb #1's East ray!
+    // Bomb #2 at (2, 4), power=3, BnbEmu-aligned 2600ms fuse, linked inside Bomb #1's East ray!
     world.bombs.insert(
         1,
         super::LiveBomb {
@@ -345,7 +345,7 @@ fn layer1_propagates_chain_detonation_eta_and_dodges_linked_ray() {
             row: 2,
             col: 4,
             power: 3,
-            detonate_at_ms: 3900,
+            detonate_at_ms: 3600,
         },
     );
 
@@ -359,10 +359,10 @@ fn layer1_propagates_chain_detonation_eta_and_dodges_linked_ray() {
         normal_bot.target_tile
     );
 
-    // Easy bot has simpler 1-step danger awareness (no chain ETA propagation), seeing 2900ms on (4,4),
+    // Easy bot has simpler 1-step danger awareness (no chain ETA propagation), seeing 2600ms on (4,4),
     // yet still dodges out of Bomb #2's ray!
     let mut easy_bot = BotBrain::new(0, 0, BotDifficulty::Easy, 4, 4, world, 11);
-    assert_eq!(easy_bot.danger_eta_ms(1000, 4, 4), Some(2900));
+    assert_eq!(easy_bot.danger_eta_ms(1000, 4, 4), Some(2600));
     let _ = easy_bot.poll_actions(1000);
     assert!(matches!(easy_bot.target_tile, Some((4, 3) | (4, 5))));
 }
@@ -404,6 +404,9 @@ fn layer1_and_layer3_bubble_trap_hit_detection_needle_rescue_and_pop() {
     );
     assert_eq!(hard_bot.life, BotLifeState::Alive);
     assert!(!hard_bot.has_needle);
+    assert_eq!(hard_bot.invulnerable_until_ms, 5400 + 990);
+    assert_eq!(hard_bot.release_lock_until_ms, 5400 + 480);
+    assert!(hard_bot.poll_actions(5500).is_empty());
 
     // 2. Easy bot (`use_active_items == false`) does NOT pop Needle, gets rescued when a teammate touches its tile!
     let mut easy_bot = BotBrain::new(0, 0, BotDifficulty::Easy, 2, 2, BrainWorld::new(7, 7), 55);
@@ -456,12 +459,35 @@ fn layer1_and_layer3_bubble_trap_hit_detection_needle_rescue_and_pop() {
             last_seen_ms: 8600,
         },
     );
-    let death_actions = easy_bot.poll_actions(8600);
+    let death_actions = easy_bot.poll_actions(8000 + super::brain::MIN_TRAP_BEFORE_ENEMY_POP_MS);
     assert!(matches!(
         death_actions.as_slice(),
         [BotAction::SendDeath19 { .. }]
     ));
     assert_eq!(easy_bot.life, BotLifeState::Dead);
+}
+
+#[test]
+fn flame_window_catches_bot_entering_water_after_explosion_packet() {
+    let mut bot = BotBrain::new(
+        0,
+        0,
+        BotDifficulty::Easy,
+        2,
+        4,
+        BrainWorld::new(7, 7),
+        123,
+    );
+    bot.on_bomb_spawned(77, 1, 2, 2, 1, 0);
+    assert!(bot.on_bomb_exploded(77, 100).is_empty());
+
+    // The movement update arrives after S2C 158; the bot is now visibly on
+    // the adjacent flame cell but still inside the 570 ms damage window.
+    bot.row = 2;
+    bot.col = 3;
+    let actions = bot.poll_actions(500);
+    assert!(matches!(actions.as_slice(), [BotAction::SendTrap17 { .. }]));
+    assert!(matches!(bot.life, BotLifeState::Trapped { .. }));
 }
 
 #[test]
