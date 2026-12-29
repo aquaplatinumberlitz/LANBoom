@@ -403,9 +403,16 @@ fn unsupported_character_restores_current_slot_without_ready_or_membership_mutat
         c.shared.lock().unwrap().model.members[&c.keys[0].identity].character,
         Some(1)
     );
+    while c.sessions[0].inbox.try_recv().is_ok() {}
     c.shared.lock().unwrap().model.phase = Phase::Armed { round: c.round };
     assert!(c.sessions[0].prepare_character(&body).is_err());
-    assert!(c.sessions[0].packet(92, &body).is_err());
+    // Opcode 92 can race Start121 into non-Idle phases; it is ignored without disconnecting.
+    assert!(c.sessions[0].packet(92, &body).is_ok());
+    assert!(c.sessions[0].inbox.try_recv().is_err());
+    assert_eq!(
+        c.shared.lock().unwrap().model.members[&c.keys[0].identity].character,
+        Some(1)
+    );
     c.shared
         .lock()
         .unwrap()

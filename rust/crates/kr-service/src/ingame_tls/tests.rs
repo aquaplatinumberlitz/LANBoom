@@ -1911,7 +1911,8 @@ fn tls_group_handoff_cannot_be_claimed_by_a_second_connection_and_revoke_closes_
             let mut loading = [0; 24];
             loading[8..10].copy_from_slice(&write_uint(31337, Width::U16).unwrap());
             send(&mut channel, &mut channel_tx, 99, &loading).await;
-            for opcode in [197, 196] {
+            // Direct PvP starts in place with pvp-clock198 + play196/3.
+            for opcode in [198, 196] {
                 assert_eq!(receive(&mut reply, &mut channel_rx).await.opcode, opcode);
             }
             let p = receive(&mut reply, &mut channel_rx).await;

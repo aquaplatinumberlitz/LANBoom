@@ -223,12 +223,12 @@ fn shop_ssi1_dir_requires_shop_521_746_and_validates_files() {
 
     fs::write(
         ssi1_dir.join("fxstock0.ini"),
-        synthetic_ssi1(&[0, 1, 0, 0, 0]),
+        synthetic_ssi1(&[0, 0, 0, 0, 0]),
     )
     .unwrap();
     fs::write(
         ssi1_dir.join("fxstock1.ini"),
-        synthetic_ssi1(&[0, 2, 0, 0, 0]),
+        synthetic_ssi1(&[0, 0, 0, 0, 0]),
     )
     .unwrap();
     fs::write(ssi1_dir.join("packagemap.ini"), synthetic_ssi1(&[0, 0, 0])).unwrap();
@@ -244,7 +244,7 @@ fn shop_ssi1_dir_requires_shop_521_746_and_validates_files() {
     fs::remove_file(ssi1_dir.join("shop_categories.ini")).unwrap();
     assert!(cfg.validate().is_ok());
 
-    let mut corrupt = synthetic_ssi1(&[0, 1, 0, 0, 0]);
+    let mut corrupt = synthetic_ssi1(&[0, 0, 0, 0, 0]);
     corrupt[4] ^= 0x01;
     fs::write(ssi1_dir.join("fxstock0.ini"), corrupt).unwrap();
     assert!(cfg.validate().is_err());

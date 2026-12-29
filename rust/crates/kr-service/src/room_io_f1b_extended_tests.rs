@@ -225,7 +225,7 @@ impl Case {
             .inventory_count(self.keys[slot], kind)
     }
 
-    fn confirm(&mut self, slot: usize, claim: &[u8], expected: &str) {
+    fn confirm(&mut self, slot: usize, claim: &[u8], kind: u16, expected: &str) {
         assert!(
             self.players[slot]
                 .packet(124, claim)
@@ -234,12 +234,23 @@ impl Case {
                 .unwrap()
                 .accepted
         );
+        let expected_bytes = if let Some(amount) = pickups::lucci_value(kind) {
+            let base = bytes(expected);
+            let context = base[1] ^ 0x5a;
+            let s = base[2] ^ 0x5a;
+            let row = base[3] ^ 0x5a;
+            let col = base[4] ^ 0x5a;
+            let index = read_uint(&base[5..9], Width::U32).unwrap() as u32;
+            kr_wire::kr00967::pickup165_lucci(context, s, row, col, index, kind, amount).unwrap()
+        } else {
+            bytes(expected)
+        };
         for s in &mut self.players {
             let batch = s.inbox.try_recv().unwrap();
             assert!(s.valid(&batch));
             assert_eq!(batch.packets.len(), 1);
             assert_eq!(batch.packets[0].1.opcode, 165);
-            assert_eq!(batch.packets[0].1.payload, bytes(expected));
+            assert_eq!(batch.packets[0].1.payload, expected_bytes);
             s.finish(&batch).unwrap();
         }
     }
@@ -278,7 +289,7 @@ fn p93_pickups_confirm_to_both_players_and_round_two_starts_empty() {
     for (kind, amount, claim, reply) in FOREST {
         let body = bind_claim(claim, round);
         let slot = usize::from(body[1] ^ 0x5a);
-        c.confirm(slot, &body, reply);
+        c.confirm(slot, &body, kind, reply);
         assert_eq!(c.count(slot, kind), amount);
         assert_eq!(c.count(1 - slot, kind), 0);
         assert!(
@@ -321,7 +332,7 @@ fn scanner_consumes_only_current_alive_owners_charge_without_forwarding() {
     let scan_a = bytes(SCAN_A);
     let scan_b = bytes(SCAN_B);
     c.scan(0, &scan_a, "scanner_no_charge");
-    c.confirm(0, &bind_claim(claim_a, round), reply_a);
+    c.confirm(0, &bind_claim(claim_a, round), SCANNER, reply_a);
     c.scan(0, &scan_b, "slot_mismatch");
     c.scan(1, &scan_b, "scanner_no_charge");
     assert_eq!(c.count(0, SCANNER), 1);
@@ -332,7 +343,7 @@ fn scanner_consumes_only_current_alive_owners_charge_without_forwarding() {
     later[6..10].copy_from_slice(&kr_wire::write_uint(8102, Width::U32).unwrap());
     c.scan(0, &later, "scanner_no_charge");
 
-    c.confirm(1, &bind_claim(claim_b, round), reply_b);
+    c.confirm(1, &bind_claim(claim_b, round), SCANNER, reply_b);
     let mut trap = bytes(TRAP_A);
     trap[1] = scan_b[1];
     assert!(
@@ -376,7 +387,7 @@ fn scanner_consumes_only_current_alive_owners_charge_without_forwarding() {
     c.scan(1, &scan_b, "scanner_no_charge");
     let mut new_claim = bind_claim(claim_b, next_round);
     new_claim[10..14].copy_from_slice(&kr_wire::write_uint(9000, Width::U32).unwrap());
-    c.confirm(1, &new_claim, reply_b);
+    c.confirm(1, &new_claim, SCANNER, reply_b);
     c.scan(1, &scan_b, "scanner_tick_not_after_pickup");
     assert_eq!(c.count(1, SCANNER), 1);
     let mut current = scan_b;
@@ -405,7 +416,7 @@ fn scanner_pickup_has_no_charge_or_claim_if_a_confirmation_queue_is_full() {
     assert_eq!(c.count(0, SCANNER), 0);
     while c.players[1].inbox.try_recv().is_ok() {}
     c.no_packets();
-    c.confirm(0, &body, reply);
+    c.confirm(0, &body, SCANNER, reply);
     assert_eq!(c.count(0, SCANNER), 1);
 }
 

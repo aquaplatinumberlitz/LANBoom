@@ -448,7 +448,8 @@ impl Server {
                 .await;
         }
         for client in &mut clients {
-            for opcode in [197, 196, 153] {
+            // Direct PvP starts in place with pvp-clock198 + play196/3.
+            for opcode in [198, 196, 153] {
                 client.expect(opcode).await;
             }
         }

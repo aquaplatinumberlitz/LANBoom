@@ -429,7 +429,10 @@ fn remote_bomb_places_three_charges_without_auto_158_and_detonates_on_122() {
     for s in &mut case.players {
         receive(s, &[159]);
         let mut due = s.inbox.try_recv().unwrap();
-        assert!(due.due >= Instant::now() + Duration::from_secs(5));
+        assert!(
+            due.due
+                >= Instant::now() + Duration::from_millis(crate::bombs::DEFAULT_BOMB_FUSE_MS - 300)
+        );
         assert!(s.prepare_delivery(&mut due).unwrap());
         s.finish(&due).unwrap();
     }

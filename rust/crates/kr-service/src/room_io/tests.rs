@@ -465,7 +465,10 @@ fn recipient_queue_failure_publishes_neither_membership_nor_partial_batch() {
     assert_eq!(spawn_a.packets[0].1.payload, spawn_b.packets[0].1.payload);
     assert_eq!(due_a.packets[0].1.opcode, 158);
     assert_eq!(due_a.packets[0].1.payload, due_b.packets[0].1.payload);
-    assert!(due_a.due.duration_since(spawn_a.due) >= Duration::from_secs(6));
+    assert!(
+        due_a.due.duration_since(spawn_a.due)
+            >= Duration::from_millis(crate::bombs::DEFAULT_BOMB_FUSE_MS)
+    );
     assert!(session.valid(&due_a));
     let (ticket, recipient) = due_b.bomb_complete.as_ref().unwrap();
     shared
