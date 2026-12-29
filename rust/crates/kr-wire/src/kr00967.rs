@@ -31,10 +31,10 @@ mod room_selection;
 pub mod text949x;
 pub use account::{
     AccountPackets, AccountTemplate, AuthFullGameProjection, CASH_SYNC_S2C_OPCODE,
-    EXP_PERMILLE_MAX, LUCCI_RATE_S2C_OPCODE, LobbyUserSimpleEntry, cash18, cash227,
-    decode_cash18, decode_cash227, decode_lucci135, decode_lucci_rate300, lobby_user_list69,
+    EXP_PERMILLE_MAX, LUCCI_RATE_S2C_OPCODE, LobbyUserSimpleEntry, cash18, cash227, decode_cash18,
+    decode_cash227, decode_lucci_rate300, decode_lucci135, lobby_user_list69,
     lobby_user_list69_with_intro, local_own291, local_own291_with_levels,
-    local_own291_with_progression, lucci135, lucci_rate300, own291, own291_with_intro,
+    local_own291_with_progression, lucci_rate300, lucci135, own291, own291_with_intro,
     own291_with_level, own291_with_progression, read_auth_row_nexon_sn, user_simple_info_blob,
     user_simple_info_blob_with_intro, wire_cash_u32, wire_exp_permille_u32, wire_level_u16,
     wire_lucci_u32, with_full_game_auth_projection, with_identity_string, with_nexon_sn,

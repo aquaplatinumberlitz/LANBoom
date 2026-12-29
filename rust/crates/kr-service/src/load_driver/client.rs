@@ -441,8 +441,9 @@ impl Client {
         slot: usize,
         roster: usize,
     ) -> io::Result<(u32, Vec<Option<SocketAddrV4>>)> {
-        self.wire.expect(197, &[]).await?;
-        self.wire.expect(196, &[]).await?;
+        // Direct PvP sends `pvp-clock198` (3:00 HUD / 181s draw) before `196`
+        // instead of legacy `Go197`; accept either pre-GO frame before `196`.
+        self.wire.expect(196, &[197, 198]).await?;
         let body = self.wire.expect(153, &[]).await?.payload;
         Ok((
             get(&body, 15, U32)? as u32,

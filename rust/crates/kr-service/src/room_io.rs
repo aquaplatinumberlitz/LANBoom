@@ -530,11 +530,10 @@ pub(crate) fn bot_round_map_snapshot(
                 false,
             )
         };
-    let exploding_boxes = runtime
-        .model
-        .terrain
-        .as_ref()
-        .map_or_else(|| vec![0; usize::from(width) * usize::from(height)], |t| t.bot_exploding_boxes());
+    let exploding_boxes = runtime.model.terrain.as_ref().map_or_else(
+        || vec![0; usize::from(width) * usize::from(height)],
+        |t| t.bot_exploding_boxes(),
+    );
     let spawns = runtime
         .maps
         .as_ref()
@@ -1117,9 +1116,7 @@ pub fn load(
     floor_catalog.validate_stat_policy(rules.item_policy)?;
     let mut model = Room::with_allocation(count, rules.slot_allocation)?;
     model.full_game_fast_timing = rules.c2_c3.utilities;
-    model
-        .bombs
-        .set_fuse_ms(bombs::DEFAULT_BOMB_FUSE_MS);
+    model.bombs.set_fuse_ms(bombs::DEFAULT_BOMB_FUSE_MS);
     if let Some(layout) = cfg.eight_team_layout {
         model.set_eight_layout(layout)?;
     }
@@ -1250,9 +1247,7 @@ pub(crate) fn fork(
     rules.player_choices = player_choices;
     model.free_multi_team = rules.teams == TeamPolicy::FreeMultiTeam;
     model.full_game_fast_timing = rules.c2_c3.utilities;
-    model
-        .bombs
-        .set_fuse_ms(bombs::DEFAULT_BOMB_FUSE_MS);
+    model.bombs.set_fuse_ms(bombs::DEFAULT_BOMB_FUSE_MS);
     model.validate_emit_f3_spawn_203_204()?;
     if model.allow_coop_single_team_start
         && !managed_round

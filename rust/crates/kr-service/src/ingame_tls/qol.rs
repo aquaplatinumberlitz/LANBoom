@@ -59,7 +59,11 @@ pub(crate) fn notice(
         },
         Command::Room => match room {
             Some(room) => {
-                let phase = if room.in_waiting_room { "chờ" } else { "đang chơi" };
+                let phase = if room.in_waiting_room {
+                    "chờ"
+                } else {
+                    "đang chơi"
+                };
                 let members = room.member_teams.len().saturating_sub(room_bot_count);
                 format!(
                     "[QOL] Phòng {}: {} · {} người, {} Bot · còn {} ô · {}.",
@@ -399,7 +403,10 @@ mod tests {
             "purchase_failed",
             "backend_error",
         ] {
-            assert!(shop_denial_notice(reason).is_some(), "missing safe mapping: {reason}");
+            assert!(
+                shop_denial_notice(reason).is_some(),
+                "missing safe mapping: {reason}"
+            );
         }
         assert_eq!(
             shop_denial_notice("insufficient_funds").as_deref(),
@@ -471,7 +478,9 @@ mod tests {
             }),
             reward_per_player: 0,
         };
-        assert!(history_notice(Command::Last, &[record.clone()], 7).contains("Forest07"));
+        assert!(
+            history_notice(Command::Last, std::slice::from_ref(&record), 7).contains("Forest07")
+        );
         assert!(history_notice(Command::Stats, &[record], 7).contains("thắng 1"));
     }
 

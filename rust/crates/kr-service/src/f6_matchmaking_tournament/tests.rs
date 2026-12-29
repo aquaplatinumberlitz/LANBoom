@@ -762,10 +762,9 @@ fn tournament_bot_queue_settlement_advances_the_bracket() {
     let opened = engine
         .dispatch_packet_at(&hero, 695, 2, 0xFFFF_FFFF, &req, None, 0, 1_765_000_000)
         .unwrap();
-    let table = TournamentMatchTable527::decode(
-        &opened.iter().find(|d| d.opcode == 527).unwrap().body,
-    )
-    .unwrap();
+    let table =
+        TournamentMatchTable527::decode(&opened.iter().find(|d| d.opcode == 527).unwrap().body)
+            .unwrap();
     let tournament_id = table.tournament_id;
 
     // Mirror the live bot room: the tournament opponent is launched through
@@ -786,14 +785,25 @@ fn tournament_bot_queue_settlement_advances_the_bracket() {
     engine.poll_timeouts_at(1, 2_000).unwrap();
     engine.poll_timeouts_at(1, 7_000).unwrap();
     // QueueManager allocates standalone test matches from 1000.
-    let active = engine.queue.active_match(1000).expect("tournament bot match");
+    let active = engine
+        .queue
+        .active_match(1000)
+        .expect("tournament bot match");
     assert!(active.launched);
 
     let packets = engine
         .settle_active_player_outcome(hero.player_id, true, 1_765_000_010)
         .unwrap();
-    assert!(packets.iter().any(|d| d.recipient == hero.player_id && d.opcode == 527));
-    let saved = engine.store.load_tournament(tournament_id).unwrap().unwrap();
+    assert!(
+        packets
+            .iter()
+            .any(|d| d.recipient == hero.player_id && d.opcode == 527)
+    );
+    let saved = engine
+        .store
+        .load_tournament(tournament_id)
+        .unwrap()
+        .unwrap();
     assert_eq!(saved.round_stage, 1);
     let slots: String = saved.slots_json;
     assert!(slots.contains("QueueHero"));

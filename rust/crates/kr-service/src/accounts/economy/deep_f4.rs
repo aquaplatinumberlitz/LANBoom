@@ -5468,7 +5468,10 @@ mod tests {
         assert_eq!(store.native_ext_slots(id, 122).unwrap(), 1);
         buy(&[line(80_224, 3)], "ext-2-4").unwrap();
         assert_eq!(store.native_ext_slots(id, 122).unwrap(), 4);
-        assert_eq!(buy(&[line(1_600_280, 1)], "ext-full"), Err(Error::InvalidInput));
+        assert_eq!(
+            buy(&[line(1_600_280, 1)], "ext-full"),
+            Err(Error::InvalidInput)
+        );
     }
 
     #[test]

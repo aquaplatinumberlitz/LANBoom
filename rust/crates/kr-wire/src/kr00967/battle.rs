@@ -1914,8 +1914,11 @@ mod tests {
         let mut req_bytes = block_move164(0, 0x1234_5678, 1, 4, 2, 4, 3).unwrap();
         assert_eq!(req_bytes.len(), 10);
         // Verify KR 00967 masked BE wire encoding (`U8 ^ 0x5A`, `U32 BE ^ 0x96CA5395`)
-        assert_eq!(req_bytes[0], 0 ^ 0x5a);
-        assert_eq!(&req_bytes[1..5], &(0x1234_5678u32 ^ 0x96ca_5395).to_be_bytes());
+        assert_eq!(req_bytes[0], 0x5a);
+        assert_eq!(
+            &req_bytes[1..5],
+            &(0x1234_5678u32 ^ 0x96ca_5395).to_be_bytes()
+        );
         assert_eq!(
             req_bytes[5..10],
             [1 ^ 0x5a, 4 ^ 0x5a, 2 ^ 0x5a, 4 ^ 0x5a, 3 ^ 0x5a]

@@ -989,12 +989,10 @@ impl BotBrain {
             match subtype {
                 1 | 18 | 21 => {
                     if subtype == 1 {
-                        self.invulnerable_until_ms =
-                            now_ms.saturating_add(RESCUE_INVULN_MS);
+                        self.invulnerable_until_ms = now_ms.saturating_add(RESCUE_INVULN_MS);
                     }
                     if subtype == 1 || subtype == 18 {
-                        self.release_lock_until_ms =
-                            now_ms.saturating_add(RELEASE_ANIM_LOCK_MS);
+                        self.release_lock_until_ms = now_ms.saturating_add(RELEASE_ANIM_LOCK_MS);
                     }
                     if matches!(self.life, BotLifeState::Trapped { .. }) {
                         self.life = BotLifeState::Alive;
@@ -1265,8 +1263,7 @@ impl BotBrain {
                         .map(|p| p.slot);
                     if let Some(rescuer_slot) = rescuer {
                         self.life = BotLifeState::Alive;
-                        self.release_lock_until_ms =
-                            now_ms.saturating_add(RELEASE_ANIM_LOCK_MS);
+                        self.release_lock_until_ms = now_ms.saturating_add(RELEASE_ANIM_LOCK_MS);
                         actions.push(BotAction::SendRescue18 {
                             rescuer_slot,
                             pixel_x: self.pixel_x.max(0) as u16,
@@ -1276,7 +1273,8 @@ impl BotBrain {
                     }
                 }
                 // 2. Living enemy touch pop-kill on our tile (after brief bubble animation)!
-                let enemy_pop = now_ms >= trapped_at_ms.saturating_add(MIN_TRAP_BEFORE_ENEMY_POP_MS)
+                let enemy_pop = now_ms
+                    >= trapped_at_ms.saturating_add(MIN_TRAP_BEFORE_ENEMY_POP_MS)
                     && self.world.peers.values().any(|p| {
                         self.is_enemy(p)
                             && p.life == PeerLifeState::Alive
@@ -1301,8 +1299,7 @@ impl BotBrain {
                     self.has_needle = false;
                     self.life = BotLifeState::Alive;
                     self.invulnerable_until_ms = now_ms.saturating_add(RESCUE_INVULN_MS);
-                    self.release_lock_until_ms =
-                        now_ms.saturating_add(RELEASE_ANIM_LOCK_MS);
+                    self.release_lock_until_ms = now_ms.saturating_add(RELEASE_ANIM_LOCK_MS);
                     actions.push(BotAction::SendNeedleEscape {
                         pixel_x: self.pixel_x.max(0) as u16,
                         pixel_y: self.pixel_y.max(0) as u16,

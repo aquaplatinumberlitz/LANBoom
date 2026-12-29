@@ -142,6 +142,7 @@ impl Fixture {
                     slot,
                     outcome,
                     exit: MatchExit::Present,
+                    pickup_lucci: 0,
                 })
                 .collect(),
         };

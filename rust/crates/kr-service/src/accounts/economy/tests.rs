@@ -1244,10 +1244,7 @@ fn settle_match_rewards_adds_collected_pickup_lucci_for_present_players() {
     store.finish_match(&start.key, &finish, at + 5).unwrap();
     let pol = policy();
     let receipt = store.settle_match_rewards(record.id, &pol, at + 6).unwrap();
-    assert_eq!(
-        receipt.players[0].lucci_delta,
-        (pol.win.lucci + 100) as i64
-    );
+    assert_eq!(receipt.players[0].lucci_delta, (pol.win.lucci + 100) as i64);
     assert_eq!(
         receipt.players[1].lucci_delta,
         (pol.loss.lucci + 500) as i64

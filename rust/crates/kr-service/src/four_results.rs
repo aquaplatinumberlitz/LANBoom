@@ -636,8 +636,13 @@ mod fixed_team_tests {
         // Must NOT award Player 1 a premature win during trap window!
         let p1 = &mut room.members.get_mut(&members[1].identity).unwrap().life;
         assert!(
-            p1.apply(1, &tests::report(1, 21, 102), at + Duration::from_secs(3), None)
-                .accepted
+            p1.apply(
+                1,
+                &tests::report(1, 21, 102),
+                at + Duration::from_secs(3),
+                None
+            )
+            .accepted
         );
         assert_eq!(outcome(&room, at + Duration::from_secs(3)), None);
         // If Player 1 ALSO pops dead (`19`), result MUST be AllDead (Draw)!

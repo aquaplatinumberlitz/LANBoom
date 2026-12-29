@@ -116,6 +116,7 @@ impl Fixture {
                     slot,
                     outcome: MatchOutcome::Draw,
                     exit: MatchExit::Present,
+                    pickup_lucci: 0,
                 })
                 .collect(),
         };

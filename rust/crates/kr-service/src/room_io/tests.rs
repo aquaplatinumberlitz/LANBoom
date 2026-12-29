@@ -36,10 +36,9 @@ fn f2_map_family_matching_covers_every_catalogued_family_map() {
     // does not turn this assertion into a runtime gameplay verdict.
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let catalog = root.join("../../../docs/evidence/content/f2-mode-catalog.json");
-    let data: serde_json::Value = serde_json::from_slice(
-        &std::fs::read(&catalog).expect("f2 mode catalog must be present"),
-    )
-    .expect("f2 mode catalog must be valid JSON");
+    let data: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&catalog).expect("f2 mode catalog must be present"))
+            .expect("f2 mode catalog must be valid JSON");
     let families = data["families"]
         .as_array()
         .expect("f2 mode catalog families must be an array");

@@ -1203,7 +1203,10 @@ pub(crate) mod tests {
                 || f1b_remote_sensor_pickup_amount(kind).is_some()
                 || f1b_remote_drill_pickup_amount(kind).is_some()
                 || f1b_extra_active_pickup_amount(kind).is_some();
-            assert!(has_amount, "kind {kind} missing pickup amount/handler bucket");
+            assert!(
+                has_amount,
+                "kind {kind} missing pickup amount/handler bucket"
+            );
         }
         // Every non-needle ItemUseKind must be chargeable under ReportDerivedFullGame.
         for use_kind in [

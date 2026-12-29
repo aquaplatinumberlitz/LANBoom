@@ -469,15 +469,7 @@ fn layer1_and_layer3_bubble_trap_hit_detection_needle_rescue_and_pop() {
 
 #[test]
 fn flame_window_catches_bot_entering_water_after_explosion_packet() {
-    let mut bot = BotBrain::new(
-        0,
-        0,
-        BotDifficulty::Easy,
-        2,
-        4,
-        BrainWorld::new(7, 7),
-        123,
-    );
+    let mut bot = BotBrain::new(0, 0, BotDifficulty::Easy, 2, 4, BrainWorld::new(7, 7), 123);
     bot.on_bomb_spawned(77, 1, 2, 2, 1, 0);
     assert!(bot.on_bomb_exploded(77, 100).is_empty());
 
@@ -2251,7 +2243,10 @@ fn round_start_freeze_and_trap_pop_grace_window() {
     // After countdown, bot is trapped on (3, 3) with enemy on the same tile!
     bot.on_bomb_spawned(1, 1, 3, 3, 1, ROUND_START_FREEZE_MS);
     let hit = bot.on_bomb_exploded(1, ROUND_START_FREEZE_MS);
-    assert!(hit.iter().any(|a| matches!(a, BotAction::SendTrap17 { .. })));
+    assert!(
+        hit.iter()
+            .any(|a| matches!(a, BotAction::SendTrap17 { .. }))
+    );
     // Must stay inside bubble animation for MIN_TRAP_BEFORE_ENEMY_POP_MS before enemy pop!
     assert!(
         !bot.poll_actions(ROUND_START_FREEZE_MS + MIN_TRAP_BEFORE_ENEMY_POP_MS - 1)

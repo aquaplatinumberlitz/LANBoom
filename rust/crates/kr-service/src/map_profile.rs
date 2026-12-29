@@ -710,10 +710,8 @@ impl Catalog {
             {
                 return Err(error());
             }
-            let dynamic_index = wire::map117_selection(
-                packets["map"].payload.get(..8).ok_or_else(error)?,
-            )?
-            .1;
+            let dynamic_index =
+                wire::map117_selection(packets["map"].payload.get(..8).ok_or_else(error)?)?.1;
             choices.push(Choice {
                 code: profile.map_code,
                 index: dynamic_index,

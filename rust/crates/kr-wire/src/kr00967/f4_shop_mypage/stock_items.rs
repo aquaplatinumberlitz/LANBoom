@@ -65,6 +65,7 @@ fn infer_avatar_slot_kind(name: &[u8]) -> u32 {
 /// - `counter == 0` (`sub_13E5020` / `sub_13E5000`): character equip-extension corners (`0..=4`,
 ///   each corner unlocks a 2x2 cluster of 4 slots around the character; `4 * ext_slots + 8`).
 /// - `counter == 1` (`sub_13E4FD0` / `sub_13E4FB0`): inventory bag pages (`20..=40`, 8 slots/page).
+///
 /// Native type 13 also includes unrelated currency bags.
 pub const MAX_EXT_SLOTS: u8 = 4;
 pub fn ext_slot_increment(sys_id: u32) -> u8 {
@@ -207,10 +208,11 @@ fn infer_sysitem_fields(
             {
                 fields
             } else {
-                let bomb_idx = (20_001..=20_060)
-                    .contains(&item_id)
-                    .then(|| item_id - 20_000)
-                    .unwrap_or_else(|| 1 + (item_id % 60));
+                let bomb_idx = if (20_001..=20_060).contains(&item_id) {
+                    item_id - 20_000
+                } else {
+                    1 + (item_id % 60)
+                };
                 (0, 0, bomb_idx)
             }
         }

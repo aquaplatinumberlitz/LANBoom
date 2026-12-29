@@ -311,9 +311,9 @@ pub(super) async fn execute(
 
             let mut replies = Vec::new();
             if let Some(service) = resources.account_service.as_ref() {
-                let expands = cart_lines
-                    .iter()
-                    .any(|l| bag_pages_for_key(l.item_key) != 0 || ext_slots_for_key(l.item_key) != 0);
+                let expands = cart_lines.iter().any(|l| {
+                    bag_pages_for_key(l.item_key) != 0 || ext_slots_for_key(l.item_key) != 0
+                });
                 if expands && unlock_all {
                     return Ok(Some((
                         vec![(ShopBuy229::OPCODE, reject_229(1)?)],

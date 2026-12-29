@@ -248,6 +248,7 @@ impl State {
         self.set_catalog(catalog);
         self.visit_lobby(driver, resources)
     }
+    #[allow(clippy::too_many_arguments)]
     pub(super) async fn packet(
         &mut self,
         input: &native::Input,
@@ -653,59 +654,54 @@ impl State {
                     self.exchange_ready_sent = false;
                     self.sessions = sessions;
                     if let Some(session) = self.sessions.first() {
-                        if opcode == 81 && resources.player_full_game_mode {
-                            if let Some(owner) = driver.authorities().first() {
+                        if opcode == 81
+                            && resources.player_full_game_mode
+                            && let Some(owner) = driver.authorities().first()
+                        {
+                            let database = resources.database.clone();
+                            let player_id = owner.player().player_id;
+                            let mode = session.waiting_mode();
+                            let remembered = tokio::task::spawn_blocking(move || {
+                                super::qol::last_map(database.as_deref(), player_id, mode)
+                            })
+                            .await
+                            .map_err(io::Error::other)??;
+                            if let Some((code, _name)) = remembered
+                                && let Ok((code, name)) = session.apply_initial_map_by_code(code)
+                            {
+                                emit_room_gate(
+                                    resources,
+                                    session,
+                                    stream_id,
+                                    serde_json::json!({
+                                        "event": "native_tls_qol_last_map_applied",
+                                        "map_code": code,
+                                        "map_name": name,
+                                        "mode": mode,
+                                    }),
+                                );
+                            }
+                            let remember_no_items = tokio::task::spawn_blocking({
                                 let database = resources.database.clone();
                                 let player_id = owner.player().player_id;
-                                let mode = session.waiting_mode();
-                                let remembered = tokio::task::spawn_blocking(move || {
-                                    super::qol::last_map(database.as_deref(), player_id, mode)
-                                })
-                                .await
-                                .map_err(io::Error::other)??;
-                                if let Some((code, _name)) = remembered {
-                                    if let Ok((code, name)) =
-                                        session.apply_initial_map_by_code(code)
-                                    {
-                                        emit_room_gate(
-                                            resources,
-                                            session,
-                                            stream_id,
-                                            serde_json::json!({
-                                                "event": "native_tls_qol_last_map_applied",
-                                                "map_code": code,
-                                                "map_name": name,
-                                                "mode": mode,
-                                            }),
-                                        );
-                                    }
+                                move || {
+                                    super::qol::last_no_items(database.as_deref(), player_id, mode)
                                 }
-                                let remember_no_items = tokio::task::spawn_blocking({
-                                    let database = resources.database.clone();
-                                    let player_id = owner.player().player_id;
-                                    move || {
-                                        super::qol::last_no_items(
-                                            database.as_deref(),
-                                            player_id,
-                                            mode,
-                                        )
-                                    }
-                                })
-                                .await
-                                .map_err(io::Error::other)??;
-                                if remember_no_items {
-                                    let _ = session.set_initial_no_items(true);
-                                    emit_room_gate(
-                                        resources,
-                                        session,
-                                        stream_id,
-                                        serde_json::json!({
-                                            "event": "native_tls_qol_no_items_applied",
-                                            "enabled": true,
-                                            "mode": mode,
-                                        }),
-                                    );
-                                }
+                            })
+                            .await
+                            .map_err(io::Error::other)??;
+                            if remember_no_items {
+                                let _ = session.set_initial_no_items(true);
+                                emit_room_gate(
+                                    resources,
+                                    session,
+                                    stream_id,
+                                    serde_json::json!({
+                                        "event": "native_tls_qol_no_items_applied",
+                                        "enabled": true,
+                                        "mode": mode,
+                                    }),
+                                );
                             }
                         }
                         if opcode == 81

@@ -628,7 +628,9 @@ impl Terrain {
         let dr = i16::from(from.0) - i16::from(to.0);
         let dc = i16::from(from.1) - i16::from(to.1);
         if dr.abs() + dc.abs() != 1 {
-            return Err(io::Error::other("push_box requires orthogonal adjacent step"));
+            return Err(io::Error::other(
+                "push_box requires orthogonal adjacent step",
+            ));
         }
         let w = usize::from(self.width);
         let from_idx = usize::from(from.0) * w + usize::from(from.1);
@@ -636,10 +638,7 @@ impl Terrain {
         if self.kinds[from_idx] != 2
             || self.pushable[from_idx] == 0
             || self.kinds[to_idx] != 0
-            || self
-                .pending
-                .values()
-                .any(|b| (b.row, b.column) == to)
+            || self.pending.values().any(|b| (b.row, b.column) == to)
         {
             return Err(io::Error::other("push_box blocked or non-pushable"));
         }

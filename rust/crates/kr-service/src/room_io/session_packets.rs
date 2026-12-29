@@ -2212,8 +2212,7 @@ impl Session {
                     match next.observe_after_abort(m.key) {
                         Ok(()) => dropped_after_abort = true,
                         Err(_) if r.rules.c2_c3.utilities => {
-                            soft_guard_ignored =
-                                Some(("opaque123_idle", opcode, body.len(), None));
+                            soft_guard_ignored = Some(("opaque123_idle", opcode, body.len(), None));
                         }
                         Err(e) => return Err(e),
                     }
@@ -2352,8 +2351,7 @@ impl Session {
                             return Err(err("unsupported f3 bomb report122 variant"));
                         }
                     } else if r.rules.c2_c3.utilities {
-                        soft_guard_ignored =
-                            Some(("report122_disabled", opcode, body.len(), None));
+                        soft_guard_ignored = Some(("report122_disabled", opcode, body.len(), None));
                         soft_guard_hex = Some(hex_preview(body));
                         dropped_after_abort = true;
                     } else {
@@ -2631,11 +2629,8 @@ impl Session {
                         report.column,
                     ) {
                         Ok(ticket) => {
-                            let delay = u64::from(
-                                report
-                                    .delay_ms
-                                    .min(bombs::DART_DETONATION_MAX_DELAY_MS),
-                            );
+                            let delay =
+                                u64::from(report.delay_ms.min(bombs::DART_DETONATION_MAX_DELAY_MS));
                             let state = packet(138, wire::bomb_state138(ticket.id, 0, 0)?);
                             let blast = packet(158, bombs::explode158(ticket.id)?);
                             for peer in Runtime::transport_representatives(next.members.values()) {
@@ -2643,7 +2638,10 @@ impl Session {
                                     peer.key,
                                     Some(round),
                                     delay,
-                                    vec![("bomb_state138".into(), state.clone()), ("bomb158".into(), blast.clone())],
+                                    vec![
+                                        ("bomb_state138".into(), state.clone()),
+                                        ("bomb158".into(), blast.clone()),
+                                    ],
                                 );
                                 due.guard = Guard::Bomb {
                                     member: peer.key,
@@ -2654,7 +2652,9 @@ impl Session {
                                 due.bomb_partner = next
                                     .members
                                     .values()
-                                    .find(|m| m.key != peer.key && m.key.connection == peer.key.connection)
+                                    .find(|m| {
+                                        m.key != peer.key && m.key.connection == peer.key.connection
+                                    })
                                     .map(|m| m.key);
                                 effects.push((peer.key.identity, due));
                             }
@@ -3250,10 +3250,7 @@ impl Session {
                                         kind_hint,
                                     ));
                                     soft_guard_hex = Some(
-                                        body.iter()
-                                            .take(32)
-                                            .map(|b| format!("{b:02x}"))
-                                            .collect(),
+                                        body.iter().take(32).map(|b| format!("{b:02x}")).collect(),
                                     );
                                     None
                                 }
@@ -3447,8 +3444,7 @@ impl Session {
                 }
             }
             _ if r.rules.c2_c3.utilities => {
-                soft_guard_ignored =
-                    Some(("unsupported_room_request", opcode, body.len(), None));
+                soft_guard_ignored = Some(("unsupported_room_request", opcode, body.len(), None));
             }
             _ => return Err(err("unsupported room request")),
         }

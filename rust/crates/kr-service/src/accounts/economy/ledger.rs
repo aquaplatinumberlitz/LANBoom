@@ -54,9 +54,11 @@ impl Store {
         }
         let cancelled = state == "cancelled";
         let pickup_lucci: std::collections::BTreeMap<u8, u32> = tx
-            .query_row("SELECT finish_json FROM matches WHERE id=?1", [match_id], |r| {
-                r.get::<_, Option<String>>(0)
-            })
+            .query_row(
+                "SELECT finish_json FROM matches WHERE id=?1",
+                [match_id],
+                |r| r.get::<_, Option<String>>(0),
+            )
             .optional()?
             .flatten()
             .and_then(|s| serde_json::from_str::<MatchFinish>(&s).ok())

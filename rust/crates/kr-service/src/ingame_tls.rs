@@ -38,8 +38,8 @@ pub(crate) mod live_fullgame;
 pub(crate) mod lobby_chat;
 mod pets;
 use pets::build_mypage_pet_sync_packets;
-mod qol;
 mod deep_f4;
+mod qol;
 mod stream;
 use stream::stream;
 mod room;
@@ -1438,8 +1438,8 @@ pub(super) async fn emit_lucci_rate_300(
     }
     let players = driver.authorities().len();
     for local_idx in 0..players {
-        let local_idx =
-            u8::try_from(local_idx).map_err(|_| io::Error::other("unsupported lucci_rate300 slot"))?;
+        let local_idx = u8::try_from(local_idx)
+            .map_err(|_| io::Error::other("unsupported lucci_rate300 slot"))?;
         let body = kr_wire::kr00967::lucci_rate300(local_idx, 100)?;
         driver
             .lobby_reply(lane, send, kr_wire::kr00967::LUCCI_RATE_S2C_OPCODE, &body)

@@ -2744,9 +2744,8 @@ async fn emit_square_profile_23(
     let (level, lucci) = square_account_profile(owner, resources).await;
     let (bag_pages, ext_slots) =
         super::player_bag_capacity(resources, owner.player().player_id).await;
-    let body = wire::f4_shop_mypage::encode_profile_23_single_player(
-        level, lucci, bag_pages, ext_slots,
-    )?;
+    let body =
+        wire::f4_shop_mypage::encode_profile_23_single_player(level, lucci, bag_pages, ext_slots)?;
     square_write(
         owner,
         send,

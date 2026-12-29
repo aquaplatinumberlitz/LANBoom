@@ -808,7 +808,10 @@ impl Room {
             .as_mut()
             .ok_or_else(|| io::Error::other("F2 special mode is not armed"))?;
         if let Some(winner_team) = winner
-            && !self.members.values().any(|member| member.team == winner_team)
+            && !self
+                .members
+                .values()
+                .any(|member| member.team == winner_team)
         {
             return Err(io::Error::other(
                 "F2 special winner team is not in the roster",
@@ -1600,7 +1603,10 @@ mod tests {
         room.arm_f2_special_live_packets(round, now).unwrap();
         // Respawn mode: one player dying must NOT end Coloring early.
         room.members.get_mut(&a.identity).unwrap().life.death = Some(now);
-        assert!(room.poll_f2_special_timeout(now + Duration::from_secs(10)).is_none());
+        assert!(
+            room.poll_f2_special_timeout(now + Duration::from_secs(10))
+                .is_none()
+        );
         // Zero-vs-zero tie at timeout must produce Draw (winner = None).
         let decision = room
             .poll_f2_special_timeout(now + Duration::from_secs(90))
@@ -1608,7 +1614,12 @@ mod tests {
         assert!(decision.timed_out);
         assert_eq!(decision.winner, None);
         let settled = room
-            .settle_f2_special_mode(decision.round, decision.sequence, None, RoomTeamSelector::Free)
+            .settle_f2_special_mode(
+                decision.round,
+                decision.sequence,
+                None,
+                RoomTeamSelector::Free,
+            )
             .unwrap();
         let decoded = f2_result175::Result175::decode(&settled.rank175).unwrap();
         assert_eq!(decoded.outcome.code(), 1);
@@ -1617,7 +1628,11 @@ mod tests {
 
     #[test]
     fn rabbit_hamster_wriggle_track_scores_and_settle_leader_or_draw() {
-        for mode in [SpecialMode::Rabbit, SpecialMode::Hamster, SpecialMode::Wriggle] {
+        for mode in [
+            SpecialMode::Rabbit,
+            SpecialMode::Hamster,
+            SpecialMode::Wriggle,
+        ] {
             let (mut room, round, _a, b) = seeded_two_team_room();
             room.arm_f2_special_mode(round, mode).unwrap();
             let now = Instant::now();

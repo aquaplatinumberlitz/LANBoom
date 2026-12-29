@@ -126,11 +126,13 @@ fn finish() -> MatchFinish {
                 slot: 0,
                 outcome: MatchOutcome::Win,
                 exit: MatchExit::Present,
+                pickup_lucci: 0,
             },
             MatchPlayerFinish {
                 slot: 1,
                 outcome: MatchOutcome::Loss,
                 exit: MatchExit::Present,
+                pickup_lucci: 0,
             },
         ],
     }

@@ -143,7 +143,10 @@ fn pvp_timeout_and_clock198_match_three_minute_rule() {
                 }
             }
         }
-        assert!(saw_clock, "missing pvp-clock198 for mode {mode}, map {code}");
+        assert!(
+            saw_clock,
+            "missing pvp-clock198 for mode {mode}, map {code}"
+        );
         let mut r = shared.lock().unwrap();
         let at = r.model.armed_at.unwrap();
         assert_eq!(

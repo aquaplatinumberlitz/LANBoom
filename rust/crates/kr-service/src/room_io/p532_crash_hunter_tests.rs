@@ -490,7 +490,10 @@ fn full_game_soft_guards_bad_bomb118_size() {
     let obs = host
         .packet(118, &bad118)
         .expect("non-22-byte 118 must be soft-guarded in full-game mode");
-    assert_eq!(obs.soft_guard_ignored, Some(("bomb118_parse", 118, 4, None)));
+    assert_eq!(
+        obs.soft_guard_ignored,
+        Some(("bomb118_parse", 118, 4, None))
+    );
     assert_eq!(obs.soft_guard_hex.as_deref(), Some("01020304"));
     // Strict mode keeps returning Err on malformed 118.
     shared.lock().unwrap().rules.c2_c3.utilities = false;
@@ -531,7 +534,10 @@ fn full_game_soft_guards_malformed_item_and_report_packets_and_budgets() {
             Some(expected_reason),
             "op={op}"
         );
-        assert!(obs.soft_guard_hex.is_some(), "op={op} must record bytes_hex");
+        assert!(
+            obs.soft_guard_hex.is_some(),
+            "op={op} must record bytes_hex"
+        );
     }
     // Exhaust opaque123 budget (64) and verify 65th packet is soft-guarded instead of disconnecting.
     for _ in 0..64 {
@@ -539,10 +545,18 @@ fn full_game_soft_guards_malformed_item_and_report_packets_and_budgets() {
         assert_eq!(obs.soft_guard_ignored, None);
     }
     let obs = host.packet(123, &[0; 10]).unwrap();
-    assert_eq!(obs.soft_guard_ignored.map(|x| x.0), Some("opaque123_budget"));
+    assert_eq!(
+        obs.soft_guard_ignored.map(|x| x.0),
+        Some("opaque123_budget")
+    );
     // Exhaust opaque142 budget (64) and verify 65th packet is soft-guarded instead of disconnecting.
     let mut body142 = Vec::with_capacity(7);
-    for (v, w) in [(0u64, Width::U8), (0, Width::U8), (0, Width::U8), (0, Width::U32)] {
+    for (v, w) in [
+        (0u64, Width::U8),
+        (0, Width::U8),
+        (0, Width::U8),
+        (0, Width::U32),
+    ] {
         body142.extend(kr_wire::write_uint(v, w).unwrap());
     }
     for _ in 0..64 {
@@ -550,7 +564,10 @@ fn full_game_soft_guards_malformed_item_and_report_packets_and_budgets() {
         assert_eq!(obs.soft_guard_ignored, None);
     }
     let obs = host.packet(142, &body142).unwrap();
-    assert_eq!(obs.soft_guard_ignored.map(|x| x.0), Some("opaque142_budget"));
+    assert_eq!(
+        obs.soft_guard_ignored.map(|x| x.0),
+        Some("opaque142_budget")
+    );
     // Strict mode keeps returning Err for malformed 126.
     shared.lock().unwrap().rules.c2_c3.utilities = false;
     assert!(host.packet(126, &[0x01, 0x02]).is_err());
@@ -572,7 +589,8 @@ fn full_game_commit_blast_reveals_hidden_items_even_after_early_142_or_without_1
         let round = rt.model.begin(hkey).unwrap();
         rt.model.ack(hkey, round).unwrap();
         assert!(rt.model.ack(gkey, round).unwrap());
-        let mut terrain = crate::terrain::Terrain::from_custom_map_blocks(15, 13, &[(4, 3)]).unwrap();
+        let mut terrain =
+            crate::terrain::Terrain::from_custom_map_blocks(15, 13, &[(4, 3)]).unwrap();
         terrain.begin(round);
         rt.model.terrain = Some(terrain);
         let floor = pickups::tests::f1_catalog(3, 4, 70, true);

@@ -1,4 +1,7 @@
 // Terrain is crate-private; exercise the same source without exposing the module.
+#[path = "../src/pushable_blocks.rs"]
+#[allow(dead_code)]
+mod pushable_blocks;
 #[path = "../src/terrain.rs"]
 #[allow(dead_code)]
 mod terrain;

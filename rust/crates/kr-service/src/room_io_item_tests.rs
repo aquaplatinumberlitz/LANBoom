@@ -2011,15 +2011,15 @@ fn launched_batches(c: &mut Case, expected_motion: &[u8]) -> (Vec<Batch>, Vec<Ba
         let activation = session.inbox.try_recv().unwrap();
         assert!(session.valid(&activation));
         assert_eq!(activation.packets[0].1.opcode, 138);
-        assert!(activation.due.duration_since(motion_due)
-            >= std::time::Duration::from_millis(590));
+        assert!(activation.due.duration_since(motion_due) >= std::time::Duration::from_millis(590));
 
         let landing = session.inbox.try_recv().unwrap();
         assert!(session.valid(&landing));
         assert_eq!(landing.packets[0].1.opcode, 158);
         let activation_due = activation.due;
-        assert!(landing.due.duration_since(activation_due)
-            >= std::time::Duration::from_millis(1_990));
+        assert!(
+            landing.due.duration_since(activation_due) >= std::time::Duration::from_millis(1_990)
+        );
         landings.push(landing);
     }
     (motions, landings)
