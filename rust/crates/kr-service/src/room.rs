@@ -234,6 +234,11 @@ pub(crate) struct KickVote {
 }
 
 #[derive(Clone, Debug)]
+pub(crate) struct ScriptBlast {
+    ids: Vec<u16>,
+    pending: BTreeSet<Membership>,
+}
+#[derive(Clone, Debug)]
 pub struct Room {
     pub members: BTreeMap<PlayerId, Member>,
     pub host: Option<PlayerId>,
@@ -245,6 +250,9 @@ pub struct Room {
     pub(crate) pickups: crate::pickups::Round,
     pub(crate) bombs: crate::bombs::Ledger,
     pub(crate) script_events: usize,
+    script_blasts: BTreeMap<(u64, u32), ScriptBlast>,
+    next_script_blast_seq: u32,
+    shop_return_guard_until: Option<std::time::Instant>,
     capacity: usize,
     pub(crate) round_roster: crate::rules::RoundRoster,
     allocation: SlotAllocation,
@@ -295,6 +303,9 @@ impl Default for Room {
             pickups: crate::pickups::Round::default(),
             bombs: crate::bombs::Ledger::default(),
             script_events: 0,
+            script_blasts: BTreeMap::new(),
+            next_script_blast_seq: 0,
+            shop_return_guard_until: None,
             capacity: 2,
             round_roster: crate::rules::RoundRoster::Full,
             allocation: SlotAllocation::LegacyIdentity,
@@ -423,6 +434,8 @@ impl Room {
         self.last_blast = None;
         self.armed_at = Some(std::time::Instant::now());
         self.script_events = 0;
+        self.script_blasts.clear();
+        self.next_script_blast_seq = 0;
         self.f3_observed_frames = 0;
         self.f3_spawn_payload_bytes = 0;
         for member in self.members.values_mut() {
@@ -1221,6 +1234,8 @@ impl Room {
         self.armed_at = None;
         self.pvp_draw_after = crate::four_results::PVP_ROUND_TIMEOUT_DRAW;
         self.script_events = 0;
+        self.script_blasts.clear();
+        self.next_script_blast_seq = 0;
         self.f3_observed_frames = 0;
         self.f3_spawn_payload_bytes = 0;
         self.set_f3_boss_hp(None);
@@ -1480,6 +1495,7 @@ impl Room {
         };
         self.bombs.finish();
         self.pickups.finish();
+        self.script_blasts.clear();
         self.set_f3_boss_hp(None);
         if let Some(terrain) = &mut self.terrain {
             terrain.finish();
@@ -1508,6 +1524,56 @@ impl Room {
         } else {
             std::collections::BTreeSet::new()
         }
+    }
+    pub(crate) fn note_shop_return(&mut self, now: std::time::Instant) {
+        self.shop_return_guard_until = Some(now + std::time::Duration::from_secs(2));
+    }
+    pub(crate) fn in_shop_return_guard(&self, now: std::time::Instant) -> bool {
+        self.shop_return_guard_until
+            .is_some_and(|until| now < until)
+    }
+    pub(crate) fn register_script_blast(
+        &mut self,
+        round: u64,
+        ids: Vec<u16>,
+        pending: BTreeSet<Membership>,
+    ) -> Option<u32> {
+        if ids.is_empty() || pending.is_empty() || self.phase != (Phase::Armed { round }) {
+            return None;
+        }
+        let seq = self.next_script_blast_seq.checked_add(1)?;
+        self.next_script_blast_seq = seq;
+        self.script_blasts
+            .insert((round, seq), ScriptBlast { ids, pending });
+        Some(seq)
+    }
+    pub(crate) fn finish_script_blast(
+        &mut self,
+        round: u64,
+        seq: u32,
+        recipient: Membership,
+        now: std::time::Instant,
+    ) -> BTreeSet<(u8, u8)> {
+        if self.phase != (Phase::Armed { round }) {
+            return BTreeSet::new();
+        }
+        let Some(blast) = self.script_blasts.get_mut(&(round, seq)) else {
+            return BTreeSet::new();
+        };
+        blast.pending.remove(&recipient);
+        if !blast.pending.is_empty() {
+            return BTreeSet::new();
+        }
+        let ids = self
+            .script_blasts
+            .remove(&(round, seq))
+            .map(|b| b.ids)
+            .unwrap_or_default();
+        let mut cleared = BTreeSet::new();
+        for id in ids {
+            cleared.extend(self.commit_blast(round, id, now));
+        }
+        cleared
     }
     pub fn refreshed(&mut self, key: Membership, round: u64) -> io::Result<()> {
         if !self.current(key) {

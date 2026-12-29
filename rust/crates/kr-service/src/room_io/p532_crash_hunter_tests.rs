@@ -798,3 +798,119 @@ fn pvp_dart_report122_does_not_hit_f3_guard() {
     );
     assert!(obs.soft_guard_hex.is_some());
 }
+
+#[test]
+fn kr_122_reason0_dart_hit_triggers_early_bomb158_by_cell_fallback() {
+    let (shared, mut host, mut guest) = full_game_two_player_room();
+    let round = {
+        let mut rt = shared.lock().unwrap();
+        rt.rules.item_policy = pickups::Policy::ReportDerivedFullGame;
+        let gkey = rt.model.members[&2].key;
+        let hkey = rt.model.members[&1].key;
+        rt.model.choose(gkey, None, Some(1)).unwrap();
+        rt.model.ready(gkey).unwrap();
+        let round = rt.model.begin(hkey).unwrap();
+        rt.model.ack(hkey, round).unwrap();
+        assert!(rt.model.ack(gkey, round).unwrap());
+        let seed = crate::characters::Catalog::measured(&[0, 1])
+            .unwrap()
+            .get(0)
+            .unwrap();
+        rt.model.members.get_mut(&1).unwrap().item_stats =
+            Some(crate::characters::Stats { power: 2, ..seed });
+        round
+    };
+    while host.inbox.try_recv().is_ok() {}
+    while guest.inbox.try_recv().is_ok() {}
+
+    // Place a bomb at (row=1, col=4) with the fixture profile's power=2.
+    let key = crate::room::wire_key(round).unwrap();
+    let mut b118 = Vec::with_capacity(22);
+    for (v, w) in [
+        (u64::from(key), Width::U32),
+        (0, Width::U8),
+        (0, Width::U8),
+        (1, Width::U32),
+        (1, Width::U8),
+        (4, Width::U8),
+        (1, Width::U8),
+        (0, Width::U8),
+        (0, Width::U8),
+        (0, Width::U8),
+        (2, Width::U8),
+        (1, Width::U32),
+        (0, Width::U8),
+    ] {
+        b118.extend(kr_wire::write_uint(v, w).unwrap());
+    }
+    let placed = host.packet(118, &b118).unwrap().bomb.unwrap();
+    assert!(placed.accepted, "placed.reason={}", placed.reason);
+    let bomb_id = placed.id.unwrap();
+    while host.inbox.try_recv().is_ok() {}
+    while guest.inbox.try_recv().is_ok() {}
+
+    // Replay exact live KR 00967 CaJJ_Forest07 Dart-hit C->S 122 bytes:
+    // property=123 (stale/client id), row=1, col=4, reason=0, slot=0, delay=96 ms.
+    let live_hex = "96ca53eea568a56d96ca53955a96ca53f5";
+    let body: Vec<u8> = (0..live_hex.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&live_hex[i..i + 2], 16).unwrap())
+        .collect();
+    let decoded = wire::bomb_hit122(&body).unwrap();
+    assert_eq!(
+        (
+            decoded.target_object_id,
+            decoded.row,
+            decoded.column,
+            decoded.delay_ms
+        ),
+        (123, 1, 4, 96)
+    );
+
+    let obs = host.packet(122, &body).unwrap();
+    let hit = obs.bomb.expect("bomb hit observation");
+    assert!(hit.accepted);
+    assert_eq!(hit.id, Some(bomb_id));
+    assert_eq!(hit.reason, "bomb_hit122_accepted");
+
+    for s in [&mut host, &mut guest] {
+        let mut batch = s.inbox.try_recv().unwrap();
+        assert_eq!(batch.packets.len(), 1);
+        assert_eq!(batch.packets[0].1.opcode, 158);
+        assert_eq!(
+            batch.packets[0].1.payload,
+            bombs::explode158(bomb_id).unwrap()
+        );
+        assert!(batch.due <= Instant::now() + Duration::from_millis(250));
+        assert!(s.prepare_delivery(&mut batch).unwrap());
+        s.finish(&batch).unwrap();
+    }
+}
+
+#[test]
+fn shop_return_guard_ignores_auto_random96_and_no_item_selector_does_not_roll_random() {
+    let (shared, host, _guest) = full_game_two_player_room();
+    {
+        let mut rt = shared.lock().unwrap();
+        rt.maps = Some(room_maps(159));
+        rt.selected_map = 0;
+        rt.model.waiting.random_map = false;
+    }
+    host.note_shop_return();
+    // Automatic C->S 96 (0xFFFF, 0) after shop exit must preserve current map.
+    let mut auto96 = Vec::new();
+    auto96.extend(kr_wire::write_uint(u64::from(u16::MAX), Width::U16).unwrap());
+    auto96.extend(kr_wire::write_uint(0, Width::U32).unwrap());
+    let obs = host.packet(96, &auto96).unwrap();
+    assert!(obs.selected_map_info.is_none());
+    assert_eq!(shared.lock().unwrap().selected_map, 0);
+
+    // No-item selector=3 has bit 0x02 set; it must NOT turn on random_map.
+    let mut opt97 = Vec::new();
+    opt97.extend(kr_wire::write_uint(0, Width::U16).unwrap()); // empty title
+    opt97.extend(kr_wire::write_uint(0, Width::U16).unwrap()); // empty password
+    opt97.extend(kr_wire::write_uint(3, Width::U8).unwrap()); // no_item_sel = 3
+    opt97.extend(kr_wire::write_uint(0, Width::U8).unwrap()); // mode = 0
+    let _ = host.packet(97, &opt97);
+    assert!(!shared.lock().unwrap().model.waiting.random_map);
+}

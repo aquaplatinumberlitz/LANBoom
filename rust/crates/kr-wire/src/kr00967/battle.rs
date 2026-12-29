@@ -407,6 +407,9 @@ pub fn bomb_report122(body: &[u8]) -> io::Result<BombReport122> {
 }
 /// C2S 122 reason written by the RemoteBomb detonation path `B4C0C0 -> B7A8A0 -> B731D0`.
 pub const REMOTE_DETONATION_REASON: u32 = 2;
+/// C2S 122 reason written by KR 00967 dart/object early-detonation reports
+/// (verified live on CaJJ_Forest07: reason=0, slot=0, delay=96/144 ms).
+pub const BOMB_HIT_REASON: u32 = 0;
 /// `delay = max(0, 200 - 2 * latency)` on the same path, so it never exceeds 200.
 pub const REMOTE_DETONATION_MAX_DELAY: u32 = 200;
 
@@ -433,6 +436,26 @@ pub fn remote_detonation122(body: &[u8]) -> io::Result<RemoteDetonation122> {
         column: report.column,
         slot: report.auxiliary,
         delay: report.trailing,
+    })
+}
+
+/// KR 00967 C2S 122 early bomb-hit report (`reason=0`, e.g. Dart hitting a bomb).
+pub fn bomb_hit122(body: &[u8]) -> io::Result<BombHit108> {
+    let report = bomb_report122(body)?;
+    let row =
+        u8::try_from(report.row).map_err(|_| io::Error::other("unsupported bomb hit122 row"))?;
+    let column = u8::try_from(report.column)
+        .map_err(|_| io::Error::other("unsupported bomb hit122 column"))?;
+    let delay_ms = u16::try_from(report.trailing)
+        .map_err(|_| io::Error::other("unsupported bomb hit122 delay"))?;
+    if report.reason != BOMB_HIT_REASON {
+        return Err(io::Error::other("unsupported bomb hit122 reason"));
+    }
+    Ok(BombHit108 {
+        target_object_id: u16::try_from(report.property).unwrap_or(u16::MAX),
+        row,
+        column,
+        delay_ms,
     })
 }
 

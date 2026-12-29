@@ -1158,6 +1158,7 @@ pub(super) async fn stream(
                         if !room.in_room() {
                             f4_shop_exit_pending_return = true;
                         } else {
+                            room.note_shop_return();
                             emit_lucci_135(driver, &mut lane, &mut send, &resources, "shop_exit")
                                 .await?;
                             let _ = resources.events.try_send(serde_json::json!({

@@ -883,6 +883,21 @@ impl Session {
                 }
             }
         }
+        if let Some((round, wave, recipient)) = batch.script_blast_complete {
+            let mut runtime = self.shared.lock().map_err(|_| err("room unavailable"))?;
+            let now = Instant::now();
+            let mut cleared = runtime
+                .model
+                .finish_script_blast(round, wave, recipient, now);
+            if let Some(partner) = batch.script_blast_partner {
+                cleared.extend(runtime.model.finish_script_blast(round, wave, partner, now));
+            }
+            if runtime.rules.c2_c3.utilities {
+                for (row, col) in cleared {
+                    runtime.model.pickups.reveal(round, row, col);
+                }
+            }
+        }
 
         if let Some(key) = batch.setup {
             let mut r = self.shared.lock().map_err(|_| err("room unavailable"))?;
@@ -1175,6 +1190,12 @@ impl Session {
         r.map_revision = revision;
         r.floor_catalog = floor;
         Ok((map_code, map_name))
+    }
+
+    pub(crate) fn note_shop_return(&self) {
+        if let Ok(mut r) = self.shared.lock() {
+            r.model.note_shop_return(Instant::now());
+        }
     }
 
     pub(crate) fn host_set_no_items(&self, explicit: Option<bool>) -> io::Result<bool> {

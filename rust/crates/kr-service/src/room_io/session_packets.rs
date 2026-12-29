@@ -1061,7 +1061,9 @@ impl Session {
                         }
                     }
                     next.waiting.random_map = Some(selector) == random_sel
-                        || (next.player_round() && (selector & 0x02) != 0);
+                        || (next.player_round()
+                            && Some(selector) != no_item_sel
+                            && (selector & 0x02) != 0);
                     next.waiting.no_items = Some(selector) == no_item_sel;
                     team = match selector {
                         0 => wire::RoomTeamSelector::Free,
@@ -1079,7 +1081,7 @@ impl Session {
                     if team != r.selector || next.waiting.no_items != r.model.waiting.no_items {
                         next.choose_map(host.key)?;
                     }
-                    if next.waiting.random_map {
+                    if next.waiting.random_map && !r.model.waiting.random_map {
                         let index = r.random_waiting_map(
                             next.members.len(),
                             next.waiting.random_theme_gt1,
@@ -2017,6 +2019,14 @@ impl Session {
                     return Ok(Observation::default());
                 }
                 let is_random_group = code == u16::MAX;
+                if is_random_group
+                    && r.rules.c2_c3.utilities
+                    && next.in_shop_return_guard(Instant::now())
+                {
+                    // Exiting Shop back to CWaitingRoomStage causes CA.exe to emit an
+                    // automatic C->S 96 (0xFFFF) fallback. Keep the room's current map.
+                    return Ok(Observation::default());
+                }
                 let random_theme_gt1 = if is_random_group {
                     catalog
                         .theme_group_for_header(index)
@@ -2332,6 +2342,75 @@ impl Session {
                             reason: "inactive_round",
                         });
                     }
+                } else if r.rules.item_policy.f1b_aux()
+                    && let Ok(report) = wire::bomb_hit122(body)
+                {
+                    // KR 00967 reports dart / object early-detonation hits on C->S 122
+                    // with reason=0 (EN CA.exe uses op 108). Emit proven S->C 158 only.
+                    if matches!(next.phase, Phase::Ending { .. }) {
+                        next.observe_closed(member.key)?;
+                        dropped_after_abort = true;
+                    } else if next.phase == Phase::Idle {
+                        next.observe_after_abort(member.key)?;
+                        dropped_after_abort = true;
+                    } else if let Phase::Armed { round } = next.phase {
+                        match next.bombs.trigger_hit(
+                            round,
+                            report.target_object_id,
+                            report.row,
+                            report.column,
+                        ) {
+                            Ok(ticket) => {
+                                let delay = u64::from(
+                                    report.delay_ms.min(bombs::DART_DETONATION_MAX_DELAY_MS),
+                                );
+                                let blast = packet(158, bombs::explode158(ticket.id)?);
+                                for peer in
+                                    Runtime::transport_representatives(next.members.values())
+                                {
+                                    let mut due = Runtime::member_batch(
+                                        peer.key,
+                                        Some(ticket.round),
+                                        delay,
+                                        vec![("bomb158".into(), blast.clone())],
+                                    );
+                                    due.guard = Guard::Bomb {
+                                        member: peer.key,
+                                        ticket: ticket.clone(),
+                                    };
+                                    due.subject = (!next.player_round()).then_some(member.key);
+                                    due.bomb_complete = Some((ticket.clone(), peer.key));
+                                    due.bomb_partner = next
+                                        .members
+                                        .values()
+                                        .find(|m| {
+                                            m.key != peer.key
+                                                && m.key.connection == peer.key.connection
+                                        })
+                                        .map(|m| m.key);
+                                    effects.push((peer.key.identity, due));
+                                }
+                                bomb = Some(BombObservation {
+                                    accepted: true,
+                                    id: Some(ticket.id),
+                                    reason: "bomb_hit122_accepted",
+                                });
+                            }
+                            Err(reason) => {
+                                bomb = Some(BombObservation {
+                                    accepted: false,
+                                    id: None,
+                                    reason,
+                                });
+                            }
+                        }
+                    } else {
+                        bomb = Some(BombObservation {
+                            accepted: false,
+                            id: None,
+                            reason: "inactive_round",
+                        });
+                    }
                 } else {
                     if let Some(cells) = r.bomb_cancellation_cells() {
                         cells.measured_report(body)?;
@@ -2560,9 +2639,15 @@ impl Session {
                 {
                     let mut spawns = Vec::with_capacity(report.cells.len());
                     let mut blasts = Vec::with_capacity(report.cells.len());
+                    let mut script_ids = Vec::with_capacity(report.cells.len());
                     for (row, col) in report.cells {
                         let id = next.bombs.allocate_script_id(round)?;
                         next.script_events += 1;
+                        if let Some(terrain) = &mut next.terrain
+                            && terrain.place_script(id, row, col, report.power)
+                        {
+                            script_ids.push(id);
+                        }
                         let spawn = packet(
                             159,
                             wire::sprinkler_spawn159(
@@ -2580,6 +2665,12 @@ impl Session {
                         spawns.push(("sprinkler159".into(), spawn));
                         blasts.push(("sprinkler158".into(), blast));
                     }
+                    let wave = if !script_ids.is_empty() {
+                        let recipients = next.members.values().map(|m| m.key).collect();
+                        next.register_script_blast(round, script_ids, recipients)
+                    } else {
+                        None
+                    };
                     for peer in Runtime::transport_representatives(next.members.values()) {
                         let mut immediate =
                             Runtime::member_batch(peer.key, Some(round), 0, spawns.clone());
@@ -2592,6 +2683,15 @@ impl Session {
                             round,
                         };
                         due.subject = Some(member.key);
+                        due.script_blast_complete = wave.map(|w| (round, w, peer.key));
+                        due.script_blast_partner = wave.and_then(|_| {
+                            next.members
+                                .values()
+                                .find(|m| {
+                                    m.key != peer.key && m.key.connection == peer.key.connection
+                                })
+                                .map(|m| m.key)
+                        });
                         effects.push((peer.key.identity, due));
                     }
                 }

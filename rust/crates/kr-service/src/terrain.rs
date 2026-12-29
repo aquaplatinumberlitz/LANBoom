@@ -378,6 +378,37 @@ impl Terrain {
         self.pending.insert(bomb.id, bomb);
         Ok(())
     }
+    /// Registers an active script-spawned bomb (e.g. PangLand C->S 148 sprinkler)
+    /// so its blast clears boxes and commits terrain clearance for item reveals.
+    /// Returns false if the cell is solid, out of bounds, or already occupied.
+    pub fn place_script(&mut self, id: u16, row: u8, column: u8, power: u8) -> bool {
+        if self.generation == 0
+            || id == 0
+            || self.seen.contains(&id)
+            || row >= self.height
+            || column >= self.width
+            || !(1..=self.max_power).contains(&power)
+            || self.kinds[usize::from(row) * usize::from(self.width) + usize::from(column)] != 0
+            || self
+                .pending
+                .values()
+                .any(|b| (b.row, b.column) == (row, column))
+        {
+            return false;
+        }
+        self.seen.insert(id);
+        self.pending.insert(
+            id,
+            Bomb {
+                id,
+                owner: 0,
+                row,
+                column,
+                power,
+            },
+        );
+        true
+    }
     /// Reserve the measured landing cell on the room's candidate clone.
     /// This does not simulate an airborne trajectory or grant actor authority.
     pub(crate) fn move_bomb(

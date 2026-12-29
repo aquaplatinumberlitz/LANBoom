@@ -731,6 +731,8 @@ pub struct Batch {
     pub subject: Option<Membership>,
     pub bomb_complete: Option<(bombs::Ticket, Membership)>,
     bomb_partner: Option<Membership>,
+    pub script_blast_complete: Option<(u64, u32, Membership)>,
+    script_blast_partner: Option<Membership>,
     pub life_complete: Option<(Membership, u64, String, Membership)>,
     pub outcome_complete: Option<(Membership, u64)>,
     outcome_partner: Option<Membership>,

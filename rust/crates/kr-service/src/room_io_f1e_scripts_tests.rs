@@ -264,6 +264,57 @@ fn script_packets_observe_safely_when_ending_or_idle() {
 }
 
 #[test]
+fn sprinkler148_commits_terrain_clearance_and_reveals_hidden_item() {
+    let (shared, mut a, mut b, _host, round) = armed_room(true);
+    let key = crate::room::wire_key(round).unwrap();
+    let mut claim_body = Vec::new();
+    for (v, w) in [
+        (0u64, Width::U8),
+        (0, Width::U8),
+        (3, Width::U8),
+        (3, Width::U8),
+        (0, Width::U32),
+        (1, Width::U16),
+        (0, Width::U32),
+        (u64::from(key), Width::U32),
+        (0, Width::U8),
+    ] {
+        claim_body.extend(kr_wire::write_uint(v, w).unwrap());
+    }
+    let claim_req = crate::pickups::Request::parse(&claim_body).unwrap();
+    {
+        let mut r = shared.lock().unwrap();
+        r.rules.c2_c3.utilities = true;
+        let mut terrain = crate::terrain::tests::f1_item_map(&[(3, 3)]);
+        terrain.begin(round);
+        r.model.terrain = Some(terrain);
+        let catalog = crate::pickups::tests::f1_catalog(3, 3, 1, true);
+        r.model.pickups = crate::pickups::Round::begin(round, &catalog).unwrap();
+        assert_eq!(
+            r.model.pickups.claim(round, 0, &claim_req).reason,
+            "hidden_unrevealed"
+        );
+    }
+    // Single sprinkler cell at (3, 2) with power=1 blasts adjacent box at (3, 3).
+    a.packet(148, &CLOVER01_148_1CELL).unwrap();
+    for s in [&mut a, &mut b] {
+        let _spawn = s.inbox.try_recv().unwrap();
+        let mut blast = s.inbox.try_recv().unwrap();
+        assert!(s.prepare_delivery(&mut blast).unwrap());
+        s.finish(&blast).unwrap();
+    }
+    let mut r = shared.lock().unwrap();
+    assert_eq!(
+        r.model.terrain.as_ref().unwrap().clearance(round, 3, 3),
+        Some(1)
+    );
+    assert_eq!(
+        r.model.pickups.claim(round, 0, &claim_req).reason,
+        "accepted_floor"
+    );
+}
+
+#[test]
 fn pangland148_burst_of_single_cell_packets_and_c2s172_stay_within_bounds() {
     assert!(Session::handles(172));
     let (shared, mut a, mut b, _host, _round) = armed_room(true);

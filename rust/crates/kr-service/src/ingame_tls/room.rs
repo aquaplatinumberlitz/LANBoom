@@ -178,6 +178,12 @@ impl State {
         !self.sessions.is_empty()
     }
 
+    pub(super) fn note_shop_return(&self) {
+        for session in &self.sessions {
+            session.note_shop_return();
+        }
+    }
+
     pub(super) fn in_waiting_room(&self) -> bool {
         !self.sessions.is_empty() && self.sessions.iter().all(|s| s.in_waiting_room())
     }
@@ -1264,8 +1270,15 @@ impl State {
             // room ledger; treating 122 as room-wide would always execute
             // against session 0 and reject a bomb owned by the other seat.
             (2, 122) => {
-                let report = kr_wire::kr00967::remote_detonation122(input.body())?;
-                (self.owned_slot(report.slot)?, None)
+                let report = kr_wire::kr00967::bomb_report122(input.body())?;
+                if matches!(
+                    report.reason,
+                    kr_wire::kr00967::REMOTE_DETONATION_REASON | kr_wire::kr00967::BOMB_HIT_REASON
+                ) {
+                    (self.owned_slot(report.auxiliary)?, None)
+                } else {
+                    local_command(opcode, input.body(), count)?
+                }
             }
             _ => local_command(opcode, input.body(), count)?,
         };
