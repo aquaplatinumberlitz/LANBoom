@@ -50,6 +50,7 @@ mod four_results;
 pub mod hidden_catch;
 pub mod ingame_tls;
 mod item_scope;
+mod item_timing;
 mod life;
 mod life_actions;
 pub mod load_driver;

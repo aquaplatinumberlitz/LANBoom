@@ -2986,13 +2986,20 @@ impl Session {
                     }
                     Err(e) => return Err(e),
                 };
+                let now = Instant::now();
                 if let Some(dart) = dart
                     && let Phase::Armed { round } = next.phase
                     && !next.members[&self.identity].life.blocked_pickup()
+                    && !next.members[&self.identity].item_timing.release_locked(now)
                     && next
                         .pickups
                         .take_action_charge(round, m.key, wire::DART_KIND)
                 {
+                    next.members
+                        .get_mut(&self.identity)
+                        .expect("current dart actor")
+                        .item_timing
+                        .mark_dart_used(now);
                     let reply = packet(172, wire::dart172(dart)?);
                     for peer in next.members.values().filter(|peer| peer.key != m.key) {
                         let mut batch = Runtime::member_batch(
@@ -3118,14 +3125,31 @@ impl Session {
                         Err(e) => return Err(e),
                     };
                     if let Some(report) = parsed {
+                        let now = Instant::now();
+                        let direction = report.packed_step & 0x0f;
+                        let distance_px = (i32::from(report.x) - i32::from(report.col) * 40).abs()
+                            + (i32::from(report.y) - i32::from(report.row) * 40).abs();
+                        let ticks =
+                            ((distance_px.max(1) as u64 + 6) / 7) + u64::from(direction == 1) * 2;
+                        let spring_duration_ms = ticks.max(1) * 30;
                         let (reason, forward) = if report.slot != m.slot {
                             ("slot_mismatch", false)
                         } else if let Phase::Armed { round } = next.phase
                             && !next.members[&self.identity].life.blocked_pickup()
+                            && next.members[&self.identity].item_timing.spring_ready(now)
+                            && !next.members[&self.identity].item_timing.release_locked(now)
                             && next
                                 .pickups
-                                .take_action_charge(round, m.key, wire::SPRING_KIND)
+                                .has_action_charge(round, m.key, wire::SPRING_KIND)
                         {
+                            let _ =
+                                next.pickups
+                                    .take_action_charge(round, m.key, wire::SPRING_KIND);
+                            next.members
+                                .get_mut(&self.identity)
+                                .expect("current spring actor")
+                                .item_timing
+                                .mark_spring(now, spring_duration_ms);
                             let reply = packet(
                                 170,
                                 wire::spring170(
@@ -3226,15 +3250,29 @@ impl Session {
                     if let Some(report) = parsed {
                         // Shield floor exists only under remote-sensor; it then needs a charge.
                         let uncharged = !r.rules.item_policy.f1b_remote_sensor();
+                        let now = Instant::now();
                         let (reason, forward) = if report.slot != m.slot {
                             ("slot_mismatch", false)
                         } else if let Phase::Armed { round } = next.phase
                             && !next.members[&self.identity].life.blocked_pickup()
                             && (uncharged
-                                || next
-                                    .pickups
-                                    .take_action_charge(round, m.key, wire::SHIELD_KIND))
+                                || next.members[&self.identity].item_timing.shield_ready(now)
+                                    && !next.members[&self.identity]
+                                        .item_timing
+                                        .release_locked(now)
+                                    && next.pickups.take_action_charge(
+                                        round,
+                                        m.key,
+                                        wire::SHIELD_KIND,
+                                    ))
                         {
+                            if !uncharged {
+                                next.members
+                                    .get_mut(&self.identity)
+                                    .expect("current shield actor")
+                                    .item_timing
+                                    .activate_shield(now);
+                            }
                             let reply = packet(170, wire::shield170(m.slot, report.x, report.y)?);
                             for peer in next.members.values().filter(|peer| peer.key != m.key) {
                                 let mut batch = Runtime::member_batch(
@@ -3412,7 +3450,34 @@ impl Session {
                                 report.decision("unmeasured_life_action", false)
                             }
                         } else {
-                            if r.rules.life_enabled() && !matches!(report.subtype, 17 | 19 | 21) {
+                            if report.subtype == 17
+                                && next.members.get(&self.identity).is_some_and(|member| {
+                                    member.item_timing.rescue_invulnerable(now)
+                                })
+                            {
+                                next.members
+                                    .get_mut(&self.identity)
+                                    .expect("current rescue actor")
+                                    .life
+                                    .record_report(&report);
+                                report.decision("rescue_invulnerable", false)
+                            } else if report.subtype == 17
+                                && next
+                                    .members
+                                    .get_mut(&self.identity)
+                                    .is_some_and(|member| member.item_timing.absorb_flame(now))
+                            {
+                                // emu_choice: an active shield consumes the
+                                // flame report and does not create a trap.
+                                next.members
+                                    .get_mut(&self.identity)
+                                    .expect("current shield actor")
+                                    .life
+                                    .record_report(&report);
+                                report.decision("shield_absorbed", false)
+                            } else if r.rules.life_enabled()
+                                && !matches!(report.subtype, 17 | 19 | 21)
+                            {
                                 report.decision("unsupported_four_report_subtype", false)
                             } else if r.rules.life_enabled()
                                 && next.members[&self.identity].life.death.is_some()
@@ -3434,6 +3499,20 @@ impl Session {
                                     )
                             }
                         };
+                        // emu_choice: a successful self-needle/couple-rescue
+                        // starts the 990 ms invulnerability and 480 ms release
+                        // lock. The wire action remains the authority for KR;
+                        // this state only prevents same-frame reuse locally.
+                        if decision.accepted
+                            && ((report.subtype == 0 && r.rules.life_actions.needle())
+                                || (report.subtype == 18 && r.rules.life_actions.rescue()))
+                        {
+                            next.members
+                                .get_mut(&self.identity)
+                                .expect("current rescue actor")
+                                .item_timing
+                                .mark_rescue(now);
+                        }
                         if decision.forward {
                             let recipients: Vec<_> = next
                                 .members
