@@ -1,5 +1,18 @@
 # Test-Pyramid Audit & Coverage Snapshot · 27/12/2026
 
+### Wiring `equipment_rules` + `bot_ai/safety` (`16c3fbbf`) & Wine runtime check (`qa1230-emu-trap225-r7`) · 30/12/2026
+
+- **`equipment_rules.rs` + `account_serving.rs` (`16c3fbbf`, `source=emu_choice`, `status=design`):**
+  - Sửa 3 điểm rà soát: `Cosmetic` không bị ép unique `sub_slot <= 31` (cho phép Shop >32 món/slot); `resolve_profile` kiểm thêm `expires_at > now_unix`; chặn `NoopCharacterUpgrade` và `DuplicateCharacterRule`.
+  - Thêm optional JSON loader (`equipment_rules_path` trên `account_serving::Config`, chỉ validate nghiêm ngặt khi truyền path, giữ `KrCompat` mặc định khi bỏ trống) và `shadow_report()` xuất JSON `native_equipment_rules_shadow`.
+- **`bot_ai/brain.rs` ← `bot_ai/safety.rs` (`16c3fbbf`):**
+  - Nối trực tiếp `build_safety_hazard_model` + `KinematicSafetyShield::allow_place_bomb` (tâm/tay flame + SIPP) vào Priority #4 và `choose_active_item` (`EscapeDanger`/`UseShield`) vào Priority #0.
+  - Kiểm thử: `cargo fmt --all -- --check` **PASS**, `cargo clippy --locked -p kr-service --all-targets -- -D warnings` **PASS**, **45/45** test (`equipment_rules::`, `bot_ai::`, `battle_clock::`, `battle_telemetry::`, `room_io::item_timing_integration_tests::`, `f4a_economy_wire_tests::`) **PASS**, `python3 tools/check_docs.py` **PASS**, `git diff --check` **PASS**.
+- **Lô Wine runtime tách riêng `qa1230-emu-trap225-r7` (`ITEM-BOND-TRAP-RUNTIME`, không đụng `user-live-20261229-srv9`):**
+  - Archive: `local/runs/qa1230-emu-runtime-r1/trap-forest07-emu-r1.tar.gz` (`sha256: dd06b3a5…`, `boom-server: 1e4183dc…`, `kr-service: 12d4cc5b…`, `manifest.sha256: 0e7472ed…`, `CATALOG PASS 373/8.165`).
+  - **Gameplay R1 + R2 đạt 100% check:** `place1_ok=true`, `dup_blocked=true`, `charge2_ok=true`, `exhausted_ok=true`, `s2c_173_r1_count=2`, `trigger_126_ok=true`, `s2c_168_count=2`, `r1_settled_175=true`, `r1_return_180=true`, `r2_started_196=true`, `r2_pickup_124=true`, `r2_place_139=true`, `r2_place_225=true`, `r2_s2c_173_count=1`; **0** `room_packet_error`, **0** `room_soft_guard_ignored`, **0** `pickup_rejected`, UDP relay **920/920** (`0` rejected, `0` expired), `sync_audit_summary` không phát vì không có bất thường trong phòng. Ảnh R2 (`069-B`/`070-A`) và lobby (`072-A`) đã kiểm trực quan.
+  - **Verdict harness trung thực:** `qa_report.json` ghi **`FAIL`** tại bước chờ `native_tls_b4_lobby_user_list_69_sent None` sau khi đã vào lobby `072-A-lobby.png` (`160.0s`); không tự nâng verdict `r7` thành `PASS` khi chưa chạy lại riêng phần relogin check. *(Lưu ý: `user-live-20261229-srv9` vẫn chạy `main` @ `7a9b5980`.)*
+
 ### Virtual battle clock, movable box, sequence reuse, Scanner/Sensor, bot item policy & Group C (`source=emu_choice` / `kr_static`, `status=candidate`/`design`) · 30/12/2026
 
 Triển khai các phần còn thiếu sau `f807d6ed` (giữ nguyên `user-live-20261229-srv9`, không đổi opcode KR đã đo, không bật dynamic item drop hay weighted pool BnbEmu):
