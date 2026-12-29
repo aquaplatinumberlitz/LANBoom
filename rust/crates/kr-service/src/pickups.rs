@@ -249,6 +249,37 @@ impl Catalog {
         variant
     }
 
+    /// Deterministic weighted hidden-item variant using **KR 00967** `fx.idx` /
+    /// `ItemAttr` weights (never BnbEmu weights). Keeps visible floor cells,
+    /// hidden coordinates, and item indices fixed; skips zero-weight entries.
+    #[allow(dead_code)]
+    pub(crate) fn seeded_weighted_variant(&self, seed: u64, weights: &[(u16, u32)]) -> Self {
+        let mut variant = self.clone();
+        let pool: Vec<(u16, u32)> = weights
+            .iter()
+            .copied()
+            .filter(|&(_, weight)| weight > 0)
+            .collect();
+        let total: u64 = pool.iter().map(|&(_, weight)| u64::from(weight)).sum();
+        if total == 0 {
+            return variant;
+        }
+        let mut state = seed;
+        for item in variant.hidden.values_mut() {
+            state = splitmix64(state);
+            let mut pick = state % total;
+            for &(kind, weight) in &pool {
+                let w = u64::from(weight);
+                if pick < w {
+                    item.kind = kind;
+                    break;
+                }
+                pick -= w;
+            }
+        }
+        variant
+    }
+
     /// Encode the catalog back to the measured floor582 envelope so the client
     /// renders the same server-authoritative kinds used for claims.
     pub(crate) fn to_floor_body(&self) -> io::Result<Vec<u8>> {
@@ -738,16 +769,26 @@ impl Round {
                 .is_some_and(|&left| left > 0)
     }
     pub(crate) fn take_action_charge(&mut self, round: u64, member: Membership, kind: u16) -> bool {
-        if self.generation != Some(round) {
+        self.take_action_charges(round, member, kind, 1)
+    }
+    /// Atomically deduct `amount` (>= 1) action charges for `kind` in `round`.
+    pub(crate) fn take_action_charges(
+        &mut self,
+        round: u64,
+        member: Membership,
+        kind: u16,
+        amount: u16,
+    ) -> bool {
+        if self.generation != Some(round) || amount == 0 {
             return false;
         }
         let Some(left) = self.action_charges.get_mut(&(member, kind)) else {
             return false;
         };
-        if *left == 0 {
+        if *left < amount {
             return false;
         }
-        *left -= 1;
+        *left -= amount;
         true
     }
     pub(crate) fn take_group11_charge(

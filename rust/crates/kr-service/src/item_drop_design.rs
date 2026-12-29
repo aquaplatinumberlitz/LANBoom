@@ -1,11 +1,17 @@
 //! Design-only item-drop and generation-fenced sequence ledger.
 //!
-//! `source=emu_choice`, `status=design`.
+//! `source=kr_static` / `emu_choice`, `status=design`.
 //!
-//! IMPORTANT: KR 00967 opcode `S->C 173` is `place_item173` (Group 11 Bond/Trap/Pin
-//! placement, proven in `qa1229-trap225-full-lifecycle-r1e`), NOT EN `DropItemWithArc`.
-//! Until a KR 00967 runtime capture confirms player-death item drop wire semantics,
-//! this module MUST stay disabled and unwired from production packet handlers.
+//! KR 00967 static evidence (`kr-full.exe`):
+//! - `S->C 173` is `place_item173` (Group 11 Bond/Trap/Pin placement, proven in
+//!   `qa1229-trap225-full-lifecycle-r1e`), NOT EN `DropItemWithArc`.
+//! - Player-death item drops in KR 00967 travel inside **`S->C 170/sub19`**
+//!   (`0x00E85DE2 -> 0x00E86910 -> 0x00EA5E60`), decoded by `0x01403E90` as
+//!   `(row: u8, col: u8, item_index: u32, item_kind: u16)` and already forwarded
+//!   by `life.rs`.
+//! - This module stays disabled and unwired from `pickups.rs` until a KR Wine
+//!   capture confirms how `C->S 124` re-claims a death-dropped `item_index`
+//!   (avoiding unverified mutation of `pickups::Round::consumed`).
 #![allow(dead_code)]
 
 use std::collections::{BTreeMap, BTreeSet};

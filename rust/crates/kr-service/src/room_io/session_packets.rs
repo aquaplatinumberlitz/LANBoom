@@ -3178,6 +3178,9 @@ impl Session {
                     if let Some(report) = parsed {
                         let now = Instant::now();
                         let direction = report.packed_step & 0x0f;
+                        // kr_static confirmed (`0x00B4B5A0 -> 0x00678F10 -> 0x00B4D710`):
+                        // upper nibble carries Spring `jumpCount` (1..=3) consumed on jump.
+                        let jump_count = (report.packed_step >> 4) & 0x0f;
                         // emu_choice: BnbEmu sub_45D1D9/sub_45D572 distance-based airborne arc.
                         let spring_duration_ms = crate::item_timing::spring_duration_ms(
                             report.x, report.y, report.row, report.col, direction,
@@ -3194,17 +3197,16 @@ impl Session {
                         let (reason, forward) = if report.slot != m.slot {
                             ("slot_mismatch", false)
                         } else if let Phase::Armed { round } = next.phase
+                            && (1..=3).contains(&jump_count)
                             && !next.members[&self.identity].life.blocked_pickup()
                             && spring_eligible
-                            && next
-                                .pickups
-                                .has_action_charge(round, m.key, wire::SPRING_KIND)
+                            && next.pickups.take_action_charges(
+                                round,
+                                m.key,
+                                wire::SPRING_KIND,
+                                u16::from(jump_count),
+                            )
                         {
-                            // Keep 1 charge per KR 00967 contract until multi-charge jumpCount is
-                            // verified by a KR runtime capture.
-                            let _ =
-                                next.pickups
-                                    .take_action_charge(round, m.key, wire::SPRING_KIND);
                             next.members
                                 .get_mut(&self.identity)
                                 .expect("current spring actor")

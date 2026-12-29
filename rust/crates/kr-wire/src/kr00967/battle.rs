@@ -680,7 +680,9 @@ pub fn item_use127(body: &[u8]) -> io::Result<ItemUse127> {
         BANANA8_KIND => ItemUseKind::Banana8,
         _ => return Err(error()),
     };
-    if count != 1 && !(count == 3 && kind == ItemUseKind::Spring) {
+    // KR 00967 `B4B5A0 -> B4D710` returns Spring `jumpCount` (1..=3) directly
+    // into `127/sub0` byte 14 (`count`).
+    if count != 1 && !((1..=3).contains(&count) && kind == ItemUseKind::Spring) {
         return Err(error());
     }
     Ok(ItemUse127 {

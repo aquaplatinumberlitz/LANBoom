@@ -420,9 +420,9 @@ fn spring_airborne_blocks_flame_pickup_bomb_and_shield_overlap_is_emu_gated() {
     case.claim(0, 2, 2, wire::SHIELD_KIND, r1, 110);
     case.claim(0, 0, 0, wire::DART_KIND, r1, 120);
 
-    // Activate Spring jump -> actor enters airborne lock.
+    // Activate Spring jump (packed_step = (1 << 4) | 2 = jumpCount 1, dir Right) -> actor enters airborne lock.
     let spring = case.players[0]
-        .packet(127, &spring_sub2(0, 200, 40, 160, 4, 3, 2))
+        .packet(127, &spring_sub2(0, 200, 40, 160, 4, 3, 0x12))
         .unwrap()
         .life
         .unwrap();
@@ -463,7 +463,7 @@ fn spring_airborne_blocks_flame_pickup_bomb_and_shield_overlap_is_emu_gated() {
     assert_eq!((pickup.accepted, pickup.reason), (false, "spring_airborne"));
 
     let repeat_spring = case.players[0]
-        .packet(127, &spring_sub2(0, 203, 40, 160, 4, 5, 2))
+        .packet(127, &spring_sub2(0, 203, 40, 160, 4, 5, 0x12))
         .unwrap()
         .life
         .unwrap();
@@ -553,7 +553,7 @@ fn release_lock_blocks_dart_spring_shield_and_bomb_and_rescue_distinguishes_invu
 
     assert_eq!(
         case.players[0]
-            .packet(127, &spring_sub2(0, 200, 40, 160, 4, 3, 2))
+            .packet(127, &spring_sub2(0, 200, 40, 160, 4, 3, 0x12))
             .unwrap()
             .life
             .unwrap()
@@ -675,4 +675,128 @@ fn remote_bomb_generation_cell_owner_and_layout_defaults_are_enforced() {
             .err(),
         Some("inactive_round")
     );
+}
+
+#[test]
+fn spring_multi_charge_and_kr_weighted_layout_match_kr_static() {
+    // KR 00967 `B4B5A0 -> 678F10 -> B4D710`: Spring consumes jumpCount (1..=3) atomically.
+    let mut case = Case::new(true);
+    let r1 = case.start_and_arm();
+    case.claim(0, 1, 1, wire::SPRING_KIND, r1, 100); // 3 charges
+
+    // Invalid jump_count 0 and 4 reject without consuming charge.
+    for bad_step in [0x02u8, 0x42u8] {
+        assert_eq!(
+            case.players[0]
+                .packet(
+                    127,
+                    &spring_sub2(0, 200 + u32::from(bad_step), 40, 160, 4, 3, bad_step)
+                )
+                .unwrap()
+                .life
+                .unwrap()
+                .reason,
+            "spring_ineligible"
+        );
+    }
+    // jump_count = 2 consumes 2 of 3 charges atomically.
+    assert_eq!(
+        case.players[0]
+            .packet(127, &spring_sub2(0, 210, 40, 160, 4, 4, 0x22))
+            .unwrap()
+            .life
+            .unwrap()
+            .reason,
+        "accepted"
+    );
+    receive(&mut case.players[1], &[170]);
+    {
+        let mut r = case.shared.lock().unwrap();
+        let _ = r
+            .model
+            .members
+            .get_mut(&case.keys[0].identity)
+            .unwrap()
+            .item_timing
+            .poll_spring_landing(Instant::now() + Duration::from_secs(5));
+    }
+    // Only 1 charge remains -> jump_count = 2 fails atomically without spending the last charge.
+    assert_eq!(
+        case.players[0]
+            .packet(127, &spring_sub2(0, 211, 40, 160, 4, 6, 0x22))
+            .unwrap()
+            .life
+            .unwrap()
+            .reason,
+        "spring_ineligible"
+    );
+    assert!(case.shared.lock().unwrap().model.pickups.has_action_charge(
+        r1,
+        case.keys[0],
+        wire::SPRING_KIND
+    ));
+    // Final 1-charge jump succeeds and exhausts Spring.
+    assert_eq!(
+        case.players[0]
+            .packet(127, &spring_sub2(0, 212, 40, 160, 4, 7, 0x12))
+            .unwrap()
+            .life
+            .unwrap()
+            .reason,
+        "accepted"
+    );
+    receive(&mut case.players[1], &[170]);
+    assert!(
+        !case.shared.lock().unwrap().model.pickups.has_action_charge(
+            r1,
+            case.keys[0],
+            wire::SPRING_KIND
+        )
+    );
+
+    // kr-wire item_use127 accepts Spring count 1, 2, 3 and rejects 0/4 and non-Spring count 2.
+    for (kind, count, ok) in [
+        (wire::SPRING_KIND, 1u8, true),
+        (wire::SPRING_KIND, 2u8, true),
+        (wire::SPRING_KIND, 3u8, true),
+        (wire::SPRING_KIND, 0u8, false),
+        (wire::SPRING_KIND, 4u8, false),
+        (wire::DART_KIND, 2u8, false),
+    ] {
+        let body = fields(&[
+            (0, Width::U8),
+            (0, Width::U8),
+            (80, Width::U16),
+            (120, Width::U16),
+            (1, Width::U32),
+            (0, Width::U32),
+            (u64::from(count), Width::U8),
+            (u64::from(kind), Width::U16),
+            (0, Width::U8),
+            (0, Width::U32),
+        ]);
+        assert_eq!(
+            wire::item_use127(&body).is_ok(),
+            ok,
+            "kind={kind} count={count}"
+        );
+    }
+
+    // KR 00967 weighted variant (sample weights from docs/content/census.json).
+    let body = floor_catalog(&[(0, 0, 5)], &[(1, 1, 0), (1, 2, 0), (1, 3, 0), (1, 4, 0)]);
+    let base = pickups::Catalog::from_floor(&body).unwrap();
+    let kr_weights = [(0, 3650), (1, 2800), (2, 2000), (3, 0)];
+    let v1 = base.seeded_weighted_variant(42, &kr_weights);
+    let v2 = base.seeded_weighted_variant(42, &kr_weights);
+    assert_eq!(v1, v2);
+    assert_eq!(
+        base.visible_items().collect::<Vec<_>>(),
+        v1.visible_items().collect::<Vec<_>>()
+    );
+    for (_, _, _, kind) in v1.hidden_items() {
+        assert!(
+            matches!(kind, 0..=2),
+            "unexpected zero-weight/out-of-pool kind {kind}"
+        );
+    }
 }
