@@ -135,6 +135,11 @@ pub struct Config {
     /// non-default inline `economy_policy` or `shop_catalog`.
     #[serde(default)]
     pub economy_profile_path: Option<PathBuf>,
+    /// Optional external `equipment_rules.json` validated against `shop_catalog`
+    /// at startup in shadow mode (`source=emu_choice`, `status=design`).
+    /// Omitting it preserves the default `KrCompat` path with zero change.
+    #[serde(default)]
+    pub equipment_rules_path: Option<PathBuf>,
     /// Optional F6 event policy JSON. Omitting it disables all F6 systems.
     #[serde(default)]
     pub f6_events_policy: Option<PathBuf>,
@@ -1612,6 +1617,22 @@ impl Config {
         };
         let settings = EconomySettings::new(policy, catalog)
             .map_err(|_| io::Error::other("invalid economy policy or shop catalog"))?;
+        if let Some(rules) = crate::equipment_rules::EquipmentRuleCatalog::load_optional(
+            self.equipment_rules_path.as_deref(),
+            settings.catalog(),
+        )
+        .map_err(|e| io::Error::other(format!("invalid equipment_rules_path: {e}")))?
+        {
+            eprintln!(
+                "{}",
+                serde_json::json!({
+                    "event": "native_equipment_rules_shadow_loaded",
+                    "source": crate::equipment_rules::SOURCE,
+                    "status": crate::equipment_rules::STATUS,
+                    "rules": rules.len(),
+                })
+            );
+        }
         if settings.rewards_enabled() && !self.persist_matches {
             return Err(io::Error::other(
                 "economy rewards require persisted matches",

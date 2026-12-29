@@ -50,6 +50,7 @@ fn validation_config(root: &std::path::Path, profile: bool, shop20: bool) -> Con
         economy_policy: Default::default(),
         shop_catalog: Default::default(),
         economy_profile_path: None,
+        equipment_rules_path: None,
         f6_events_policy: None,
         f4_extended_policy: None,
         f3_pve_policy: None,

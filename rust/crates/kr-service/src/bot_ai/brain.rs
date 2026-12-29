@@ -1043,6 +1043,36 @@ impl BotBrain {
     /// the full chain-detonation danger grid and verify via time-aware BFS that at least one
     /// completely safe (`danger == None`) tile is reachable before any blast arrives!
     /// Returns `Some(first_step_tile)` if safe, `None` if placing the bomb would self-trap.
+    /// Build a continuous-time `safety::HazardModel` from the bot's current world view
+    /// (solid cells, barbed-wire move barriers, active flames, and live bombs with
+    /// center-vs-arm flame durations).
+    fn build_safety_hazard_model(&self, now_ms: u64) -> super::safety::HazardModel {
+        let mut model = super::safety::HazardModel::new(self.world.width, self.world.height);
+        for r in 0..self.world.height {
+            for c in 0..self.world.width {
+                let idx = self.world.idx(r, c);
+                if self.world.cells[idx] != CellKind::Empty || self.world.move_ports[idx] == 0 {
+                    model.set_solid((r, c), true);
+                }
+            }
+        }
+        for (&cell, &expires_ms) in &self.active_flames {
+            if expires_ms > now_ms {
+                model.add_hazard(
+                    cell,
+                    super::safety::HazardInterval {
+                        start_ms: now_ms,
+                        end_ms: expires_ms,
+                    },
+                );
+            }
+        }
+        for bomb in self.world.bombs.values() {
+            model.add_bomb_blast((bomb.row, bomb.col), bomb.power, bomb.detonate_at_ms);
+        }
+        model
+    }
+
     pub fn verify_escape_after_bomb(
         &self,
         now_ms: u64,
@@ -1338,26 +1368,39 @@ impl BotBrain {
             .compute_danger_grid(now_ms, None, profile.chain_danger_awareness);
         let current_danger = danger[self.world.idx(self.row, self.col)];
 
-        // Priority #0: Immediate Danger Escape ALWAYS runs without waiting for hesitation!
+        // Priority #0: Immediate Danger Escape routed through `bot_ai::safety::choose_active_item`!
         if let Some(eta) = current_danger {
-            if let Some(step) =
-                self.find_safe_escape_first_step(&danger, (self.row, self.col), None)
-            {
-                if step != (self.row, self.col) {
-                    self.set_move_target(step);
+            let escape_step = self.find_safe_escape_first_step(&danger, (self.row, self.col), None);
+            let choice = super::safety::choose_active_item(super::safety::ActiveItemContext {
+                trapped: false,
+                release_locked: false,
+                spring_airborne: false,
+                incoming_threat_soon: true,
+                has_escape_path: escape_step.is_some(),
+                bomb_eta_ms: Some(eta),
+                has_shield: self.shield_charges > 0
+                    && self.shield_supported
+                    && profile.use_active_items,
+                shield_active: now_ms < self.shield_active_until_ms,
+                ..Default::default()
+            });
+            match choice {
+                super::safety::TacticalActiveChoice::EscapeDanger => {
+                    if let Some(step) = escape_step
+                        && step != (self.row, self.col)
+                    {
+                        self.set_move_target(step);
+                    }
                 }
-            } else if eta <= 360
-                && self.shield_charges > 0
-                && self.shield_supported
-                && profile.use_active_items
-                && now_ms >= self.shield_active_until_ms
-            {
-                self.shield_charges -= 1;
-                self.shield_active_until_ms = now_ms + 1500;
-                actions.push(BotAction::UseShield127 {
-                    pixel_x: self.pixel_x.max(0) as u16,
-                    pixel_y: self.pixel_y.max(0) as u16,
-                });
+                super::safety::TacticalActiveChoice::UseShield => {
+                    self.shield_charges -= 1;
+                    self.shield_active_until_ms = now_ms + 1500;
+                    actions.push(BotAction::UseShield127 {
+                        pixel_x: self.pixel_x.max(0) as u16,
+                        pixel_y: self.pixel_y.max(0) as u16,
+                    });
+                }
+                _ => {}
             }
             return actions;
         }
@@ -1478,6 +1521,14 @@ impl BotBrain {
             if (hits_enemy || farms_good_cluster)
                 && let Some(escape_step) =
                     self.verify_escape_after_bomb(now_ms, self.row, self.col, self.stats.power)
+                && super::safety::KinematicSafetyShield::allow_place_bomb(
+                    &self.build_safety_hazard_model(now_ms),
+                    (self.row, self.col),
+                    self.stats.power,
+                    now_ms,
+                    DEFAULT_BOMB_FUSE_MS,
+                    self.ms_per_tile(),
+                )
             {
                 actions.push(BotAction::PlaceBomb118 {
                     row: self.row,

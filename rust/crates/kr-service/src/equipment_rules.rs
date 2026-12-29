@@ -10,30 +10,36 @@
 #![deny(unsafe_code)]
 
 use crate::accounts::{EquippedItem, InventoryItem, ShopCatalog, ShopCategory, Validate};
-use std::{collections::BTreeMap, fmt};
+use serde::{Deserialize, Serialize};
+use std::{collections::BTreeMap, fmt, fs, path::Path};
 
 /// Deliberately small bound: `sub_slot` is a routing discriminator, not an ID
 /// or an arbitrary inventory index.
 pub const MAX_SUB_SLOT: u8 = 31;
+/// Bound on optional external `equipment_rules.json` file size.
+pub const MAX_EQUIPMENT_RULES_BYTES: u64 = 1024 * 1024;
 /// This table is an opt-in architectural adaptation, not KR-confirmed data.
 pub const SOURCE: &str = "emu_choice";
 pub const STATUS: &str = "design";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum RuleCategory {
     Character,
     ItemEffect,
     Cosmetic,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SlotClass {
     Character,
     Item,
     Cosmetic,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum RuleTarget {
     Character {
         base_char_id: u16,
@@ -46,7 +52,8 @@ pub enum RuleTarget {
     Cosmetic,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct EquipmentRule {
     pub sku_id: String,
     pub category: RuleCategory,
@@ -56,6 +63,16 @@ pub struct EquipmentRule {
     /// `evolved_char_id`, and `item_id`.
     pub sub_slot: u8,
     pub target: RuleTarget,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct EquipmentRuleFile {
+    #[serde(default)]
+    source: Option<String>,
+    #[serde(default)]
+    status: Option<String>,
+    rules: Vec<EquipmentRule>,
 }
 
 impl EquipmentRule {
@@ -176,6 +193,14 @@ impl EquipmentRule {
         if !valid_target {
             return Err(RuleError::CategoryTargetMismatch);
         }
+        if let RuleTarget::Character {
+            base_char_id,
+            evolved_char_id,
+        } = self.target
+            && base_char_id == evolved_char_id
+        {
+            return Err(RuleError::NoopCharacterUpgrade);
+        }
         Ok(())
     }
 }
@@ -187,8 +212,10 @@ pub enum RuleError {
     InvalidSubSlot,
     CategorySlotMismatch,
     CategoryTargetMismatch,
+    NoopCharacterUpgrade,
     DuplicateSku,
     DuplicateSlot,
+    DuplicateCharacterRule,
     MissingRule(String),
     CatalogSlotMismatch { sku_id: String },
     CatalogInvalid,
@@ -196,6 +223,9 @@ pub enum RuleError {
     SlotMismatch { sku_id: String },
     NotOwned(String),
     ConflictingCharacterRules,
+    FileRead(String),
+    FileTooLarge,
+    FileParse(String),
 }
 
 impl fmt::Display for RuleError {
@@ -206,8 +236,14 @@ impl fmt::Display for RuleError {
             Self::InvalidSubSlot => f.write_str("invalid equipment rule sub_slot"),
             Self::CategorySlotMismatch => f.write_str("rule category and slot class disagree"),
             Self::CategoryTargetMismatch => f.write_str("rule category and target disagree"),
+            Self::NoopCharacterUpgrade => {
+                f.write_str("character upgrade rule must change base_char_id")
+            }
             Self::DuplicateSku => f.write_str("duplicate equipment rule SKU"),
             Self::DuplicateSlot => f.write_str("duplicate equipment rule slot/sub_slot"),
+            Self::DuplicateCharacterRule => {
+                f.write_str("duplicate character rule for base_char_id/slot/sub_slot")
+            }
             Self::MissingRule(sku) => write!(f, "catalog item has no equipment rule: {sku}"),
             Self::CatalogSlotMismatch { sku_id } => {
                 write!(f, "catalog slot disagrees with equipment rule: {sku_id}")
@@ -219,6 +255,9 @@ impl fmt::Display for RuleError {
             }
             Self::NotOwned(sku) => write!(f, "equipped SKU is not owned or active: {sku}"),
             Self::ConflictingCharacterRules => f.write_str("conflicting character rules"),
+            Self::FileRead(msg) => write!(f, "failed to read equipment rules file: {msg}"),
+            Self::FileTooLarge => f.write_str("equipment rules file exceeds size limit"),
+            Self::FileParse(msg) => write!(f, "failed to parse equipment rules JSON: {msg}"),
         }
     }
 }
@@ -228,7 +267,12 @@ impl std::error::Error for RuleError {}
 #[derive(Clone, Debug, Default)]
 pub struct EquipmentRuleCatalog {
     rules: BTreeMap<String, EquipmentRule>,
-    slots: BTreeMap<(SlotClass, String, u8), String>,
+    /// Uniqueness for routing-sensitive `ItemEffect` rules (`(slot_class, slot, sub_slot)`).
+    /// `Cosmetic` rules are uniquely identified by `sku_id` so real shops may hold >32 items
+    /// sharing `"head"` / `"balloon"`.
+    effect_slots: BTreeMap<(SlotClass, String, u8), String>,
+    /// Uniqueness for `Character` upgrade rules (`(base_char_id, slot, sub_slot)`).
+    character_slots: BTreeMap<(u16, String, u8), String>,
 }
 
 impl EquipmentRuleCatalog {
@@ -239,19 +283,58 @@ impl EquipmentRuleCatalog {
             if catalog.rules.contains_key(&rule.sku_id) {
                 return Err(RuleError::DuplicateSku);
             }
-            if catalog
-                .slots
-                .insert(
-                    (rule.slot_class, rule.slot.clone(), rule.sub_slot),
-                    rule.sku_id.clone(),
-                )
-                .is_some()
-            {
-                return Err(RuleError::DuplicateSlot);
+            match rule.target {
+                RuleTarget::ItemEffect { .. } => {
+                    if catalog
+                        .effect_slots
+                        .insert(
+                            (rule.slot_class, rule.slot.clone(), rule.sub_slot),
+                            rule.sku_id.clone(),
+                        )
+                        .is_some()
+                    {
+                        return Err(RuleError::DuplicateSlot);
+                    }
+                }
+                RuleTarget::Character { base_char_id, .. } => {
+                    if catalog
+                        .character_slots
+                        .insert(
+                            (base_char_id, rule.slot.clone(), rule.sub_slot),
+                            rule.sku_id.clone(),
+                        )
+                        .is_some()
+                    {
+                        return Err(RuleError::DuplicateCharacterRule);
+                    }
+                }
+                RuleTarget::Cosmetic => {}
             }
             catalog.rules.insert(rule.sku_id.clone(), rule);
         }
         Ok(catalog)
+    }
+
+    /// Load and strictly validate an optional external `equipment_rules.json` file
+    /// against `shop_catalog`. Returns `Ok(None)` when `path` is `None`, keeping
+    /// the default `KrCompat` path untouched.
+    pub fn load_optional(
+        path: Option<&Path>,
+        shop_catalog: &ShopCatalog,
+    ) -> Result<Option<Self>, RuleError> {
+        let Some(path) = path else {
+            return Ok(None);
+        };
+        let meta = fs::metadata(path).map_err(|e| RuleError::FileRead(e.to_string()))?;
+        if meta.len() > MAX_EQUIPMENT_RULES_BYTES {
+            return Err(RuleError::FileTooLarge);
+        }
+        let raw = fs::read_to_string(path).map_err(|e| RuleError::FileRead(e.to_string()))?;
+        let parsed: EquipmentRuleFile =
+            serde_json::from_str(&raw).map_err(|e| RuleError::FileParse(e.to_string()))?;
+        let rules = Self::new(parsed.rules)?;
+        rules.validate_catalog(shop_catalog)?;
+        Ok(Some(rules))
     }
 
     pub fn len(&self) -> usize {
@@ -300,12 +383,14 @@ impl EquipmentRuleCatalog {
 
     /// Resolve a requested character and all active item effects from the
     /// server-side profile. Client supplied IDs are never trusted to override
-    /// this result.
+    /// this result. Expired inventory rows (`expires_at <= now_unix`) are rejected
+    /// even before background sweeps flip `active = false`.
     pub fn resolve_profile<'a>(
         &self,
         requested_character: u16,
         inventory: &'a [InventoryItem],
         equipped: &'a [EquippedItem],
+        now_unix: i64,
     ) -> Result<ResolvedProfile, RuleError> {
         let mut character = None;
         let mut effects = Vec::new();
@@ -318,10 +403,11 @@ impl EquipmentRuleCatalog {
                     sku_id: equipped_item.sku_id.clone(),
                 });
             }
-            if !inventory
-                .iter()
-                .any(|item| item.sku_id == rule.sku_id && item.active)
-            {
+            if !inventory.iter().any(|item| {
+                item.sku_id == rule.sku_id
+                    && item.active
+                    && item.expires_at.is_none_or(|exp| exp > now_unix)
+            }) {
                 return Err(RuleError::NotOwned(rule.sku_id.clone()));
             }
             match rule.target {
@@ -355,6 +441,39 @@ impl EquipmentRuleCatalog {
             character,
             effects,
         })
+    }
+
+    /// Shadow-mode telemetry payload: reports what server-side resolution *would*
+    /// produce without mutating active KR compatibility gameplay.
+    pub fn shadow_report(
+        &self,
+        requested_character: u16,
+        inventory: &[InventoryItem],
+        equipped: &[EquippedItem],
+        now_unix: i64,
+    ) -> serde_json::Value {
+        match self.resolve_profile(requested_character, inventory, equipped, now_unix) {
+            Ok(resolved) => serde_json::json!({
+                "event": "native_equipment_rules_shadow",
+                "source": SOURCE,
+                "status": STATUS,
+                "requested_character": requested_character,
+                "effective_character": resolved.effective_character,
+                "changed": resolved.effective_character != requested_character,
+                "effect_count": resolved.effects.len(),
+                "error": serde_json::Value::Null,
+            }),
+            Err(err) => serde_json::json!({
+                "event": "native_equipment_rules_shadow",
+                "source": SOURCE,
+                "status": STATUS,
+                "requested_character": requested_character,
+                "effective_character": requested_character,
+                "changed": false,
+                "effect_count": 0,
+                "error": err.to_string(),
+            }),
+        }
     }
 }
 
@@ -424,6 +543,7 @@ mod tests {
                     equipped("card.bazzi", "character"),
                     equipped("item.sensor", "quick"),
                 ],
+                100,
             )
             .unwrap();
         assert_eq!(resolved.effective_character, 3000);
@@ -433,7 +553,7 @@ mod tests {
     }
 
     #[test]
-    fn unequipped_or_unowned_items_cannot_change_server_resolution() {
+    fn unequipped_or_unowned_or_expired_items_cannot_change_server_resolution() {
         let rules = EquipmentRuleCatalog::new([EquipmentRule::character_card(
             "card.bazzi",
             "character",
@@ -445,17 +565,34 @@ mod tests {
         .unwrap();
         assert_eq!(
             rules
-                .resolve_profile(0, &[], &[equipped("card.bazzi", "character")])
+                .resolve_profile(0, &[], &[equipped("card.bazzi", "character")], 100)
+                .unwrap_err(),
+            RuleError::NotOwned("card.bazzi".into())
+        );
+        let mut expired = inventory("card.bazzi", true);
+        expired.expires_at = Some(100);
+        assert_eq!(
+            rules
+                .resolve_profile(0, &[expired], &[equipped("card.bazzi", "character")], 100)
                 .unwrap_err(),
             RuleError::NotOwned("card.bazzi".into())
         );
         assert_eq!(
             rules
-                .resolve_profile(0, &[inventory("card.bazzi", true)], &[])
+                .resolve_profile(0, &[inventory("card.bazzi", true)], &[], 100)
                 .unwrap()
                 .effective_character,
             0
         );
+        let shadow = rules.shadow_report(
+            0,
+            &[inventory("card.bazzi", true)],
+            &[equipped("card.bazzi", "character")],
+            100,
+        );
+        assert_eq!(shadow["event"], "native_equipment_rules_shadow");
+        assert_eq!(shadow["changed"], true);
+        assert_eq!(shadow["effective_character"], 3000);
     }
 
     #[test]
@@ -476,18 +613,84 @@ mod tests {
             RuleError::CategorySlotMismatch
         );
         assert_eq!(
+            EquipmentRule::character_card("card.noop", "character", 0, 0, 0).unwrap_err(),
+            RuleError::NoopCharacterUpgrade
+        );
+        assert_eq!(
             EquipmentRule::character_card("card.bazzi", "character", MAX_SUB_SLOT + 1, 0, 1)
                 .unwrap_err(),
             RuleError::InvalidSubSlot
         );
+        // Cosmetics may share `(slot, sub_slot)` freely across >32 shop SKUs.
+        assert!(
+            EquipmentRuleCatalog::new(
+                (0..40)
+                    .map(|i| { EquipmentRule::cosmetic(format!("hat.{i}"), "head", 0).unwrap() })
+            )
+            .is_ok()
+        );
+        // ItemEffect routing slots remain unique.
         assert_eq!(
             EquipmentRuleCatalog::new([
-                EquipmentRule::cosmetic("hat.a", "head", 1).unwrap(),
-                EquipmentRule::cosmetic("hat.b", "head", 1).unwrap(),
+                EquipmentRule::item_effect("fx.a", "quick", 1, 152, 10).unwrap(),
+                EquipmentRule::item_effect("fx.b", "quick", 1, 146, 11).unwrap(),
             ])
             .unwrap_err(),
             RuleError::DuplicateSlot
         );
+        // Duplicate Character base/slot/sub_slot rejected at load time.
+        assert_eq!(
+            EquipmentRuleCatalog::new([
+                EquipmentRule::character_card("card.a", "character", 0, 0, 1).unwrap(),
+                EquipmentRule::character_card("card.b", "character", 0, 0, 2).unwrap(),
+            ])
+            .unwrap_err(),
+            RuleError::DuplicateCharacterRule
+        );
+    }
+
+    #[test]
+    fn optional_json_loader_validates_schema_and_keeps_default_none() {
+        let catalog = ShopCatalog {
+            items: vec![crate::accounts::ShopItem {
+                sku_id: "item.sensor".into(),
+                category: ShopCategory::Consumable,
+                price_lucci: 1,
+                grant: crate::accounts::ItemGrant::Stackable { max_stack: 1 },
+                equip_slot: Some("quick".into()),
+                enabled: true,
+            }],
+        };
+        assert!(
+            EquipmentRuleCatalog::load_optional(None, &catalog)
+                .unwrap()
+                .is_none()
+        );
+        let dir = std::env::temp_dir().join(format!("boom-eq-rules-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("equipment_rules.json");
+        std::fs::write(
+            &path,
+            serde_json::json!({
+                "source": "emu_choice",
+                "status": "design",
+                "rules": [{
+                    "sku_id": "item.sensor",
+                    "category": "item_effect",
+                    "slot_class": "item",
+                    "slot": "quick",
+                    "sub_slot": 0,
+                    "target": { "kind": "item_effect", "item_id": 152, "effect_id": 1 }
+                }]
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let loaded = EquipmentRuleCatalog::load_optional(Some(&path), &catalog)
+            .unwrap()
+            .expect("loaded rules");
+        assert_eq!(loaded.len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

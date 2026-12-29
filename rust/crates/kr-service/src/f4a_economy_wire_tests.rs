@@ -109,6 +109,7 @@ fn base_config(dir: &Path) -> Config {
         economy_policy: EconomyPolicy::default(),
         shop_catalog: ShopCatalog::default(),
         economy_profile_path: None,
+        equipment_rules_path: None,
         f6_events_policy: None,
         f4_extended_policy: None,
         f3_pve_policy: None,
