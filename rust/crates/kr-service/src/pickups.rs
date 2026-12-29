@@ -638,7 +638,10 @@ impl Request {
     }
     pub fn decision(&self, reason: &'static str) -> Decision {
         Decision {
-            accepted: matches!(reason, "accepted_floor" | "accepted_death_drop"),
+            accepted: matches!(
+                reason,
+                "accepted_floor" | "accepted_death_drop" | "accepted_airplane_drop"
+            ),
             reason,
             index: self.item.index,
             slot: self.slot,
@@ -671,6 +674,9 @@ pub(crate) struct Round {
     /// `Floor582` `item_index` with its new `(row, col)` drop cell).
     /// Cleared on `begin()`/`finish()` so drops remain strictly generation-fenced.
     dropped: BTreeMap<u32, Item>,
+    /// Active airplane-dropped items (`S->C 199`/`662` `CGOItemBird`).
+    /// Strictly separated from static `Floor582` items and cleared every round.
+    air_dropped: BTreeMap<u32, Item>,
     revealed_cells: BTreeSet<(u8, u8)>,
     inventory: BTreeMap<(Membership, u16), InventoryCredit>,
     action_charges: BTreeMap<(Membership, u16), u16>,
@@ -697,6 +703,7 @@ impl Round {
         self.catalog = Catalog::default();
         self.consumed.clear();
         self.dropped.clear();
+        self.air_dropped.clear();
         self.revealed_cells.clear();
         self.inventory.clear();
         self.action_charges.clear();
@@ -733,6 +740,75 @@ impl Round {
                 )
             })
             .collect()
+    }
+    /// Allocate a fresh dynamic item index guaranteed not to collide with static
+    /// floor/hidden catalog indices or previously tracked dynamic drops.
+    pub(crate) fn next_dynamic_index(&self, start_min: u32) -> u32 {
+        let mut next = start_min.max(5_000);
+        for k in self
+            .catalog
+            .floor
+            .keys()
+            .chain(self.catalog.hidden.keys())
+            .chain(self.consumed.iter())
+            .chain(self.dropped.keys())
+            .chain(self.air_dropped.keys())
+        {
+            next = next.max(k.saturating_add(1));
+        }
+        next
+    }
+    /// True if any unconsumed floor, hidden, death-dropped, or airplane-dropped item
+    /// currently occupies `(row, column)`.
+    pub(crate) fn is_cell_occupied(&self, row: u8, column: u8) -> bool {
+        self.catalog.floor.iter().any(|(idx, item)| {
+            !self.consumed.contains(idx) && (item.row, item.column) == (row, column)
+        }) || self
+            .catalog
+            .hidden
+            .values()
+            .any(|item| (item.row, item.column) == (row, column))
+            || self
+                .dropped
+                .values()
+                .any(|item| (item.row, item.column) == (row, column))
+            || self
+                .air_dropped
+                .values()
+                .any(|item| (item.row, item.column) == (row, column))
+    }
+    /// Register dynamic airplane-dropped items (`S->C 199`/`662`) for one-shot
+    /// claim via `C->S 124`. Rejects colliding indices or out-of-bounds cells.
+    pub(crate) fn register_airplane_drops(
+        &mut self,
+        generation: u64,
+        drops: impl IntoIterator<Item = (u8, u8, u32, u16)>,
+    ) {
+        if self.generation != Some(generation) {
+            return;
+        }
+        let (width, height) = self.catalog.grid;
+        for (row, column, index, kind) in drops {
+            if row >= height
+                || column >= width
+                || self.catalog.floor.contains_key(&index)
+                || self.catalog.hidden.contains_key(&index)
+                || self.consumed.contains(&index)
+                || self.dropped.contains_key(&index)
+                || self.air_dropped.contains_key(&index)
+            {
+                continue;
+            }
+            self.air_dropped.insert(
+                index,
+                Item {
+                    index,
+                    row,
+                    column,
+                    kind,
+                },
+            );
+        }
     }
     /// Register KR 00967 death-dropped items from `S->C 170/sub19` for one-shot
     /// re-claim via `C->S 124`. Only admits `index` values already consumed in
@@ -981,6 +1057,12 @@ impl Round {
             "slot_mismatch"
         } else if request.context != 0 {
             "context_mismatch"
+        } else if self.air_dropped.get(&request.item.index) == Some(&request.item)
+            && request.within_grid(self.catalog.grid)
+        {
+            self.air_dropped.remove(&request.item.index);
+            self.consumed.insert(request.item.index);
+            "accepted_airplane_drop"
         } else if self.dropped.get(&request.item.index) == Some(&request.item)
             && request.within_grid(self.catalog.grid)
         {

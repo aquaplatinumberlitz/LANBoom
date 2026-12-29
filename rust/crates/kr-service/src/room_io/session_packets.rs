@@ -1839,6 +1839,167 @@ impl Session {
                                 Runtime::member_batch(peer.key, Some(round), 2000, packets),
                             ));
                         }
+                        if direct_pvp_clock198 {
+                            let air_reps: Vec<_> =
+                                Runtime::transport_representatives(next.members.values())
+                                    .into_iter()
+                                    .map(|p| p.key)
+                                    .collect();
+                            let map_name_lower = map_ref
+                                .and_then(|(_, n)| std::str::from_utf8(n).ok())
+                                .unwrap_or("")
+                                .to_ascii_lowercase();
+                            let is_no_airplane_map = map_name_lower.contains("cemetery")
+                                || map_name_lower.contains("tomb")
+                                || map_name_lower.contains("grave");
+                            if let Ok(op_str) = std::env::var("BOOM_AIRPLANE_PROBE_OP")
+                                && let Ok(air_op) = op_str.parse::<u32>()
+                                && matches!(
+                                    air_op,
+                                    wire::AIRPLANE_DROP_199_OPCODE | wire::AIRPLANE_DROP_662_OPCODE
+                                )
+                            {
+                                // Explicit Wine capture probe (`qa1230-airplane-probe-r3`/`r4`).
+                                let delay_ms = std::env::var("BOOM_AIRPLANE_PROBE_DELAY_MS")
+                                    .ok()
+                                    .and_then(|s| s.parse::<u64>().ok())
+                                    .unwrap_or(5_000);
+                                let bird_type = std::env::var("BOOM_AIRPLANE_PROBE_TYPE")
+                                    .ok()
+                                    .and_then(|s| s.parse::<u8>().ok())
+                                    .unwrap_or(0);
+                                let items = [(0u16, 5001u32, 6u8, 5u8), (1u16, 5002u32, 6u8, 7u8)];
+                                next.pickups.register_airplane_drops(
+                                    round,
+                                    items.iter().map(|&(k, i, row, col)| (row, col, i, k)),
+                                );
+                                if let Ok(air_body) =
+                                    wire::airplane_drop(delay_ms as u32, bird_type, &items)
+                                {
+                                    let label = if air_op == wire::AIRPLANE_DROP_199_OPCODE {
+                                        "airplane199"
+                                    } else {
+                                        "airplane662"
+                                    };
+                                    for peer_key in &air_reps {
+                                        effects.push((
+                                            peer_key.identity,
+                                            Runtime::member_batch(
+                                                *peer_key,
+                                                Some(round),
+                                                delay_ms,
+                                                vec![(
+                                                    label.into(),
+                                                    packet(air_op, air_body.clone()),
+                                                )],
+                                            ),
+                                        ));
+                                    }
+                                }
+                            } else if next.full_game_fast_timing
+                                && r.rules.c2_c3.utilities
+                                && next.hidden_catch.is_none()
+                                && next.f2_special_mode().is_none()
+                                && !is_no_airplane_map
+                                && std::env::var("BOOM_AIRPLANE_DROPS").ok().as_deref() != Some("0")
+                                && let Some(terrain) = next.terrain.as_ref()
+                            {
+                                // Namu Wiki schedule: 01:59, 01:36, 01:14, 00:51, 00:29, 00:07
+                                // on a 3:00 PvP clock (absent on Cemetery/Tomb/Grave).
+                                // Proven live on KR 00967 `CA.exe` via `qa1230-airplane-probe-r3`
+                                // and `qa1230-airplane-claim-r4` (`S->C 199` + `C->S 124`).
+                                const AIRPLANE_PASSES_MS: [u64; 6] =
+                                    [61_000, 84_000, 106_000, 129_000, 151_000, 173_000];
+                                const AIRPLANE_KINDS: [u16; 3] = [0, 1, 2]; // Bomb, Fire, Roller
+                                let raw_limit = next.pvp_draw_after.as_millis().min(300_000) as u32;
+                                let limit_ms = if raw_limit > 1_000 {
+                                    raw_limit.saturating_sub(1_000)
+                                } else {
+                                    crate::four_results::PVP_ROUND_CLOCK_MS
+                                };
+                                let spawns = r
+                                    .maps
+                                    .as_ref()
+                                    .and_then(|m| m.choices.get(r.selected_map))
+                                    .map(|c| c.spawns.as_slice())
+                                    .unwrap_or(&[]);
+                                let open_cells: Vec<(u8, u8)> = terrain
+                                    .empty_cells()
+                                    .into_iter()
+                                    .filter(|&(row, col)| {
+                                        !spawns.contains(&[col, row])
+                                            && !next.pickups.is_cell_occupied(row, col)
+                                    })
+                                    .collect();
+                                if !open_cells.is_empty() {
+                                    let mut used_cells: Vec<(u8, u8)> = Vec::new();
+                                    let mut next_idx = next.pickups.next_dynamic_index(5_000);
+                                    for (pass_idx, &pass_ms) in
+                                        AIRPLANE_PASSES_MS.iter().enumerate()
+                                    {
+                                        if pass_ms >= u64::from(limit_ms).saturating_sub(2_000) {
+                                            continue;
+                                        }
+                                        let mut state = round
+                                            .wrapping_add((pass_idx as u64) << 32)
+                                            .wrapping_add(0xA19E_1A4E_9E37_79B9);
+                                        let mut items = Vec::with_capacity(2);
+                                        for _ in 0..2 {
+                                            let available: Vec<(u8, u8)> = open_cells
+                                                .iter()
+                                                .copied()
+                                                .filter(|c| !used_cells.contains(c))
+                                                .collect();
+                                            if available.is_empty() {
+                                                break;
+                                            }
+                                            state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+                                            let mut z = state;
+                                            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+                                            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+                                            z ^= z >> 31;
+                                            let (row, col) =
+                                                available[(z as usize) % available.len()];
+                                            let kind = AIRPLANE_KINDS
+                                                [((z >> 16) as usize) % AIRPLANE_KINDS.len()];
+                                            used_cells.push((row, col));
+                                            let idx = next_idx;
+                                            next_idx = next_idx.saturating_add(1);
+                                            items.push((kind, idx, row, col));
+                                        }
+                                        if items.is_empty() {
+                                            continue;
+                                        }
+                                        next.pickups.register_airplane_drops(
+                                            round,
+                                            items.iter().map(|&(k, i, row, col)| (row, col, i, k)),
+                                        );
+                                        let delay_ms = 1_000 + pass_ms;
+                                        if let Ok(air_body) =
+                                            wire::airplane_drop(delay_ms as u32, 0, &items)
+                                        {
+                                            for peer_key in &air_reps {
+                                                effects.push((
+                                                    peer_key.identity,
+                                                    Runtime::member_batch(
+                                                        *peer_key,
+                                                        Some(round),
+                                                        delay_ms,
+                                                        vec![(
+                                                            "airplane199".into(),
+                                                            packet(
+                                                                wire::AIRPLANE_DROP_199_OPCODE,
+                                                                air_body.clone(),
+                                                            ),
+                                                        )],
+                                                    ),
+                                                ));
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

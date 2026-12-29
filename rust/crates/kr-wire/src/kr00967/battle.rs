@@ -1356,6 +1356,34 @@ pub fn sprinkler_spawn159(
     Ok(out)
 }
 
+/// KR 00967 `CGOItemBird` (`Game/AirPlaneRenew`) opcodes confirmed statically in
+/// `kr-full.exe` dispatcher `0x00e5d3a0` (`S->C 199 -> 0x00e72ec0`, `S->C 662 -> 0x00e6a5d0`).
+pub const AIRPLANE_DROP_199_OPCODE: u32 = 199;
+pub const AIRPLANE_DROP_662_OPCODE: u32 = 662;
+
+/// Encode a KR 00967 `S->C 199` / `S->C 662` airplane item drop payload:
+/// `u32 server_time_ms, u8 bird_type, u8 count (1..=2), count*(u16 item_kind, u32 item_index, u8 row, u8 col)`.
+pub fn airplane_drop(
+    server_time_ms: u32,
+    bird_type: u8,
+    items: &[(u16, u32, u8, u8)],
+) -> io::Result<Vec<u8>> {
+    if items.is_empty() || items.len() > 2 {
+        return Err(io::Error::other("airplane_drop requires 1..=2 items"));
+    }
+    let mut out = Vec::with_capacity(6 + items.len() * 8);
+    out.extend(super::put(u64::from(server_time_ms), Width::U32)?);
+    out.extend(super::put(u64::from(bird_type), Width::U8)?);
+    out.extend(super::put(items.len() as u64, Width::U8)?);
+    for &(kind, index, row, col) in items {
+        out.extend(super::put(u64::from(kind), Width::U16)?);
+        out.extend(super::put(u64::from(index), Width::U32)?);
+        out.extend(super::put(u64::from(row), Width::U8)?);
+        out.extend(super::put(u64::from(col), Width::U8)?);
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2007,5 +2035,20 @@ mod tests {
             ]
             .concat()
         );
+    }
+
+    #[test]
+    fn airplane_drop_encodes_kr_00967_layout() {
+        let body = airplane_drop(5_000, 0, &[(0, 5001, 6, 5), (1, 5002, 6, 7)]).unwrap();
+        assert_eq!(body.len(), 4 + 1 + 1 + 2 * (2 + 4 + 1 + 1));
+        assert_eq!(crate::read_uint(&body[0..4], Width::U32).unwrap(), 5_000);
+        assert_eq!(crate::read_uint(&body[4..5], Width::U8).unwrap(), 0);
+        assert_eq!(crate::read_uint(&body[5..6], Width::U8).unwrap(), 2);
+        assert_eq!(crate::read_uint(&body[6..8], Width::U16).unwrap(), 0);
+        assert_eq!(crate::read_uint(&body[8..12], Width::U32).unwrap(), 5001);
+        assert_eq!(crate::read_uint(&body[12..13], Width::U8).unwrap(), 6);
+        assert_eq!(crate::read_uint(&body[13..14], Width::U8).unwrap(), 5);
+        assert!(airplane_drop(5_000, 0, &[]).is_err());
+        assert!(airplane_drop(5_000, 0, &[(0, 1, 1, 1), (0, 2, 1, 2), (0, 3, 1, 3)]).is_err());
     }
 }

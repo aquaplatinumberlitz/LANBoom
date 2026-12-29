@@ -1,5 +1,21 @@
 # Test-Pyramid Audit & Coverage Snapshot · 27/12/2026
 
+### Airplane drops `CGOItemBird` (`S->C 199`) unblocked by Wine capture (`qa1230-airplane-probe-r3`/`r4`) · 30/12/2026
+
+- **Đối chiếu Namu Wiki & `kr-full.exe`:**
+  - `/home/admin/boom/kr-namu-wiki/text/크레이지_아케이드맵.txt`: máy bay thả đồ không thuộc map đặc biệt mà xuất hiện trên hầu hết map PvP thường **ngoại trừ `Cemetery` (`공동묘지`) / `Tomb` (`무덤`)**, ở 6 mốc đồng hồ **`01:59` (`61s`), `01:36` (`84s`), `01:14` (`106s`), `00:51` (`129s`), `00:29` (`151s`), `00:07` (`173s`)** trên ván `3:00`, thả **1–2 vật phẩm/lượt**.
+  - `kr-full.exe`: `CGOItemBird::init` (`0x00b8d730`) nạp `Game/AirPlaneRenew` (`0x1746b94`) + `Wave/Airplane_00%d` (`0x1746ba8`); `S->C 199` (`0x00e72ec0`) và `S->C 662` (`0x00e6a5d0`, kiểm `count in 1..=2`) dùng chung layout `u32 server_time_ms, u8 bird_type, u8 count, count*(u16 item_kind, u32 item_index, u8 row, u8 col)`.
+- **Bằng chứng Wine thật (`Aqua05`, `fullgame-airplane-probe-r1.tar.gz`, `BOOM_AIRPLANE_PROBE_OP=199`):**
+  - **`qa1230-airplane-probe-r3`:** ảnh `02_t03s.png` (`TIMER 02:54`) thấy máy bay vàng-đỏ `Game/AirPlaneRenew` bay qua `Aqua05`; `02_t05s.png` (`TIMER 02:52`) thấy đúng 2 món rơi trên hàng 6: **Bomb tại `(6,5)`** và **Fire tại `(6,7)`**; `air_s2c=4`, `packet_errors=[]`, `disconnects=[]`.
+  - **`qa1230-airplane-claim-r4` (`airplane_capture_199/report.json`):** `CA.exe` thật (`pipiz`, `slot 0`) gửi `C->S 124` nhặt sạch cả 2 món (`air_claims=2`, `pickup_accepted_count=39`, `1` `already_consumed` thường của bot tại `index=45`, `packet_errors=[]`, `disconnects=[]`):
+    - `index=5001, (6,5), kind=0, client_tick=1007`: **`accepted_airplane_drop`** (`bytes_hex="5a5a5c5f96ca401ca56996ca507a96ca62ac5a"`).
+    - `index=5002, (6,7), kind=1, client_tick=1105`: **`accepted_airplane_drop`** (`bytes_hex="5a5a5c5d96ca401fa56896ca57c496ca62ac5a"`).
+- **Đã nối runtime (`kr-wire/.../battle.rs`, `pickups.rs`, `terrain.rs`, `ingame_tls/room.rs`, `room_io/session_packets.rs`):**
+  - `wire::airplane_drop` (`AIRPLANE_DROP_199_OPCODE=199`, `662`), `pickups::Round::{air_dropped, next_dynamic_index, is_cell_occupied, register_airplane_drops}` + `accepted_airplane_drop`, `Terrain::empty_cells`, log `199 | 662` trong `native_tls_room_s2c`.
+  - Di chuyển emitter ra **ngoài vòng `for peer`** (chạy đúng 1 lần/ván, gửi cho từng peer đại diện). Bật lịch tự động Namu Wiki (`[61_000, 84_000, 106_000, 129_000, 151_000, 173_000]` ms, `Bomb/Fire/Roller`, loại trừ `cemetery`/`tomb`/`grave`, lọc ô trống không đè spawn/item, tắt nhanh qua `BOOM_AIRPLANE_DROPS=0`).
+  - **Còn giữ `status=design`:** `S->C 355` (`flag=1`) và trigger wire của `Wave/Obj_SpitOutLucci` (`sound ID 0x94`) chưa capture.
+- **Kiểm thử:** `cargo fmt --all -- --check` **PASS**, `cargo clippy --locked -p kr-wire -p kr-service --all-targets -- -D warnings` **PASS**, `kr-wire` `airplane_drop_encodes_kr_00967_layout` **1/1 PASS**, `kr-service` (`pickups::`, `terrain::`, `room_io::item_timing_integration_tests::`, `p532_crash_hunter_tests::`, `monster_spawn_tests::`) **63/63 PASS**, `python3 tools/check_docs.py` **PASS**, `git diff --check` **PASS**. *(Ghi chú: chưa restart `user-live-20261229-srv9` — vẫn chạy `main` @ `7a9b5980`.)*
+
 ### Death-drop `S->C 170/sub19` unblocked by Wine capture (`qa1230-death-drop-capture-r8`) · 30/12/2026
 
 - **Bằng chứng Wine thật (`qa1230-death-drop-capture-r8`, `Aqua05`, `fullgame-drop-probe-r1.tar.gz`):**

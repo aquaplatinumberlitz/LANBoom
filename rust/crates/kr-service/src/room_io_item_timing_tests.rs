@@ -1263,3 +1263,94 @@ fn death_drop_170_sub19_reuses_consumed_index_once_and_rejects_spoofs_and_old_ro
     let round2 = pickups::Round::begin(2, &catalog).unwrap();
     let _ = round2;
 }
+
+#[test]
+fn airplane_drop_199_registers_claims_once_and_rejects_collisions_and_reset() {
+    // Captured verbatim from real KR 00967 `CA.exe` in Wine run `qa1230-airplane-claim-r4`
+    // (`Aqua05`: `S->C 199` dropped Bomb index=5001 at (6,5) and Fire index=5002 at (6,7)).
+    let cap_5001 = [
+        0x5a, 0x5a, 0x5c, 0x5f, 0x96, 0xca, 0x40, 0x1c, 0xa5, 0x69, 0x96, 0xca, 0x50, 0x7a, 0x96,
+        0xca, 0x62, 0xac, 0x5a,
+    ];
+    let cap_5002 = [
+        0x5a, 0x5a, 0x5c, 0x5d, 0x96, 0xca, 0x40, 0x1f, 0xa5, 0x68, 0x96, 0xca, 0x57, 0xc4, 0x96,
+        0xca, 0x62, 0xac, 0x5a,
+    ];
+    let req_5001 = pickups::Request::parse(&cap_5001).unwrap();
+    let req_5002 = pickups::Request::parse(&cap_5002).unwrap();
+    assert_eq!(
+        (req_5001.row(), req_5001.column(), req_5001.kind()),
+        (6, 5, 0)
+    );
+    assert_eq!(
+        (req_5002.row(), req_5002.column(), req_5002.kind()),
+        (6, 7, 1)
+    );
+    // Captured wire key 0x3139 (12601) corresponds to room generation `256` (12345 + 256).
+    let captured_round = 256u64;
+    assert_eq!(wire_key(captured_round).unwrap(), 12601);
+
+    // Static catalog with floor item index=13 at (6,6) and hidden item index=5003 at (2,2).
+    let mut raw = vec![24];
+    raw.extend((7 + 20u32).to_le_bytes());
+    raw.push(0);
+    // group 0: 1 floor item
+    raw.extend((1u16).to_le_bytes());
+    raw.extend((13u32).to_le_bytes());
+    raw.extend([6u8, 6u8]);
+    raw.extend((0u32).to_le_bytes());
+    // group 1: 1 hidden item
+    raw.extend((1u16).to_le_bytes());
+    raw.extend((5003u32).to_le_bytes());
+    raw.extend([2u8, 2u8]);
+    raw.extend((1u32).to_le_bytes());
+    // group 2: 0
+    raw.extend([0u8; 2]);
+    let mut body = kr_wire::write_uint(raw.len() as u64, Width::U32).unwrap();
+    body.extend(wire::encode_bytes(&raw).unwrap());
+    let catalog = pickups::Catalog::from_floor(&body).unwrap();
+
+    let mut round = pickups::Round::begin(captured_round, &catalog).unwrap();
+    // Static floor and hidden items count as occupied.
+    assert!(round.is_cell_occupied(6, 6));
+    assert!(round.is_cell_occupied(2, 2));
+    assert!(!round.is_cell_occupied(6, 5));
+    assert!(!round.is_cell_occupied(6, 7));
+    assert_eq!(round.next_dynamic_index(5_000), 5_004);
+
+    // Wrong generation or colliding static floor/hidden indices are ignored.
+    round.register_airplane_drops(captured_round + 1, [(6, 5, 5001, 0)]);
+    round.register_airplane_drops(
+        captured_round,
+        [(6, 5, 13, 0), (6, 7, 5003, 1), (99, 0, 5004, 0)],
+    );
+    assert!(!round.is_cell_occupied(6, 5));
+    assert!(!round.is_cell_occupied(6, 7));
+    assert!(!round.claim(captured_round, 0, &req_5001).accepted);
+
+    // Register the exact captured Aqua05 S->C 199 items.
+    round.register_airplane_drops(captured_round, [(6, 5, 5001, 0), (6, 7, 5002, 1)]);
+    assert!(round.is_cell_occupied(6, 5));
+    assert!(round.is_cell_occupied(6, 7));
+
+    // Exact one-shot claims succeed with `accepted_airplane_drop`.
+    let d1 = round.claim(captured_round, 0, &req_5001);
+    assert!(d1.accepted);
+    assert_eq!(d1.reason, "accepted_airplane_drop");
+    let d2 = round.claim(captured_round, 0, &req_5002);
+    assert!(d2.accepted);
+    assert_eq!(d2.reason, "accepted_airplane_drop");
+
+    // Duplicate claims and post-claim re-registration with the same index are rejected.
+    let dup1 = round.claim(captured_round, 0, &req_5001);
+    assert!(!dup1.accepted);
+    assert_eq!(dup1.reason, "catalog_mismatch");
+    round.register_airplane_drops(captured_round, [(6, 5, 5001, 0)]);
+    assert!(!round.claim(captured_round, 0, &req_5001).accepted);
+
+    // Round reset clears tracked airplane drops cleanly.
+    round.register_airplane_drops(captured_round, [(4, 4, 5005, 2)]);
+    assert!(round.is_cell_occupied(4, 4));
+    round.finish();
+    assert!(!round.is_cell_occupied(4, 4));
+}

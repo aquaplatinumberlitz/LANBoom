@@ -436,6 +436,19 @@ impl Terrain {
                 .get(&(row, column))
                 .is_some_and(|&until| now < until)
     }
+    /// Return all currently open floor cells (`kind == 0`).
+    pub(crate) fn empty_cells(&self) -> Vec<(u8, u8)> {
+        let mut out = Vec::new();
+        for row in 0..self.height {
+            for col in 0..self.width {
+                let idx = usize::from(row) * usize::from(self.width) + usize::from(col);
+                if self.kinds[idx] == 0 {
+                    out.push((row, col));
+                }
+            }
+        }
+        out
+    }
     #[cfg(test)]
     pub(crate) fn mark_pushable(&mut self, row: u8, column: u8) {
         if row < self.height && column < self.width {

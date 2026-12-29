@@ -2028,6 +2028,7 @@ impl State {
                         | 180
                         | 196
                         | 198
+                        | 199
                         | 203
                         | 204
                         | 205
@@ -2041,6 +2042,7 @@ impl State {
                         | 617
                         | 624
                         | 659
+                        | 662
                 ) {
                     let mut ev = serde_json::json!({
                         "event": "native_tls_room_s2c",
