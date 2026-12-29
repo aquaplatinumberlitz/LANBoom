@@ -1,17 +1,18 @@
-//! Design-only item-drop and generation-fenced sequence ledger.
+//! Archival/design-only item-drop and generation-fenced sequence ledger.
 //!
-//! `source=kr_static` / `emu_choice`, `status=design`.
+//! `source=kr_static` / `emu_choice`, `status=superseded_by_runtime` (kept for tests).
 //!
-//! KR 00967 static evidence (`kr-full.exe`):
+//! KR 00967 static + live Wine evidence (`qa1230-death-drop-capture-r8`):
 //! - `S->C 173` is `place_item173` (Group 11 Bond/Trap/Pin placement, proven in
 //!   `qa1229-trap225-full-lifecycle-r1e`), NOT EN `DropItemWithArc`.
 //! - Player-death item drops in KR 00967 travel inside **`S->C 170/sub19`**
 //!   (`0x00E85DE2 -> 0x00E86910 -> 0x00EA5E60`), decoded by `0x01403E90` as
-//!   `(row: u8, col: u8, item_index: u32, item_kind: u16)` and already forwarded
-//!   by `life.rs`.
-//! - This module stays disabled and unwired from `pickups.rs` until a KR Wine
-//!   capture confirms how `C->S 124` re-claims a death-dropped `item_index`
-//!   (avoiding unverified mutation of `pickups::Round::consumed`).
+//!   `(row: u8, col: u8, item_index: u32, item_kind: u16)` reusing the original
+//!   `Floor582` `item_index`.
+//! - Live reclaim is now enabled in `pickups::Round::{dropped, decode_death_drops_170,
+//!   register_death_drops}` and `room_io/session_packets.rs` since commit `f365dca9`.
+//! - `DesignLedger` remains unwired and retained only for sequence-reuse property
+//!   tests and any future bot-side death-drop generator.
 #![allow(dead_code)]
 
 use std::collections::{BTreeMap, BTreeSet};

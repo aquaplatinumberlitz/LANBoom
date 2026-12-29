@@ -1856,7 +1856,9 @@ impl Session {
                                 && let Ok(air_op) = op_str.parse::<u32>()
                                 && matches!(
                                     air_op,
-                                    wire::AIRPLANE_DROP_199_OPCODE | wire::AIRPLANE_DROP_662_OPCODE
+                                    wire::AIRPLANE_DROP_199_OPCODE
+                                        | wire::AIRPLANE_DROP_355_OPCODE
+                                        | wire::AIRPLANE_DROP_662_OPCODE
                                 )
                             {
                                 // Explicit Wine capture probe (`qa1230-airplane-probe-r3`/`r4`).
@@ -1873,13 +1875,20 @@ impl Session {
                                     round,
                                     items.iter().map(|&(k, i, row, col)| (row, col, i, k)),
                                 );
-                                if let Ok(air_body) =
+                                let encoded = if air_op == wire::AIRPLANE_DROP_355_OPCODE {
+                                    wire::airplane_drop_355(
+                                        delay_ms as u32,
+                                        bird_type,
+                                        &[&items[..1], &items[1..]],
+                                    )
+                                } else {
                                     wire::airplane_drop(delay_ms as u32, bird_type, &items)
-                                {
-                                    let label = if air_op == wire::AIRPLANE_DROP_199_OPCODE {
-                                        "airplane199"
-                                    } else {
-                                        "airplane662"
+                                };
+                                if let Ok(air_body) = encoded {
+                                    let label = match air_op {
+                                        wire::AIRPLANE_DROP_199_OPCODE => "airplane199",
+                                        wire::AIRPLANE_DROP_355_OPCODE => "airplane355",
+                                        _ => "airplane662",
                                     };
                                     for peer_key in &air_reps {
                                         effects.push((

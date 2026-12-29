@@ -1357,9 +1357,47 @@ pub fn sprinkler_spawn159(
 }
 
 /// KR 00967 `CGOItemBird` (`Game/AirPlaneRenew`) opcodes confirmed statically in
-/// `kr-full.exe` dispatcher `0x00e5d3a0` (`S->C 199 -> 0x00e72ec0`, `S->C 662 -> 0x00e6a5d0`).
+/// `kr-full.exe` dispatcher `0x00e5d3a0`:
+/// - `S->C 199` (`0x00e72ec0`): single pass, `flag=0`
+/// - `S->C 355` (`0x00e73080`): multi-pass staggered `500ms`, `flag=1`, plays `Wave/PPL_006`
+/// - `S->C 662` (`0x00e6a5d0`): single pass `count in 1..=2`, `bird_type==5` spawns `Effect/CAPassFogEffect`
 pub const AIRPLANE_DROP_199_OPCODE: u32 = 199;
+pub const AIRPLANE_DROP_355_OPCODE: u32 = 355;
 pub const AIRPLANE_DROP_662_OPCODE: u32 = 662;
+
+/// Encode a KR 00967 `S->C 355` multi-wave airplane item drop payload:
+/// `u32 server_time_ms, u8 bird_type (0..=100), u8 pass_count, pass_count * (u8 item_count, item_count * (u16 item_kind, u32 item_index, u8 row, u8 col))`.
+pub fn airplane_drop_355(
+    server_time_ms: u32,
+    bird_type: u8,
+    passes: &[&[(u16, u32, u8, u8)]],
+) -> io::Result<Vec<u8>> {
+    if bird_type > 100 {
+        return Err(io::Error::other("airplane_drop_355 bird_type > 100"));
+    }
+    if passes.is_empty() || passes.len() > u8::MAX as usize {
+        return Err(io::Error::other("airplane_drop_355 invalid pass count"));
+    }
+    let mut out = Vec::new();
+    out.extend(super::put(u64::from(server_time_ms), Width::U32)?);
+    out.extend(super::put(u64::from(bird_type), Width::U8)?);
+    out.extend(super::put(passes.len() as u64, Width::U8)?);
+    for pass in passes {
+        if pass.is_empty() || pass.len() > 2 {
+            return Err(io::Error::other(
+                "airplane_drop_355 requires 1..=2 items per pass",
+            ));
+        }
+        out.extend(super::put(pass.len() as u64, Width::U8)?);
+        for &(kind, index, row, col) in *pass {
+            out.extend(super::put(u64::from(kind), Width::U16)?);
+            out.extend(super::put(u64::from(index), Width::U32)?);
+            out.extend(super::put(u64::from(row), Width::U8)?);
+            out.extend(super::put(u64::from(col), Width::U8)?);
+        }
+    }
+    Ok(out)
+}
 
 /// Encode a KR 00967 `S->C 199` / `S->C 662` airplane item drop payload:
 /// `u32 server_time_ms, u8 bird_type, u8 count (1..=2), count*(u16 item_kind, u32 item_index, u8 row, u8 col)`.
@@ -2050,5 +2088,19 @@ mod tests {
         assert_eq!(crate::read_uint(&body[13..14], Width::U8).unwrap(), 5);
         assert!(airplane_drop(5_000, 0, &[]).is_err());
         assert!(airplane_drop(5_000, 0, &[(0, 1, 1, 1), (0, 2, 1, 2), (0, 3, 1, 3)]).is_err());
+        let p0 = [(0u16, 5001u32, 6u8, 5u8)];
+        let p1 = [(1u16, 5002u32, 6u8, 7u8)];
+        let body355 = airplane_drop_355(7_000, 0, &[&p0, &p1]).unwrap();
+        assert_eq!(body355.len(), 6 + (1 + 8) * 2);
+        assert_eq!(crate::read_uint(&body355[0..4], Width::U32).unwrap(), 7_000);
+        assert_eq!(crate::read_uint(&body355[4..5], Width::U8).unwrap(), 0);
+        assert_eq!(crate::read_uint(&body355[5..6], Width::U8).unwrap(), 2);
+        assert_eq!(crate::read_uint(&body355[6..7], Width::U8).unwrap(), 1);
+        assert_eq!(crate::read_uint(&body355[7..9], Width::U16).unwrap(), 0);
+        assert_eq!(crate::read_uint(&body355[9..13], Width::U32).unwrap(), 5001);
+        assert_eq!(crate::read_uint(&body355[13..14], Width::U8).unwrap(), 6);
+        assert_eq!(crate::read_uint(&body355[14..15], Width::U8).unwrap(), 5);
+        assert!(airplane_drop_355(7_000, 101, &[&p0]).is_err());
+        assert!(airplane_drop_355(7_000, 0, &[]).is_err());
     }
 }

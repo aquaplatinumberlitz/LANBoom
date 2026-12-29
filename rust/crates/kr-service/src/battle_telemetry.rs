@@ -8,16 +8,19 @@
 //!   plus exact cumulative `counts_by_kind` totals) without inventing a KR opcode.
 //! - `CGOItemBird` (`.?AVCGOItemBird@@`, RTTI `0x19c544c`, ctor `0x00b8d560`,
 //!   factory `0x00e15ed0`) is invoked from three `S->C` handlers in dispatcher
-//!   `0x00e5d3a0`:
-//!   - `S->C 199` (`0xC7` -> `0x00e72ec0`): `u32, u8, u8 n, n*(u16, u32, u8, u8)`
-//!   - `S->C 355` (`0x163` -> `0x00e73080`): factory flag `1`
-//!   - `S->C 662` (`0x296` -> `0x00e6a5d0`): validates `count in 1..=2`
-//! - `Wave/Obj_SpitOutLucci` (`0x175f060`) maps to sound table `0x19e5354`,
-//!   sound ID `0x94 (148)`, initialized at `0x0041e271`; its triggering packet
-//!   is still unconfirmed.
-//! - [`MapEventDropPlan`] stays design-only and unwired from production packet
-//!   dispatch pending a Wine runtime capture confirming server scheduling and
-//!   `C->S 124` claim semantics for dynamic drops.
+//!   `0x00e5d3a0` (feature-flag kill-switch `0x456ad0` always returns `0`):
+//!   - `S->C 199` (`0xC7` -> `0x00e72ec0`): single pass, `flag=0` — **enabled**
+//!     via Namu schedule (`39ffd360`, Wine `qa1230-airplane-probe-r3`/`r4`).
+//!   - `S->C 355` (`0x163` -> `0x00e73080`): multi-pass staggered `500ms`,
+//!     `flag=1`, plays `Wave/PPL_006` — **Wine proven** (`qa1230-airplane-355-r1`).
+//!   - `S->C 662` (`0x296` -> `0x00e6a5d0`): `count in 1..=2`, `bird_type==5`
+//!     spawns `Effect/CAPassFogEffect` — **Wine proven** (`qa1230-airplane-662-r1`).
+//! - `Wave/Obj_SpitOutLucci` (`0x175f060`, sound ID `0x94`) is played inside
+//!   `CGOTileStaticLucci` (`0x00f158c0..0x00f15aa9`) right after emitting
+//!   `C->S 149 (0x95)` (`u16 kind, u32 x, u32 y, u8 row, u8 col`). No `S->C 149`
+//!   handler exists in `0x00e5d3a0`.
+//! - [`MapEventDropPlan::LucciTile`] stays design-only and unwired pending a
+//!   live runtime capture of `C->S 149` during PangLand `begingold`.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
