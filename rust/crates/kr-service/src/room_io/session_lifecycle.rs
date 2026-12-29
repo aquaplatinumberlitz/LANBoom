@@ -1,6 +1,9 @@
 use super::*;
 
 impl Session {
+    pub(crate) fn sync_audit_summary(&self) -> Option<serde_json::Value> {
+        self.shared.lock().ok()?.model.sync_audit.summary_json()
+    }
     pub(crate) fn ai_battle_player(&self) -> bool {
         self.shared.lock().is_ok_and(|r| {
             r.model.waiting.ai_battle
@@ -921,6 +924,20 @@ impl Session {
                         let Ok(body) = bombs::explode158(chain_id) else {
                             continue;
                         };
+                        let owner_slot = runtime
+                            .model
+                            .members
+                            .get(&chain_ticket.owner.identity)
+                            .map(|m| m.slot);
+                        runtime
+                            .model
+                            .sync_audit
+                            .record(crate::battle_telemetry::SyncAuditEvent {
+                                kind: crate::battle_telemetry::SyncAuditKind::ChainWaveEmitted,
+                                slot: owner_slot,
+                                opcode: Some(158),
+                                detail: u32::from(chain_id),
+                            });
                         let reply = packet(158, body);
                         for &peer_key in &reps {
                             let Some(channel) = runtime.channels.get(&peer_key.identity) else {

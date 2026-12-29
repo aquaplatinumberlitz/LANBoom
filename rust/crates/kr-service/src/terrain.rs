@@ -94,9 +94,17 @@ pub(crate) struct Terrain {
     /// Tracks when destroyed boxes finish their `Broken` animation (`source=emu_choice`,
     /// `status=candidate`, 210..=450 ms, default 360 ms). Does not alter `cleared`.
     broken_until: BTreeMap<(u8, u8), std::time::Instant>,
+    /// Active movable-box slide windows (`source=emu_choice`, `status=candidate`, 300 ms).
+    active_box_slides: BTreeMap<(u8, u8), std::time::Instant>,
+    /// Recent push dedupe window (`400 ms`, `source=emu_choice`, `status=candidate`).
+    recent_pushes: BTreeMap<(u8, u8, u8, u8), std::time::Instant>,
     generation: u64,
 }
 const ALL_RAY_PORTS: u8 = 0b1111;
+/// Single-tile movable-box slide duration (`source=emu_choice`, `status=candidate`).
+pub(crate) const BOX_SLIDE_MS: u64 = 300;
+/// Duplicate push suppression window (`source=emu_choice`, `status=candidate`).
+const BOX_PUSH_DEDUPE_MS: u64 = 400;
 pub(crate) const STANDARD_SIZE: (u8, u8) = (15, 13);
 pub(crate) const BIG_BATTLE_SIZE: (u8, u8) = (19, 17);
 
@@ -302,6 +310,8 @@ impl Config {
             seen: BTreeSet::new(),
             cleared: BTreeMap::new(),
             broken_until: BTreeMap::new(),
+            active_box_slides: BTreeMap::new(),
+            recent_pushes: BTreeMap::new(),
             generation: 0,
         })
     }
@@ -345,6 +355,8 @@ impl Terrain {
             seen: BTreeSet::new(),
             cleared: BTreeMap::new(),
             broken_until: BTreeMap::new(),
+            active_box_slides: BTreeMap::new(),
+            recent_pushes: BTreeMap::new(),
             generation: 0,
         })
     }
@@ -378,11 +390,15 @@ impl Terrain {
         self.seen.clear();
         self.cleared.clear();
         self.broken_until.clear();
+        self.active_box_slides.clear();
+        self.recent_pushes.clear();
     }
     pub fn finish(&mut self) {
         self.pending.clear();
         self.cleared.clear();
         self.broken_until.clear();
+        self.active_box_slides.clear();
+        self.recent_pushes.clear();
         self.generation = 0;
     }
     /// Record a destroyed box's `Broken` animation collision window
@@ -404,6 +420,31 @@ impl Terrain {
         self.broken_until
             .get(&(row, column))
             .is_some_and(|&until| now < until)
+    }
+    /// True when a cell blocks walking at `now`: out-of-bounds, solid wall/box,
+    /// active `Broken` animation (`360 ms` `emu_choice`), or active slide (`300 ms`).
+    #[allow(dead_code)]
+    pub(crate) fn is_walk_blocked(&self, row: u8, column: u8, now: std::time::Instant) -> bool {
+        if row >= self.height || column >= self.width {
+            return true;
+        }
+        let idx = usize::from(row) * usize::from(self.width) + usize::from(column);
+        self.kinds[idx] != 0
+            || self.is_box_breaking(row, column, now)
+            || self
+                .active_box_slides
+                .get(&(row, column))
+                .is_some_and(|&until| now < until)
+    }
+    #[cfg(test)]
+    pub(crate) fn mark_pushable(&mut self, row: u8, column: u8) {
+        if row < self.height && column < self.width {
+            let idx = usize::from(row) * usize::from(self.width) + usize::from(column);
+            if self.kinds[idx] == 2 {
+                self.seed_pushable[idx] = 1;
+                self.pushable[idx] = 1;
+            }
+        }
     }
     pub fn place(&mut self, bomb: Bomb) -> io::Result<()> {
         if self.generation == 0
@@ -762,26 +803,66 @@ impl Terrain {
     /// cell onto an empty cell with no pending bomb. Preserves remaining hit
     /// count and exploding-box flag, clears `from`, and removes any stale
     /// clearance marker on `to`.
+    #[cfg(test)]
     pub(crate) fn push_box(
         &mut self,
         generation: u64,
         from: (u8, u8),
         to: (u8, u8),
     ) -> io::Result<()> {
-        if self.generation != generation
-            || from.0 >= self.height
+        self.push_box_checked(generation, from, to, std::time::Instant::now(), false)
+            .map_err(io::Error::other)
+    }
+
+    /// Validated movable-box move with optional `emu_choice` slide/dedupe locks
+    /// (`BOX_SLIDE_MS = 300 ms`, dedupe window `400 ms`) and `Broken` collision checks.
+    /// Leaves terrain state completely untouched on any rejection.
+    pub(crate) fn push_box_checked(
+        &mut self,
+        generation: u64,
+        from: (u8, u8),
+        to: (u8, u8),
+        now: std::time::Instant,
+        enforce_slide_timing: bool,
+    ) -> Result<(), &'static str> {
+        if self.generation != generation {
+            return Err("inactive_round");
+        }
+        if from.0 >= self.height
             || from.1 >= self.width
             || to.0 >= self.height
             || to.1 >= self.width
         {
-            return Err(io::Error::other("push_box out of bounds or inactive round"));
+            return Err("out_of_bounds");
         }
         let dr = i16::from(from.0) - i16::from(to.0);
         let dc = i16::from(from.1) - i16::from(to.1);
         if dr.abs() + dc.abs() != 1 {
-            return Err(io::Error::other(
-                "push_box requires orthogonal adjacent step",
-            ));
+            return Err("invalid_direction");
+        }
+        if enforce_slide_timing {
+            if self
+                .recent_pushes
+                .get(&(from.0, from.1, to.0, to.1))
+                .is_some_and(|&until| now < until)
+            {
+                return Err("duplicate_push");
+            }
+            if self
+                .active_box_slides
+                .get(&from)
+                .is_some_and(|&until| now < until)
+            {
+                return Err("box_sliding");
+            }
+            if self.is_box_breaking(to.0, to.1, now)
+                || self
+                    .active_box_slides
+                    .get(&to)
+                    .is_some_and(|&until| now < until)
+            {
+                return Err("box_destination_blocked");
+            }
         }
         let w = usize::from(self.width);
         let from_idx = usize::from(from.0) * w + usize::from(from.1);
@@ -791,7 +872,7 @@ impl Terrain {
             || self.kinds[to_idx] != 0
             || self.pending.values().any(|b| (b.row, b.column) == to)
         {
-            return Err(io::Error::other("push_box blocked or non-pushable"));
+            return Err("blocked_or_non_pushable");
         }
         self.kinds[to_idx] = 2;
         self.kinds[from_idx] = 0;
@@ -802,6 +883,15 @@ impl Terrain {
         self.pushable[to_idx] = 1;
         self.pushable[from_idx] = 0;
         self.cleared.remove(&to);
+        if enforce_slide_timing {
+            self.active_box_slides.remove(&from);
+            self.active_box_slides
+                .insert(to, now + std::time::Duration::from_millis(BOX_SLIDE_MS));
+            self.recent_pushes.insert(
+                (from.0, from.1, to.0, to.1),
+                now + std::time::Duration::from_millis(BOX_PUSH_DEDUPE_MS),
+            );
+        }
         Ok(())
     }
     pub fn clearance(&self, generation: u64, row: u8, column: u8) -> Option<u16> {

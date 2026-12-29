@@ -300,41 +300,83 @@ impl KinematicSafetyShield {
     }
 }
 
-/// Tactical active-item priority (`Needle > Shield > Dart > Spring`).
+/// Tactical active-item and survival priority adapted from BnbEmu heuristics
+/// (`source=emu_choice`, `status=candidate`; does not grant free items or alter wire protocol).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TacticalActiveChoice {
     UseNeedle,
+    RescueTeammate,
+    EscapeDanger,
     UseShield,
     UseDart,
     UseSpring,
+    FarmItem,
     None,
 }
+
+/// Default bomb ETA threshold (ms) below which Shield may be used if no escape path exists.
+pub const DEFAULT_SHIELD_ETA_MS: u64 = 1_500;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ActiveItemContext {
     pub trapped: bool,
+    pub release_locked: bool,
+    pub spring_airborne: bool,
     pub has_needle: bool,
+    pub has_teammate_trapped_adjacent: bool,
+    pub teammate_same_team: bool,
     pub incoming_threat_soon: bool,
+    pub has_escape_path: bool,
+    pub bomb_eta_ms: Option<u64>,
     pub has_shield: bool,
     pub shield_active: bool,
     pub has_dart: bool,
     pub bomb_in_line_of_fire: bool,
     pub has_spring: bool,
-    pub surrounded_by_obstacles: bool,
+    pub valid_obstacle_jump: bool,
+    pub item_pickup_reachable: bool,
 }
 
 pub fn choose_active_item(ctx: ActiveItemContext) -> TacticalActiveChoice {
-    if ctx.trapped && ctx.has_needle {
-        TacticalActiveChoice::UseNeedle
-    } else if !ctx.trapped && ctx.incoming_threat_soon && ctx.has_shield && !ctx.shield_active {
-        TacticalActiveChoice::UseShield
-    } else if !ctx.trapped && ctx.has_dart && ctx.bomb_in_line_of_fire {
-        TacticalActiveChoice::UseDart
-    } else if !ctx.trapped && ctx.has_spring && ctx.surrounded_by_obstacles {
-        TacticalActiveChoice::UseSpring
-    } else {
-        TacticalActiveChoice::None
+    // Never spend items during post-rescue release lock or while airborne on a Spring.
+    if ctx.release_locked || ctx.spring_airborne {
+        return TacticalActiveChoice::None;
     }
+    // While trapped, only a self-Needle is legal.
+    if ctx.trapped {
+        return if ctx.has_needle {
+            TacticalActiveChoice::UseNeedle
+        } else {
+            TacticalActiveChoice::None
+        };
+    }
+    // Rescue a same-team trapped teammate before popping/farming or offensive items.
+    if ctx.has_teammate_trapped_adjacent && ctx.teammate_same_team {
+        return TacticalActiveChoice::RescueTeammate;
+    }
+    // Escape danger before farming items; use Shield only with no escape path and low bomb ETA.
+    if ctx.incoming_threat_soon {
+        if ctx.has_escape_path {
+            return TacticalActiveChoice::EscapeDanger;
+        }
+        let low_eta = ctx
+            .bomb_eta_ms
+            .is_some_and(|eta| eta <= DEFAULT_SHIELD_ETA_MS);
+        if ctx.has_shield && !ctx.shield_active && low_eta {
+            return TacticalActiveChoice::UseShield;
+        }
+    }
+    // Dart only when the ray hits a valid target; Spring only for a valid obstacle jump.
+    if ctx.has_dart && ctx.bomb_in_line_of_fire {
+        return TacticalActiveChoice::UseDart;
+    }
+    if ctx.has_spring && ctx.valid_obstacle_jump {
+        return TacticalActiveChoice::UseSpring;
+    }
+    if ctx.item_pickup_reachable && !ctx.incoming_threat_soon {
+        return TacticalActiveChoice::FarmItem;
+    }
+    TacticalActiveChoice::None
 }
 
 /// Allow kicking an adjacent bomb only if it does not endanger allies or trap the actor.
@@ -441,52 +483,136 @@ mod tests {
 
     #[test]
     fn tactical_planners_prioritize_survival_and_ally_safety() {
+        // Release lock / airborne block all item choices even when trapped or threatened.
+        assert_eq!(
+            choose_active_item(ActiveItemContext {
+                release_locked: true,
+                trapped: true,
+                has_needle: true,
+                has_shield: true,
+                incoming_threat_soon: true,
+                bomb_eta_ms: Some(300),
+                ..Default::default()
+            }),
+            TacticalActiveChoice::None
+        );
+        assert_eq!(
+            choose_active_item(ActiveItemContext {
+                spring_airborne: true,
+                has_dart: true,
+                bomb_in_line_of_fire: true,
+                has_shield: true,
+                incoming_threat_soon: true,
+                bomb_eta_ms: Some(300),
+                ..Default::default()
+            }),
+            TacticalActiveChoice::None
+        );
+        // Trapped without needle cannot use Shield/Dart/Spring/Rescue.
+        assert_eq!(
+            choose_active_item(ActiveItemContext {
+                trapped: true,
+                has_teammate_trapped_adjacent: true,
+                teammate_same_team: true,
+                has_shield: true,
+                incoming_threat_soon: true,
+                bomb_eta_ms: Some(300),
+                has_dart: true,
+                bomb_in_line_of_fire: true,
+                ..Default::default()
+            }),
+            TacticalActiveChoice::None
+        );
+        // Trapped with needle uses Needle.
         assert_eq!(
             choose_active_item(ActiveItemContext {
                 trapped: true,
                 has_needle: true,
                 incoming_threat_soon: true,
                 has_shield: true,
-                has_dart: true,
-                bomb_in_line_of_fire: true,
-                has_spring: true,
-                surrounded_by_obstacles: true,
+                bomb_eta_ms: Some(300),
                 ..Default::default()
             }),
             TacticalActiveChoice::UseNeedle
         );
+        // Rescue same-team teammate before escaping/farming/dart; ignore enemy trapped adjacent.
         assert_eq!(
             choose_active_item(ActiveItemContext {
-                has_needle: true,
+                has_teammate_trapped_adjacent: true,
+                teammate_same_team: true,
                 incoming_threat_soon: true,
-                has_shield: true,
+                has_escape_path: true,
+                item_pickup_reachable: true,
                 has_dart: true,
                 bomb_in_line_of_fire: true,
-                has_spring: true,
-                surrounded_by_obstacles: true,
                 ..Default::default()
             }),
-            TacticalActiveChoice::UseShield
+            TacticalActiveChoice::RescueTeammate
         );
         assert_eq!(
             choose_active_item(ActiveItemContext {
+                has_teammate_trapped_adjacent: true,
+                teammate_same_team: false,
+                item_pickup_reachable: true,
+                ..Default::default()
+            }),
+            TacticalActiveChoice::FarmItem
+        );
+        // Escape danger takes precedence over farming and over unnecessary Shield.
+        assert_eq!(
+            choose_active_item(ActiveItemContext {
+                incoming_threat_soon: true,
+                has_escape_path: true,
+                bomb_eta_ms: Some(500),
                 has_shield: true,
-                shield_active: true,
+                item_pickup_reachable: true,
+                ..Default::default()
+            }),
+            TacticalActiveChoice::EscapeDanger
+        );
+        // Shield only when no escape AND bomb ETA <= threshold.
+        assert_eq!(
+            choose_active_item(ActiveItemContext {
+                incoming_threat_soon: true,
+                has_escape_path: false,
+                bomb_eta_ms: Some(2_500),
+                has_shield: true,
                 has_dart: true,
                 bomb_in_line_of_fire: true,
-                has_spring: true,
-                surrounded_by_obstacles: true,
                 ..Default::default()
             }),
             TacticalActiveChoice::UseDart
         );
         assert_eq!(
             choose_active_item(ActiveItemContext {
+                incoming_threat_soon: true,
+                has_escape_path: false,
+                bomb_eta_ms: Some(900),
+                has_shield: true,
+                has_dart: true,
+                bomb_in_line_of_fire: true,
+                ..Default::default()
+            }),
+            TacticalActiveChoice::UseShield
+        );
+        // Dart requires valid ray target; Spring requires valid obstacle jump.
+        assert_eq!(
+            choose_active_item(ActiveItemContext {
+                has_dart: true,
+                bomb_in_line_of_fire: false,
                 has_spring: true,
-                surrounded_by_obstacles: true,
+                valid_obstacle_jump: true,
                 ..Default::default()
             }),
             TacticalActiveChoice::UseSpring
+        );
+        assert_eq!(
+            choose_active_item(ActiveItemContext {
+                has_spring: true,
+                valid_obstacle_jump: false,
+                ..Default::default()
+            }),
+            TacticalActiveChoice::None
         );
 
         let model = HazardModel::new(5, 5);

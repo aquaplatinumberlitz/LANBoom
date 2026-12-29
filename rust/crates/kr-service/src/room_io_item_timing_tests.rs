@@ -869,3 +869,324 @@ fn bfs_chain_wave_emits_158_for_chained_bombs_and_invalidates_stale_timers() {
     }
     let _ = id_a;
 }
+
+fn block_move123_bytes(
+    slot: u8,
+    obj_id: u32,
+    from_row: u8,
+    from_col: u8,
+    to_row: u8,
+    to_col: u8,
+    flags: u8,
+) -> Vec<u8> {
+    fields(&[
+        (u64::from(slot), Width::U8),
+        (u64::from(obj_id), Width::U32),
+        (u64::from(from_row), Width::U8),
+        (u64::from(from_col), Width::U8),
+        (u64::from(to_row), Width::U8),
+        (u64::from(to_col), Width::U8),
+        (u64::from(flags), Width::U8),
+    ])
+}
+
+#[test]
+fn movable_box_authority_rejects_foreign_trapped_duplicate_slide_breaking_and_stale() {
+    // Part 1: deterministic synthetic-time terrain checks (zero sleep).
+    let mut t = terrain::Terrain::from_custom_map_blocks(7, 5, &[(2, 2)]).unwrap();
+    t.mark_pushable(2, 2);
+    t.begin(1);
+    let t0 = std::time::Instant::now();
+
+    // Stale/wrong round rejected without mutation.
+    assert_eq!(
+        t.push_box_checked(99, (2, 2), (2, 3), t0, true),
+        Err("inactive_round")
+    );
+    // Breaking destination rejected during 360 ms Broken animation.
+    t.mark_box_breaking(2, 3, t0, 360);
+    assert!(t.is_walk_blocked(2, 3, t0 + std::time::Duration::from_millis(359)));
+    assert_eq!(
+        t.push_box_checked(
+            1,
+            (2, 2),
+            (2, 3),
+            t0 + std::time::Duration::from_millis(200),
+            true,
+        ),
+        Err("box_destination_blocked")
+    );
+    assert!(!t.is_walk_blocked(2, 3, t0 + std::time::Duration::from_millis(360)));
+
+    // Accepted move at t = 360 ms starts 300 ms slide and 400 ms dedupe window.
+    let t_push = t0 + std::time::Duration::from_millis(360);
+    assert!(t.push_box_checked(1, (2, 2), (2, 3), t_push, true).is_ok());
+    assert!(t.is_walk_blocked(2, 3, t_push + std::time::Duration::from_millis(299)));
+    // Duplicate push inside 400 ms rejected.
+    assert_eq!(
+        t.push_box_checked(
+            1,
+            (2, 2),
+            (2, 3),
+            t_push + std::time::Duration::from_millis(100),
+            true,
+        ),
+        Err("duplicate_push")
+    );
+    // Pushing the sliding box before 300 ms expires is rejected.
+    assert_eq!(
+        t.push_box_checked(
+            1,
+            (2, 3),
+            (2, 4),
+            t_push + std::time::Duration::from_millis(299),
+            true,
+        ),
+        Err("box_sliding")
+    );
+    // After 300 ms slide finishes, pushing to (2, 4) succeeds.
+    assert!(
+        t.push_box_checked(
+            1,
+            (2, 3),
+            (2, 4),
+            t_push + std::time::Duration::from_millis(300),
+            true,
+        )
+        .is_ok()
+    );
+
+    // Part 2: room_io handler C->S 123 rejects foreign slot, duplicate, slide, and trapped actor.
+    let mut case = Case::new(true);
+    {
+        let mut r = case.shared.lock().unwrap();
+        let mut room_t = terrain::Terrain::from_custom_map_blocks(15, 13, &[(5, 3)]).unwrap();
+        room_t.mark_pushable(3, 5);
+        r.model.terrain = Some(room_t);
+    }
+    let _r1 = case.start_and_arm();
+
+    // Foreign slot claim (Alice sends slot=1) is ignored and emits no S->C 164.
+    case.players[0]
+        .packet(123, &block_move123_bytes(1, 77, 3, 5, 3, 4, 1))
+        .unwrap();
+    for s in &mut case.players {
+        assert!(s.inbox.try_recv().is_err());
+    }
+
+    // Valid push by Alice (slot=0) broadcasts S->C 164 to both peers.
+    case.players[0]
+        .packet(123, &block_move123_bytes(0, 77, 3, 5, 3, 4, 1))
+        .unwrap();
+    for s in &mut case.players {
+        receive(s, &[164]);
+    }
+
+    // Immediate duplicate push and immediate follow-up slide push are both rejected.
+    case.players[0]
+        .packet(123, &block_move123_bytes(0, 77, 3, 5, 3, 4, 1))
+        .unwrap();
+    case.players[0]
+        .packet(123, &block_move123_bytes(0, 77, 3, 4, 3, 3, 1))
+        .unwrap();
+    for s in &mut case.players {
+        assert!(s.inbox.try_recv().is_err());
+    }
+
+    // Trapped actor cannot push a second pushable box.
+    {
+        let mut r = case.shared.lock().unwrap();
+        let mut t2 = terrain::Terrain::from_custom_map_blocks(15, 13, &[(5, 3), (8, 5)]).unwrap();
+        t2.mark_pushable(5, 8);
+        t2.begin(r.model.round_generation());
+        r.model.terrain = Some(t2);
+    }
+    case.players[0].packet(127, &trap17(0, 200)).unwrap();
+    receive(&mut case.players[1], &[170]);
+    case.players[0]
+        .packet(123, &block_move123_bytes(0, 88, 5, 8, 5, 9, 1))
+        .unwrap();
+    for s in &mut case.players {
+        assert!(s.inbox.try_recv().is_err());
+    }
+    // Verify SyncAuditLog recorded the foreign-slot mismatch and rejected pushes.
+    let audit = case.shared.lock().unwrap().model.sync_audit.clone();
+    assert_eq!(
+        audit.total_for(crate::battle_telemetry::SyncAuditKind::SlotMappingMismatch),
+        1
+    );
+    assert!(audit.total_for(crate::battle_telemetry::SyncAuditKind::BoxPushRejected) >= 3);
+    assert!(audit.summary_json().is_some());
+}
+
+#[test]
+fn sequence_reuse_requires_generation_fence_and_rejects_duplicates_and_stale_claims() {
+    let body = floor_catalog(&[(12, 0, wire::DART_KIND)], &[]);
+    let catalog = pickups::Catalog::from_floor(&body).unwrap();
+
+    let parse_req = |idx: u32, row: u8, col: u8, kind: u16, generation: u64| {
+        let req_bytes = fields(&[
+            (0, Width::U8),
+            (0, Width::U8),
+            (u64::from(row), Width::U8),
+            (u64::from(col), Width::U8),
+            (u64::from(idx), Width::U32),
+            (u64::from(kind), Width::U16),
+            (100, Width::U32),
+            (u64::from(wire_key(generation).unwrap()), Width::U32),
+            (0, Width::U8),
+        ]);
+        pickups::Request::parse(&req_bytes).unwrap()
+    };
+
+    let mut round = pickups::Round::begin(1, &catalog).unwrap();
+    let req_r1 = parse_req(0, 12, 0, wire::DART_KIND, 1);
+    assert!(round.claim(1, 0, &req_r1).accepted);
+    let dup = round.claim(1, 0, &req_r1);
+    assert!(!dup.accepted && dup.reason == "already_consumed");
+
+    // Round 2 recycles index=0 with a new generation key.
+    round.finish();
+    round = pickups::Round::begin(2, &catalog).unwrap();
+    // Delayed stale claim carrying round 1's key fails and must NOT consume round 2's item.
+    let stale = round.claim(2, 0, &req_r1);
+    assert!(!stale.accepted && stale.reason == "round_key_mismatch");
+    // Fresh claim in round 2 with recycled index=0 still succeeds once.
+    let req_r2 = parse_req(0, 12, 0, wire::DART_KIND, 2);
+    assert!(round.claim(2, 0, &req_r2).accepted);
+    assert!(!round.claim(2, 0, &req_r2).accepted);
+
+    // DesignLedger property check across 16 recycled generations with identical item_seq=1.
+    let kinds = vec![0u8; 9];
+    let empty = std::collections::BTreeSet::new();
+    let board = crate::item_drop_design::DropBoard {
+        width: 3,
+        height: 3,
+        kinds: &kinds,
+        occupied_items: &empty,
+        active_bombs: &empty,
+        placed_obstacles: &empty,
+    };
+    let mut ledger = crate::item_drop_design::DesignLedger::default();
+    let mut prev_keys = Vec::new();
+    for generation in 1u64..=16 {
+        ledger.begin_round(generation, generation * 10);
+        ledger.record_pickup(0, wire::DART_KIND);
+        let drop = ledger.plan_death_drops(0, (1, 1), &board).remove(0);
+        assert_eq!(drop.key.item_seq, 1);
+        for old_key in &prev_keys {
+            assert_eq!(ledger.claim(*old_key), Err("stale_generation"));
+        }
+        assert!(ledger.claim(drop.key).is_ok());
+        assert_eq!(ledger.claim(drop.key), Err("already_claimed"));
+        prev_keys.push(drop.key);
+    }
+}
+
+#[test]
+fn scanner_and_sensor_enforce_charge_tick_fence_and_round_reset_without_server_effect() {
+    let item_use_sub0 = |slot: u8, kind: u16, tick: u32| {
+        fields(&[
+            (0, Width::U8),
+            (u64::from(slot), Width::U8),
+            (160, Width::U16),
+            (480, Width::U16),
+            (u64::from(tick), Width::U32),
+            (2, Width::U32),
+            (1, Width::U8),
+            (u64::from(kind), Width::U16),
+            (0, Width::U8),
+            (0, Width::U32),
+        ])
+    };
+    let mut case = Case::new(true);
+    {
+        let mut r = case.shared.lock().unwrap();
+        let body = floor_catalog(
+            &[(12, 0, wire::SCANNER_KIND), (12, 1, wire::SENSOR_KIND)],
+            &[],
+        );
+        r.floor_catalog = pickups::Catalog::from_floor(&body).unwrap();
+        r.floor_catalog
+            .validate_stat_policy(r.rules.item_policy)
+            .unwrap();
+        r.bodies.insert(Template::Floor582, body);
+    }
+    let r1 = case.start_and_arm();
+    case.claim(0, 0, 0, wire::SCANNER_KIND, r1, 100);
+    case.claim(0, 1, 1, wire::SENSOR_KIND, r1, 100);
+
+    // Same-tick or older-tick activations are blocked by tick-after-pickup fence.
+    case.players[0]
+        .packet(127, &item_use_sub0(0, wire::SCANNER_KIND, 100))
+        .unwrap();
+    case.players[0]
+        .packet(127, &item_use_sub0(0, wire::SENSOR_KIND, 99))
+        .unwrap();
+    assert_eq!(
+        case.shared
+            .lock()
+            .unwrap()
+            .model
+            .pickups
+            .inventory_count(case.keys[0], wire::SCANNER_KIND),
+        1
+    );
+    assert_eq!(
+        case.shared
+            .lock()
+            .unwrap()
+            .model
+            .pickups
+            .inventory_count(case.keys[0], wire::SENSOR_KIND),
+        6
+    );
+
+    // Valid Scanner (1 charge) and Sensor (6 charges) consume once per use with no invented S->C.
+    case.players[0]
+        .packet(127, &item_use_sub0(0, wire::SCANNER_KIND, 101))
+        .unwrap();
+    case.players[0]
+        .packet(127, &item_use_sub0(0, wire::SCANNER_KIND, 102))
+        .unwrap();
+    for step in 0..6u32 {
+        case.players[0]
+            .packet(127, &item_use_sub0(0, wire::SENSOR_KIND, 200 + step))
+            .unwrap();
+    }
+    case.players[0]
+        .packet(127, &item_use_sub0(0, wire::SENSOR_KIND, 210))
+        .unwrap();
+    for s in &mut case.players {
+        assert!(s.inbox.try_recv().is_err());
+    }
+    assert_eq!(
+        case.shared
+            .lock()
+            .unwrap()
+            .model
+            .pickups
+            .inventory_count(case.keys[0], wire::SCANNER_KIND),
+        0
+    );
+    assert_eq!(
+        case.shared
+            .lock()
+            .unwrap()
+            .model
+            .pickups
+            .inventory_count(case.keys[0], wire::SENSOR_KIND),
+        0
+    );
+    // Round reset clears all charges cleanly.
+    case.shared.lock().unwrap().model.pickups.finish();
+    assert_eq!(
+        case.shared
+            .lock()
+            .unwrap()
+            .model
+            .pickups
+            .inventory_count(case.keys[0], wire::SENSOR_KIND),
+        0
+    );
+}

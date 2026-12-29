@@ -8,6 +8,7 @@ pub mod accounts;
 pub mod admin_ops;
 mod authenticated_peer;
 mod authenticated_room_relay;
+mod battle_clock;
 mod battle_telemetry;
 pub mod binding;
 mod bombs;
@@ -16,6 +17,7 @@ mod characters;
 pub mod choco_chat;
 pub mod custom_map_store;
 mod diagnostic59;
+pub mod equipment_rules;
 pub mod f2_inround_bridge;
 pub mod f2_mode_evaluators;
 pub mod f2_result175_settlement;
@@ -2047,4 +2049,3 @@ async fn serve_until_mode(
     }
     Ok(())
 }
-pub mod equipment_rules;

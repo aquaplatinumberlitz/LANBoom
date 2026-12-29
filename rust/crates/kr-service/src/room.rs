@@ -291,6 +291,8 @@ pub struct Room {
     /// dart cooldown, spring airborne, post-rescue release lock). Kept separate
     /// from existing LANBoom pickup/charge contracts.
     pub(crate) emu_item_timing: bool,
+    /// Bounded server-side sync telemetry (`source=emu_choice`, no invented KR op 149).
+    pub(crate) sync_audit: crate::battle_telemetry::SyncAuditLog,
     /// Members that requested the result return before the delayed native
     /// `return180` batch became due.
     outcome_returns_requested: BTreeSet<Membership>,
@@ -345,6 +347,7 @@ impl Default for Room {
             participants: BTreeMap::new(),
             full_game_fast_timing: false,
             emu_item_timing: false,
+            sync_audit: crate::battle_telemetry::SyncAuditLog::default(),
             outcome_returns_requested: BTreeSet::new(),
         }
     }
@@ -1267,6 +1270,7 @@ impl Room {
             BTreeMap::new()
         };
         self.bombs.begin(round);
+        self.sync_audit.clear();
         if let Some(terrain) = &mut self.terrain {
             terrain.begin(round);
         }

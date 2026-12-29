@@ -146,6 +146,23 @@ impl Session {
         };
         match result {
             Err(reason) => {
+                if let Some(kind) = match reason {
+                    "owner_capacity_reserved" => {
+                        Some(crate::battle_telemetry::SyncAuditKind::BombPoolFull)
+                    }
+                    "round_key_mismatch" | "slot_mismatch" | "action_actor_mismatch" => {
+                        Some(crate::battle_telemetry::SyncAuditKind::BombTokenMismatch)
+                    }
+                    _ => None,
+                } {
+                    next.sync_audit
+                        .record(crate::battle_telemetry::SyncAuditEvent {
+                            kind,
+                            slot: Some(member.slot),
+                            opcode: Some(118),
+                            detail: body.len() as u32,
+                        });
+                }
                 // KR predicts locally before 159. A rejected placement can
                 // otherwise occupy the owner's slot until the round ends.
                 // Never undo an accepted serial on a duplicate or stale request.

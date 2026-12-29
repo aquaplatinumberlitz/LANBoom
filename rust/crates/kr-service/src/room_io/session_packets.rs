@@ -2230,43 +2230,73 @@ impl Session {
                     }
                 } else {
                     let mut pushed = false;
+                    let now = Instant::now();
+                    let actor_locked = {
+                        let timing = &mut next
+                            .members
+                            .get_mut(&self.identity)
+                            .expect("current box actor")
+                            .item_timing;
+                        let _ = timing.poll_spring_landing(now);
+                        next.emu_item_timing && timing.action_locked(now)
+                    };
+                    let mut req_slot_mismatch = false;
                     if let Phase::Armed { round } = next.phase
                         && let Ok(req) = wire::decode_block_move123(body)
-                        && next.terrain.as_mut().is_some_and(|t| {
-                            t.push_box(
-                                round,
-                                (req.from_row, req.from_col),
-                                (req.to_row, req.to_col),
-                            )
-                            .is_ok()
-                        })
                     {
-                        pushed = true;
-                        for peer in Runtime::transport_representatives(next.members.values()) {
-                            let payload = wire::block_move164(
-                                peer.slot,
-                                req.obj_id,
-                                req.from_row,
-                                req.from_col,
-                                req.to_row,
-                                req.to_col,
-                                req.flags,
-                            )?;
-                            effects.push((
-                                peer.key.identity,
-                                Runtime::member_batch(
-                                    peer.key,
-                                    Some(round),
-                                    0,
-                                    vec![(
-                                        "block_move164".into(),
-                                        packet(wire::BLOCK_MOVE_S2C_OPCODE, payload),
-                                    )],
-                                ),
-                            ));
+                        if req.slot != m.slot {
+                            req_slot_mismatch = true;
+                        } else if !next.members[&self.identity].life.blocked_pickup()
+                            && !actor_locked
+                            && next.terrain.as_mut().is_some_and(|t| {
+                                t.push_box_checked(
+                                    round,
+                                    (req.from_row, req.from_col),
+                                    (req.to_row, req.to_col),
+                                    now,
+                                    next.emu_item_timing,
+                                )
+                                .is_ok()
+                            })
+                        {
+                            pushed = true;
+                            for peer in Runtime::transport_representatives(next.members.values()) {
+                                let payload = wire::block_move164(
+                                    peer.slot,
+                                    req.obj_id,
+                                    req.from_row,
+                                    req.from_col,
+                                    req.to_row,
+                                    req.to_col,
+                                    req.flags,
+                                )?;
+                                effects.push((
+                                    peer.key.identity,
+                                    Runtime::member_batch(
+                                        peer.key,
+                                        Some(round),
+                                        0,
+                                        vec![(
+                                            "block_move164".into(),
+                                            packet(wire::BLOCK_MOVE_S2C_OPCODE, payload),
+                                        )],
+                                    ),
+                                ));
+                            }
                         }
                     }
                     if !pushed {
+                        next.sync_audit
+                            .record(crate::battle_telemetry::SyncAuditEvent {
+                                kind: if req_slot_mismatch {
+                                    crate::battle_telemetry::SyncAuditKind::SlotMappingMismatch
+                                } else {
+                                    crate::battle_telemetry::SyncAuditKind::BoxPushRejected
+                                },
+                                slot: Some(m.slot),
+                                opcode: Some(opcode),
+                                detail: body.len() as u32,
+                            });
                         match next.observe_opaque123(m.key) {
                             Ok(()) => {}
                             Err(_) if r.rules.c2_c3.utilities => {
@@ -2948,6 +2978,19 @@ impl Session {
                             effects.push((peer.key.identity, batch));
                         }
                     }
+                    if !decision.accepted {
+                        next.sync_audit
+                            .record(crate::battle_telemetry::SyncAuditEvent {
+                                kind: if decision.reason == "slot_mismatch" {
+                                    crate::battle_telemetry::SyncAuditKind::SlotMappingMismatch
+                                } else {
+                                    crate::battle_telemetry::SyncAuditKind::PickupRejected
+                                },
+                                slot: Some(member.slot),
+                                opcode: Some(opcode),
+                                detail: decision.index,
+                            });
+                    }
                     pickup = Some(decision);
                 }
             }
@@ -2966,29 +3009,47 @@ impl Session {
                     Err(e) => return Err(e),
                 };
                 if let Some(trig) = trig
-                    && trig.slot == m.slot
                     && let Phase::Armed { round } = next.phase
                 {
-                    let result = next.pickups.trigger_cell(round, trig.row, trig.col);
-                    let reply = packet(
-                        168,
-                        wire::trigger_item168(
-                            result,
-                            trig.world_index,
-                            m.slot,
-                            trig.row,
-                            trig.col,
-                        )?,
-                    );
-                    for recipient in next.members.values() {
-                        let mut batch = Runtime::member_batch(
-                            recipient.key,
-                            Some(round),
-                            0,
-                            vec![("trigger-item168".into(), reply.clone())],
+                    if trig.slot != m.slot {
+                        next.sync_audit
+                            .record(crate::battle_telemetry::SyncAuditEvent {
+                                kind: crate::battle_telemetry::SyncAuditKind::SlotMappingMismatch,
+                                slot: Some(m.slot),
+                                opcode: Some(opcode),
+                                detail: u32::from(trig.slot),
+                            });
+                    } else {
+                        let result = next.pickups.trigger_cell(round, trig.row, trig.col);
+                        if result == 0 {
+                            next.sync_audit
+                                .record(crate::battle_telemetry::SyncAuditEvent {
+                                    kind: crate::battle_telemetry::SyncAuditKind::ObstacleMissing,
+                                    slot: Some(m.slot),
+                                    opcode: Some(opcode),
+                                    detail: (u32::from(trig.row) << 8) | u32::from(trig.col),
+                                });
+                        }
+                        let reply = packet(
+                            168,
+                            wire::trigger_item168(
+                                result,
+                                trig.world_index,
+                                m.slot,
+                                trig.row,
+                                trig.col,
+                            )?,
                         );
-                        batch.subject = Some(m.key);
-                        effects.push((recipient.key.identity, batch));
+                        for recipient in next.members.values() {
+                            let mut batch = Runtime::member_batch(
+                                recipient.key,
+                                Some(round),
+                                0,
+                                vec![("trigger-item168".into(), reply.clone())],
+                            );
+                            batch.subject = Some(m.key);
+                            effects.push((recipient.key.identity, batch));
+                        }
                     }
                 }
             }
@@ -3812,6 +3873,17 @@ impl Session {
         }
         for (key, port) in loaded_endpoints {
             r.ports.insert(key, port);
+        }
+        if let Some((_, op, len, _)) = soft_guard_ignored {
+            let slot = r.model.members.get(&self.identity).map(|m| m.slot);
+            r.model
+                .sync_audit
+                .record(crate::battle_telemetry::SyncAuditEvent {
+                    kind: crate::battle_telemetry::SyncAuditKind::UnknownOpcode,
+                    slot,
+                    opcode: Some(op),
+                    detail: len as u32,
+                });
         }
         Ok(Observation {
             start_rejection: None,

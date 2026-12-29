@@ -2049,6 +2049,13 @@ impl State {
                 .finish(&batch)
                 .map_err(|error| room_poll_failure(error, "finish_batch", None))?;
             if batch.outcome_complete.is_some() {
+                if let Some(summary) = session.sync_audit_summary() {
+                    let _ = resources.events.try_send(serde_json::json!({
+                        "event": "native_tls_room_sync_audit_summary",
+                        "stream_id": stream_id,
+                        "summary": summary,
+                    }));
+                }
                 // Input drivers can wait for each recipient's room refresh
                 // instead of treating the result or the return packet as Idle.
                 let _ = resources.events.try_send(serde_json::json!({

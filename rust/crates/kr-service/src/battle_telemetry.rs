@@ -4,20 +4,30 @@
 //!
 //! KR 00967 static binary checks (`kr-full.exe`):
 //! - No EN `op 149` `SyncErrorReport` string exists; [`SyncAuditLog`] captures
-//!   the same diagnostic categories server-side without inventing a KR opcode.
-//! - Both `Wave/Obj_SpitOutLucci` (`0x15a4e65`, sound asset) and
-//!   `.?AVCGOItemBird@@` (`0x180b258`, RTTI class) exist in KR 00967, but their
-//!   wire opcodes remain unconfirmed. [`MapEventDropPlan`] stays design-only and
-//!   unwired from production packet dispatch.
-#![allow(dead_code)]
+//!   the same diagnostic categories server-side (bounded 128-entry ring buffer
+//!   plus exact cumulative `counts_by_kind` totals) without inventing a KR opcode.
+//! - `CGOItemBird` (`.?AVCGOItemBird@@`, RTTI `0x19c544c`, ctor `0x00b8d560`,
+//!   factory `0x00e15ed0`) is invoked from three `S->C` handlers in dispatcher
+//!   `0x00e5d3a0`:
+//!   - `S->C 199` (`0xC7` -> `0x00e72ec0`): `u32, u8, u8 n, n*(u16, u32, u8, u8)`
+//!   - `S->C 355` (`0x163` -> `0x00e73080`): factory flag `1`
+//!   - `S->C 662` (`0x296` -> `0x00e6a5d0`): validates `count in 1..=2`
+//! - `Wave/Obj_SpitOutLucci` (`0x175f060`) maps to sound table `0x19e5354`,
+//!   sound ID `0x94 (148)`, initialized at `0x0041e271`; its triggering packet
+//!   is still unconfirmed.
+//! - [`MapEventDropPlan`] stays design-only and unwired from production packet
+//!   dispatch pending a Wine runtime capture confirming server scheduling and
+//!   `C->S 124` claim semantics for dynamic drops.
 
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 pub(crate) const MAX_AUDIT_EVENTS: usize = 128;
+#[allow(dead_code)]
 pub(crate) const MAX_AIRPLANE_TARGETS: usize = 2;
 
 /// Sync anomaly categories aligned with BnbEmu `SyncErrorReportReq`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[allow(dead_code)]
 pub(crate) enum SyncAuditKind {
     BombPoolFull,
     BombTokenMismatch,
@@ -29,6 +39,21 @@ pub(crate) enum SyncAuditKind {
     UnknownOpcode,
 }
 
+impl SyncAuditKind {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::BombPoolFull => "bomb_pool_full",
+            Self::BombTokenMismatch => "bomb_token_mismatch",
+            Self::BoxPushRejected => "box_push_rejected",
+            Self::PickupRejected => "pickup_rejected",
+            Self::ObstacleMissing => "obstacle_missing",
+            Self::SlotMappingMismatch => "slot_mapping_mismatch",
+            Self::ChainWaveEmitted => "chain_wave_emitted",
+            Self::UnknownOpcode => "unknown_opcode",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct SyncAuditEvent {
     pub kind: SyncAuditKind,
@@ -37,10 +62,12 @@ pub(crate) struct SyncAuditEvent {
     pub detail: u32,
 }
 
-/// Bounded ring buffer keeping the latest `MAX_AUDIT_EVENTS` entries plus total counts.
+/// Bounded ring buffer keeping the latest `MAX_AUDIT_EVENTS` entries plus exact
+/// cumulative per-kind totals that survive ring-buffer eviction.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct SyncAuditLog {
     events: VecDeque<SyncAuditEvent>,
+    counts_by_kind: BTreeMap<SyncAuditKind, u64>,
     total_recorded: u64,
 }
 
@@ -50,24 +77,53 @@ impl SyncAuditLog {
             self.events.pop_front();
         }
         self.events.push_back(event);
+        *self.counts_by_kind.entry(event.kind).or_insert(0) += 1;
         self.total_recorded = self.total_recorded.saturating_add(1);
     }
 
+    #[cfg(test)]
     pub(crate) fn len(&self) -> usize {
         self.events.len()
     }
 
+    #[cfg(test)]
     pub(crate) fn total_recorded(&self) -> u64 {
         self.total_recorded
     }
 
-    pub(crate) fn count_kind(&self, kind: SyncAuditKind) -> usize {
-        self.events.iter().filter(|e| e.kind == kind).count()
+    /// Exact cumulative count for `kind` since the last `clear()`, independent of ring eviction.
+    #[cfg(test)]
+    pub(crate) fn total_for(&self, kind: SyncAuditKind) -> u64 {
+        self.counts_by_kind.get(&kind).copied().unwrap_or(0)
+    }
+
+    /// Reset buffered events and per-kind totals at round start.
+    pub(crate) fn clear(&mut self) {
+        self.events.clear();
+        self.counts_by_kind.clear();
+        self.total_recorded = 0;
+    }
+
+    /// Build a compact JSON summary for round-end telemetry logs (omitted when empty).
+    pub(crate) fn summary_json(&self) -> Option<serde_json::Value> {
+        if self.total_recorded == 0 {
+            return None;
+        }
+        let mut counts = serde_json::Map::with_capacity(self.counts_by_kind.len());
+        for (&kind, &count) in &self.counts_by_kind {
+            counts.insert(kind.as_str().to_string(), serde_json::json!(count));
+        }
+        Some(serde_json::json!({
+            "total": self.total_recorded,
+            "retained": self.events.len(),
+            "counts": counts,
+        }))
     }
 }
 
 /// Generation-fenced identity for a planned map-event drop (`AirplaneDrop` / `LucciTile`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[allow(dead_code)]
 pub(crate) struct EventDropKey {
     pub round: u64,
     pub generation: u64,
@@ -75,6 +131,7 @@ pub(crate) struct EventDropKey {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[allow(dead_code)]
 pub(crate) struct PlannedEventDrop {
     pub key: EventDropKey,
     pub kind: u16,
@@ -84,6 +141,7 @@ pub(crate) struct PlannedEventDrop {
 
 /// Grid occupancy view shared by map-event drop validators.
 #[derive(Clone, Copy, Debug)]
+#[allow(dead_code)]
 pub(crate) struct EventBoard<'a> {
     pub width: u8,
     pub height: u8,
@@ -94,6 +152,7 @@ pub(crate) struct EventBoard<'a> {
 /// Design-only validator for `CGOItemBird` airplane drops (`<= 2` targets per pass)
 /// and `LucciTile` treasure-tile drops (`>= 1` open target cell).
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[allow(dead_code)]
 pub(crate) enum MapEventDropPlan {
     Airplane {
         drops: Vec<PlannedEventDrop>,
@@ -104,6 +163,7 @@ pub(crate) enum MapEventDropPlan {
     },
 }
 
+#[allow(dead_code)]
 impl MapEventDropPlan {
     pub(crate) fn validate_airplane(
         board: EventBoard<'_>,
@@ -163,6 +223,7 @@ impl MapEventDropPlan {
     }
 }
 
+#[allow(dead_code)]
 fn cell_open(board: EventBoard<'_>, row: u8, col: u8) -> bool {
     if row >= board.height || col >= board.width {
         return false;
@@ -178,6 +239,7 @@ mod tests {
     #[test]
     fn sync_audit_log_is_bounded_and_tracks_totals() {
         let mut log = SyncAuditLog::default();
+        assert!(log.summary_json().is_none());
         for i in 0..(MAX_AUDIT_EVENTS + 10) {
             log.record(SyncAuditEvent {
                 kind: if i % 2 == 0 {
@@ -190,12 +252,29 @@ mod tests {
                 detail: i as u32,
             });
         }
+        // Ring buffer caps at 128, while cumulative per-kind totals stay exact.
         assert_eq!(log.len(), MAX_AUDIT_EVENTS);
         assert_eq!(log.total_recorded(), (MAX_AUDIT_EVENTS + 10) as u64);
         assert_eq!(
-            log.count_kind(SyncAuditKind::ChainWaveEmitted),
-            MAX_AUDIT_EVENTS / 2
+            log.total_for(SyncAuditKind::ChainWaveEmitted),
+            ((MAX_AUDIT_EVENTS + 10) / 2) as u64
         );
+        assert_eq!(
+            log.total_for(SyncAuditKind::PickupRejected),
+            ((MAX_AUDIT_EVENTS + 10) / 2) as u64
+        );
+        let summary = log.summary_json().expect("summary");
+        assert_eq!(summary["total"], (MAX_AUDIT_EVENTS + 10) as u64);
+        assert_eq!(summary["retained"], MAX_AUDIT_EVENTS as u64);
+        assert_eq!(
+            summary["counts"]["chain_wave_emitted"],
+            ((MAX_AUDIT_EVENTS + 10) / 2) as u64
+        );
+        log.clear();
+        assert_eq!(log.len(), 0);
+        assert_eq!(log.total_recorded(), 0);
+        assert_eq!(log.total_for(SyncAuditKind::ChainWaveEmitted), 0);
+        assert!(log.summary_json().is_none());
     }
 
     #[test]
