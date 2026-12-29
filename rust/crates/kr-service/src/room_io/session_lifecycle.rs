@@ -879,12 +879,77 @@ impl Session {
                 return Err(err("stale bomb delivery completion"));
             }
             if !runtime.model.bombs.active(ticket) {
-                let cleared = runtime
+                let now = Instant::now();
+                let blast = runtime
                     .model
-                    .commit_blast(ticket.round, ticket.id, Instant::now());
+                    .commit_blast_wave(ticket.round, ticket.id, now);
                 if runtime.rules.c2_c3.utilities {
-                    for (row, col) in cleared {
+                    for (row, col) in blast.cleared {
+                        if let Some(terrain) = &mut runtime.model.terrain {
+                            terrain.mark_box_breaking(
+                                row,
+                                col,
+                                now,
+                                crate::item_timing::DEFAULT_BOX_BREAK_MS,
+                            );
+                        }
                         runtime.model.pickups.reveal(ticket.round, row, col);
+                    }
+                    // Emit immediate S->C 158 for every secondary bomb caught in the
+                    // BFS chain wave (matching BnbEmu `drainChainDetonationQueue`),
+                    // preventing same-row tail bombs from stalling on clients.
+                    let chain_ids: Vec<u16> = blast
+                        .processed
+                        .into_iter()
+                        .filter(|&other| other != ticket.id)
+                        .collect();
+                    let reps: Vec<Membership> =
+                        Runtime::transport_representatives(runtime.model.members.values())
+                            .into_iter()
+                            .map(|m| m.key)
+                            .collect();
+                    let all_keys: Vec<Membership> =
+                        runtime.model.members.values().map(|m| m.key).collect();
+                    for chain_id in chain_ids {
+                        let Some(chain_ticket) = runtime
+                            .model
+                            .bombs
+                            .trigger_chain_detonation(ticket.round, chain_id)
+                        else {
+                            continue;
+                        };
+                        let Ok(body) = bombs::explode158(chain_id) else {
+                            continue;
+                        };
+                        let reply = packet(158, body);
+                        for &peer_key in &reps {
+                            let Some(channel) = runtime.channels.get(&peer_key.identity) else {
+                                continue;
+                            };
+                            let mut due = Runtime::member_batch(
+                                peer_key,
+                                Some(ticket.round),
+                                0,
+                                vec![("bomb158_chain".into(), reply.clone())],
+                            );
+                            due.origin = Some((
+                                runtime.scope.clone(),
+                                peer_key.identity,
+                                channel.connection,
+                            ));
+                            due.guard = Guard::Bomb {
+                                member: peer_key,
+                                ticket: chain_ticket.clone(),
+                            };
+                            due.subject =
+                                (!runtime.model.player_round()).then_some(chain_ticket.owner);
+                            due.bomb_complete = Some((chain_ticket.clone(), peer_key));
+                            due.bomb_partner = all_keys
+                                .iter()
+                                .copied()
+                                .find(|&k| k != peer_key && k.connection == peer_key.connection);
+                            let _ = channel.sender.try_send(due);
+                        }
                     }
                 }
             }

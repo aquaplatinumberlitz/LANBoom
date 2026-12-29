@@ -1521,17 +1521,33 @@ impl Room {
         id: u16,
         now: std::time::Instant,
     ) -> std::collections::BTreeSet<(u8, u8)> {
+        self.commit_blast_wave(round, id, now).cleared
+    }
+    /// Commit a blast and return the full BFS wave (`processed` bomb IDs + `cleared` boxes)
+    /// so full-game mode can immediately broadcast `S->C 158` for chained bombs.
+    pub(crate) fn commit_blast_wave(
+        &mut self,
+        round: u64,
+        id: u16,
+        now: std::time::Instant,
+    ) -> crate::terrain::Blast {
         if self.phase != (Phase::Armed { round }) {
-            return std::collections::BTreeSet::new();
+            return crate::terrain::Blast {
+                processed: Vec::new(),
+                cleared: std::collections::BTreeSet::new(),
+            };
         }
         self.last_blast = Some(now);
         for member in self.members.values_mut() {
             member.life.blast_committed();
         }
         if let Some(terrain) = &mut self.terrain {
-            terrain.blast_committed(round, id).cleared
+            terrain.blast_committed(round, id)
         } else {
-            std::collections::BTreeSet::new()
+            crate::terrain::Blast {
+                processed: Vec::new(),
+                cleared: std::collections::BTreeSet::new(),
+            }
         }
     }
     pub(crate) fn note_shop_return(&mut self, now: std::time::Instant) {

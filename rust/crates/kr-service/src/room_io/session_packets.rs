@@ -2862,6 +2862,13 @@ impl Session {
                     if decision.accepted {
                         if allowed && pickups::is_any_vehicle_kind(request.kind()) {
                             next.pickups.mount_vehicle(member.key, request.kind());
+                            if next.emu_item_timing {
+                                next.members
+                                    .get_mut(&self.identity)
+                                    .expect("current mount actor")
+                                    .item_timing
+                                    .mark_mount(now);
+                            }
                         } else if let Some(amount) = extended {
                             next.pickups.credit(member.key, &request, amount);
                         } else if allowed {
@@ -3139,6 +3146,13 @@ impl Session {
                         } else if let Phase::Armed { round } = next.phase
                             && next.pickups.dismount_vehicle(m.key).is_some()
                         {
+                            if next.emu_item_timing {
+                                next.members
+                                    .get_mut(&self.identity)
+                                    .expect("current dismount actor")
+                                    .item_timing
+                                    .mark_dismount(Instant::now());
+                            }
                             let reply =
                                 packet(170, wire::vehicle_dismount170(m.slot, report.x, report.y)?);
                             for peer in next.members.values().filter(|peer| peer.key != m.key) {

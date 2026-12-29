@@ -91,6 +91,9 @@ pub(crate) struct Terrain {
     /// Cell clearance becomes eligible only after the originating158 has
     /// completed actualwrites to ALL original recipients in this round.
     cleared: BTreeMap<(u8, u8), (u64, u16)>,
+    /// Tracks when destroyed boxes finish their `Broken` animation (`source=emu_choice`,
+    /// `status=candidate`, 210..=450 ms, default 360 ms). Does not alter `cleared`.
+    broken_until: BTreeMap<(u8, u8), std::time::Instant>,
     generation: u64,
 }
 const ALL_RAY_PORTS: u8 = 0b1111;
@@ -298,6 +301,7 @@ impl Config {
             pending: BTreeMap::new(),
             seen: BTreeSet::new(),
             cleared: BTreeMap::new(),
+            broken_until: BTreeMap::new(),
             generation: 0,
         })
     }
@@ -340,6 +344,7 @@ impl Terrain {
             pending: BTreeMap::new(),
             seen: BTreeSet::new(),
             cleared: BTreeMap::new(),
+            broken_until: BTreeMap::new(),
             generation: 0,
         })
     }
@@ -372,11 +377,33 @@ impl Terrain {
         self.pending.clear();
         self.seen.clear();
         self.cleared.clear();
+        self.broken_until.clear();
     }
     pub fn finish(&mut self) {
         self.pending.clear();
         self.cleared.clear();
+        self.broken_until.clear();
         self.generation = 0;
+    }
+    /// Record a destroyed box's `Broken` animation collision window
+    /// (`source=emu_choice`, `status=candidate`, BnbEmu `physics.md`).
+    pub(crate) fn mark_box_breaking(
+        &mut self,
+        row: u8,
+        column: u8,
+        now: std::time::Instant,
+        duration_ms: u64,
+    ) {
+        self.broken_until.insert(
+            (row, column),
+            now + std::time::Duration::from_millis(duration_ms),
+        );
+    }
+    #[allow(dead_code)]
+    pub(crate) fn is_box_breaking(&self, row: u8, column: u8, now: std::time::Instant) -> bool {
+        self.broken_until
+            .get(&(row, column))
+            .is_some_and(|&until| now < until)
     }
     pub fn place(&mut self, bomb: Bomb) -> io::Result<()> {
         if self.generation == 0

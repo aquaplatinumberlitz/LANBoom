@@ -8,6 +8,7 @@ pub mod accounts;
 pub mod admin_ops;
 mod authenticated_peer;
 mod authenticated_room_relay;
+mod battle_telemetry;
 pub mod binding;
 mod bombs;
 pub mod bot_ai;

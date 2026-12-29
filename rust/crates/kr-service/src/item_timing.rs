@@ -12,9 +12,43 @@
 //!   additionally enforced here without changing any KR 00967 opcode or payload.
 use std::time::{Duration, Instant};
 
-/// Flame damage window (`source=emu_choice`, `status=candidate`, BnbEmu `DEFAULT_FLAME_WINDOW_MS`).
+/// Arm flame damage window (`source=emu_choice`, `status=candidate`, BnbEmu `DEFAULT_FLAME_WINDOW_MS`).
 #[allow(dead_code)]
 pub(crate) const FLAME_WINDOW_MS: u64 = 570;
+/// Center flame base duration at power 1 (`source=emu_choice`, `status=candidate`, 9 frames * 30 ms).
+#[allow(dead_code)]
+pub(crate) const CENTER_FLAME_BASE_MS: u64 = 270;
+/// Fallback destroyed-box `Broken` collision duration (`source=emu_choice`, `status=candidate`, 12 frames * 30 ms).
+pub(crate) const DEFAULT_BOX_BREAK_MS: u64 = 360;
+/// `ItemSuperMan` full-stats buff duration (`source=emu_choice`, `status=candidate`, 144 frames * 30 ms).
+#[allow(dead_code)]
+pub(crate) const SUPERMAN_DURATION_MS: u64 = 4_320;
+/// Vehicle mount animation lock (`source=emu_choice`, `status=candidate`, BnbEmu `DEFAULT_MOUNT_LOCK_MS`).
+pub(crate) const MOUNT_LOCK_MS: u64 = 450;
+/// Vehicle dismount animation lock (`source=emu_choice`, `status=candidate`, BnbEmu `DEFAULT_DISMOUNT_LOCK_MS`).
+pub(crate) const DISMOUNT_LOCK_MS: u64 = 1_500;
+/// Slow movement cadence inside a bubble (`source=emu_choice`, `status=candidate`, 1 px / 60 ms).
+#[allow(dead_code)]
+pub(crate) const TRAPPED_MOVE_TICK_MS: u64 = 60;
+/// Minimum bubble touch overlap area (`source=emu_choice`, `status=candidate`, `40x40` boxes -> `400 px^2`).
+#[allow(dead_code)]
+pub(crate) const TOUCH_MIN_OVERLAP_AREA_PX2: i32 = 400;
+
+/// Center flame duration scaling with bomb power (`270 ms` at power 1, `+30 ms` per power, cap `540 ms`).
+/// Matches BnbEmu `docs/client/physics.md` (`FireC01..10`). `source=emu_choice`, `status=candidate`.
+#[allow(dead_code)]
+pub(crate) fn center_flame_ms(power: u8) -> u64 {
+    CENTER_FLAME_BASE_MS + u64::from(power.clamp(1, 10) - 1) * CLIENT_TICK_MS
+}
+
+/// Check if two `40x40` actor boxes meet BnbEmu's `>= 400 px^2` bubble-touch overlap rule.
+/// `source=emu_choice`, `status=candidate` (`CA.exe 0x0054E4EC`).
+#[allow(dead_code)]
+pub(crate) fn is_bubble_touch_overlap(ax: i32, ay: i32, bx: i32, by: i32) -> bool {
+    let ow = (CELL_PX - (ax - bx).abs()).max(0);
+    let oh = (CELL_PX - (ay - by).abs()).max(0);
+    ow * oh >= TOUCH_MIN_OVERLAP_AREA_PX2
+}
 /// Bubble trap auto-pop timeout (`source=emu_choice`, `status=candidate`, BnbEmu `DEFAULT_TRAPPED_TIMEOUT_MS`).
 #[allow(dead_code)]
 pub(crate) const TRAPPED_TIMEOUT_MS: u64 = 7_000;
@@ -100,6 +134,9 @@ pub(crate) struct State {
     landed_cell: Option<(u8, u8)>,
     rescue_invuln_until: Option<Instant>,
     release_lock_until: Option<Instant>,
+    superman_until: Option<Instant>,
+    mount_lock_until: Option<Instant>,
+    dismount_lock_until: Option<Instant>,
 }
 
 impl State {
@@ -251,7 +288,38 @@ impl State {
     /// True when the actor cannot use Dart, Spring, Shield, or place a bomb
     /// (`source=emu_choice`, `status=candidate`).
     pub(crate) fn action_locked(&self, now: Instant) -> bool {
-        self.release_locked(now) || self.spring_airborne(now)
+        self.release_locked(now)
+            || self.spring_airborne(now)
+            || self.mount_locked(now)
+            || self.dismount_locked(now)
+    }
+
+    // ---- Superman & Vehicle locks (`source=emu_choice`, `status=candidate`) ----
+
+    #[allow(dead_code)]
+    pub(crate) fn activate_superman(&mut self, now: Instant) {
+        self.superman_until = Some(now + Duration::from_millis(SUPERMAN_DURATION_MS));
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn superman_active(&self, now: Instant) -> bool {
+        self.superman_until.is_some_and(|until| now < until)
+    }
+
+    pub(crate) fn mark_mount(&mut self, now: Instant) {
+        self.mount_lock_until = Some(now + Duration::from_millis(MOUNT_LOCK_MS));
+    }
+
+    pub(crate) fn mount_locked(&self, now: Instant) -> bool {
+        self.mount_lock_until.is_some_and(|until| now < until)
+    }
+
+    pub(crate) fn mark_dismount(&mut self, now: Instant) {
+        self.dismount_lock_until = Some(now + Duration::from_millis(DISMOUNT_LOCK_MS));
+    }
+
+    pub(crate) fn dismount_locked(&self, now: Instant) -> bool {
+        self.dismount_lock_until.is_some_and(|until| now < until)
     }
 }
 
@@ -374,5 +442,41 @@ mod tests {
         state.reset();
         assert!(!state.rescue_invulnerable(start));
         assert!(!state.release_locked(start));
+    }
+
+    #[test]
+    fn center_flame_bubble_touch_superman_and_vehicle_locks() {
+        assert_eq!(center_flame_ms(1), 270);
+        assert_eq!(center_flame_ms(2), 300);
+        assert_eq!(center_flame_ms(10), 540);
+        assert_eq!(center_flame_ms(15), 540);
+
+        // 40x40 boxes: dx=30, dy=0 -> 10*40=400 (touch); dx=31, dy=0 -> 9*40=360 (no touch).
+        assert!(is_bubble_touch_overlap(0, 0, 30, 0));
+        assert!(!is_bubble_touch_overlap(0, 0, 31, 0));
+        // Diagonal 20,20 -> 20*20=400 (touch); 21,20 -> 19*20=380 (no touch).
+        assert!(is_bubble_touch_overlap(0, 0, 20, 20));
+        assert!(!is_bubble_touch_overlap(0, 0, 21, 20));
+
+        let start = Instant::now();
+        let mut state = State::default();
+        state.activate_superman(start);
+        assert!(state.superman_active(start + Duration::from_millis(4_319)));
+        assert!(!state.superman_active(start + Duration::from_millis(4_320)));
+
+        state.mark_mount(start);
+        assert!(state.mount_locked(start + Duration::from_millis(449)));
+        assert!(state.action_locked(start + Duration::from_millis(449)));
+        assert!(!state.mount_locked(start + Duration::from_millis(450)));
+
+        state.mark_dismount(start);
+        assert!(state.dismount_locked(start + Duration::from_millis(1_499)));
+        assert!(state.action_locked(start + Duration::from_millis(1_499)));
+        assert!(!state.dismount_locked(start + Duration::from_millis(1_500)));
+
+        state.reset();
+        assert!(!state.superman_active(start));
+        assert!(!state.mount_locked(start));
+        assert!(!state.dismount_locked(start));
     }
 }

@@ -9,6 +9,7 @@ pub mod manager;
 mod obstacles;
 pub mod peer;
 pub mod policy;
+pub mod safety;
 pub(crate) mod spawns;
 #[cfg(test)]
 mod tests;

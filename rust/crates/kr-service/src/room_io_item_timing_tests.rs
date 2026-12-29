@@ -800,3 +800,72 @@ fn spring_multi_charge_and_kr_weighted_layout_match_kr_static() {
         );
     }
 }
+
+#[test]
+fn bfs_chain_wave_emits_158_for_chained_bombs_and_invalidates_stale_timers() {
+    let mut case = Case::new(true);
+    let r1 = case.start_and_arm();
+    // Allow Alice to place 2 bombs so A(4,3) -> B(4,4) -> C(4,5) form a 3-bomb chain.
+    case.shared.lock().unwrap().model.bomb_capacity[0] = 2;
+
+    let a = case.players[0]
+        .packet(118, &bomb118(r1, 0, 1, 4, 3, false))
+        .unwrap()
+        .bomb
+        .unwrap();
+    let b = case.players[1]
+        .packet(118, &bomb118(r1, 1, 1, 4, 4, false))
+        .unwrap()
+        .bomb
+        .unwrap();
+    let c = case.players[0]
+        .packet(118, &bomb118(r1, 0, 2, 4, 5, false))
+        .unwrap()
+        .bomb
+        .unwrap();
+    let (id_a, id_b, id_c) = (a.id.unwrap(), b.id.unwrap(), c.id.unwrap());
+
+    // Drain spawn159 and capture each bomb's original 2.6s timer batch.
+    let mut timers = [[None, None, None], [None, None, None]];
+    for (p_idx, s) in case.players.iter_mut().enumerate() {
+        for slot in &mut timers[p_idx] {
+            receive(s, &[159]);
+            *slot = Some(s.inbox.try_recv().unwrap());
+        }
+    }
+
+    // Complete bomb A's 158 delivery on both peers -> triggers BFS chain wave for B and C!
+    let mut due_a0 = timers[0][0].take().unwrap();
+    let mut due_a1 = timers[1][0].take().unwrap();
+    assert!(case.players[0].prepare_delivery(&mut due_a0).unwrap());
+    assert!(case.players[1].prepare_delivery(&mut due_a1).unwrap());
+    case.players[0].finish(&due_a0).unwrap();
+    case.players[1].finish(&due_a1).unwrap();
+
+    // Both peers immediately receive chained S->C 158 for B and C (0 ms).
+    for (p_idx, s) in case.players.iter_mut().enumerate() {
+        let mut chain_ids = Vec::new();
+        while let Ok(mut batch) = s.inbox.try_recv() {
+            assert_eq!(batch.packets[0].1.opcode, 158);
+            let ticket = batch.bomb_complete.as_ref().unwrap().0.clone();
+            chain_ids.push(ticket.id);
+            assert!(s.prepare_delivery(&mut batch).unwrap());
+            s.finish(&batch).unwrap();
+        }
+        chain_ids.sort_unstable();
+        assert_eq!(
+            chain_ids,
+            vec![id_b, id_c],
+            "peer {p_idx} missing chained 158 for B/C"
+        );
+    }
+
+    // Original stale 2.6s timer batches for B and C are now invalid and ignored cleanly.
+    for (p_idx, s) in case.players.iter_mut().enumerate() {
+        for slot in timers[p_idx].iter_mut().skip(1) {
+            let mut stale = slot.take().unwrap();
+            assert!(!s.prepare_delivery(&mut stale).unwrap());
+        }
+    }
+    let _ = id_a;
+}

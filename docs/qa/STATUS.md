@@ -1,5 +1,16 @@
 # Test-Pyramid Audit & Coverage Snapshot · 27/12/2026
 
+### BnbEmu groups A / B / C (`source=emu_choice`, `status=candidate`/`design`) · 30/12/2026
+
+- **Nhóm A (physics & sync):**
+  - **A1 — BFS wave `S->C 158` cho bom chain (`A → B → C`):** thêm `bombs::Ledger::trigger_chain_detonation`, `Room::commit_blast_wave`, và phát ngay `S->C 158` (`0 ms`, gắn đúng `origin`/`guard`/`bomb_complete`) trong `room_io/session_lifecycle.rs::finish()` khi `c2_c3.utilities = true`. Test hồi quy `bfs_chain_wave_emits_158_for_chained_bombs_and_invalidates_stale_timers` xác nhận cả 2 peer nhận đủ `158` cho `B` & `C` và timer `2.6s` cũ bị vô hiệu hóa sạch.
+  - **A2 — Tia tâm vs tay & hộp đang vỡ (`item_timing.rs`, `terrain.rs`):** `center_flame_ms(power)` (`270..=540 ms`, `FireC01..10`) tách khỏi `FLAME_WINDOW_MS (570 ms)`; `broken_until` (`DEFAULT_BOX_BREAK_MS = 360 ms`) được đánh dấu sau `commit_blast_wave` mà không ảnh hưởng `cleared` / `pickups.reveal()`.
+  - **A3 — Timing đá/đẩy bom (`bombs.rs`):** `BOMB_KICK_DELAY_MS = 90`, `BOX_PUSH_HOLD_MS = 180`, `PIN_PILLAR_POINT_BLANK_KICK_MS = 300`.
+  - **A4 — `Superman` & thú cưỡi / bubble touch (`item_timing.rs`, `session_packets.rs`):** `SUPERMAN_DURATION_MS = 4320`, `MOUNT_LOCK_MS = 450`, `DISMOUNT_LOCK_MS = 1500` (đã nối vào `124` mount và `127/sub16` dismount khi `emu_item_timing = true`), `TRAPPED_MOVE_TICK_MS = 60`, `is_bubble_touch_overlap` (`>= 400 px²`).
+- **Nhóm B — Bot AI (`bot_ai/safety.rs`):** thêm 3 lớp kiểu BnbEmu (không phá `brain.rs` cũ): `HazardModel` (1 ms continuous-time, phân biệt tâm/tay & hộp vỡ), `find_safe_escape` (SIPP), `KinematicSafetyShield` (`allow_move`, `allow_place_bomb`), và helper `choose_active_item` / `should_kick_bomb` / `should_push_box`.
+- **Nhóm C — Telemetry & drop map sự kiện (`battle_telemetry.rs`):** rà `kr-full.exe` xác nhận không có chuỗi EN `SyncError` (`op 149`), còn `Wave/Obj_SpitOutLucci` (`0x15a4e65`) và `.?AVCGOItemBird@@` (`0x180b258`) có mặt nhưng chưa xác nhận opcode KR. Đã tạo `SyncAuditLog` (ring buffer 128 mục, không bịa opcode) và `MapEventDropPlan` (`Airplane`, `LucciTile`, `status=design`, tắt mặc định).
+- **Kiểm thử:** `93/93 PASS` (gồm 11/11 test chạy lại sau chỉnh clippy), `cargo clippy --locked -p kr-service --all-targets -- -D warnings` **PASS**, `cargo fmt --all -- --check` **PASS**. Chưa chạy Wine runtime / chưa restart `user-live-20261229-srv9`.
+
 ### Active-item state machine (`source=emu_choice`, `status=candidate`/`design`) · 30/12/2026
 
 Mở rộng trên nền commit `735431e0` (giữ nguyên toàn bộ opcode/payload/charge contract KR 00967 hiện hành, tách cờ `Room::emu_item_timing` theo `c2_c3.utilities` khỏi policy `ReportDerivedF1bRemoteSensor`):

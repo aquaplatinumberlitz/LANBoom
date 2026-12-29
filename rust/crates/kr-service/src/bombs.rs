@@ -19,6 +19,15 @@ pub(crate) const DART_DETONATION_MAX_DELAY_MS: u16 = 500;
 pub(crate) const LAUNCHED_BOMB_ACTIVATION_DELAY_MS: u64 = 600;
 /// Fuse after a moving bomb reaches its landing cell.
 pub(crate) const DEFAULT_LANDING_FUSE_MS: u64 = 2_000;
+/// Bomb kick/tank-shot start queue delay (`source=emu_choice`, `status=candidate`, 3 frames * 30 ms).
+#[allow(dead_code)]
+pub(crate) const BOMB_KICK_DELAY_MS: u64 = 90;
+/// Pushable-box hold threshold before starting a push (`source=emu_choice`, `status=candidate`).
+#[allow(dead_code)]
+pub(crate) const BOX_PUSH_HOLD_MS: u64 = 180;
+/// Point-blank kick against a pin pillar delay (`source=emu_choice`, `status=candidate`).
+#[allow(dead_code)]
+pub(crate) const PIN_PILLAR_POINT_BLANK_KICK_MS: u64 = 300;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Request {
@@ -602,6 +611,22 @@ impl Ledger {
         }
         active.detonated = true;
         Ok(active.ticket.clone())
+    }
+
+    /// Mark a secondary bomb caught in a root blast's BFS wave as detonated
+    /// so the server can immediately emit `S->C 158` for it (matching BnbEmu
+    /// `drainChainDetonationQueue`). Returns `None` if already detonated or if
+    /// its own timer batch has already started sending.
+    pub(crate) fn trigger_chain_detonation(&mut self, round: u64, id: u16) -> Option<Ticket> {
+        if self.generation != Some(round) {
+            return None;
+        }
+        let active = self.active.get_mut(&id)?;
+        if active.detonated || !active.preparing.is_empty() {
+            return None;
+        }
+        active.detonated = true;
+        Some(active.ticket.clone())
     }
 
     /// Returns the ID of an active, non-detonated bomb at `(row, col)` in `round`.
