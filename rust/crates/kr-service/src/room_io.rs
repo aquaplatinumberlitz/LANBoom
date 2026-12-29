@@ -50,6 +50,15 @@ use tokio::sync::mpsc;
 pub struct Config {
     #[serde(default)]
     pub(crate) item_policy: pickups::Policy,
+    /// `kr_compat` preserves the measured KR catalog. `kr_seeded` permutes
+    /// hidden kinds deterministically per round while the server remains the
+    /// authority for the resolved floor.
+    #[serde(default)]
+    pub(crate) item_layout: pickups::ItemLayout,
+    /// Optional operator-controlled base for deterministic seeded layouts.
+    /// The round number and selected-map revision are mixed in at runtime.
+    #[serde(default)]
+    pub(crate) item_seed: u64,
     #[serde(default)]
     pub(crate) life_actions: crate::life_actions::Policy,
     #[serde(default)]
@@ -781,6 +790,8 @@ pub struct Runtime {
     ips: HashMap<u32, u32>,
     ports: HashMap<Membership, u16>,
     floor_catalog: pickups::Catalog,
+    item_layout: pickups::ItemLayout,
+    item_seed: u64,
     rules: RoomRules,
     abort: Option<FourAbort>,
 }
@@ -1210,6 +1221,8 @@ pub fn load(
             .collect(),
         ports: HashMap::new(),
         floor_catalog,
+        item_layout: cfg.item_layout,
+        item_seed: cfg.item_seed,
         rules,
         abort: None,
     })))
@@ -1301,6 +1314,8 @@ pub(crate) fn fork(
         ips: source.ips.clone(),
         ports: HashMap::new(),
         floor_catalog: source.floor_catalog.clone(),
+        item_layout: source.item_layout,
+        item_seed: source.item_seed,
         rules,
         abort: None,
     })))

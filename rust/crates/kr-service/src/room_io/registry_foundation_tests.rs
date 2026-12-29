@@ -30,6 +30,8 @@ pub(crate) fn empty(marker: u8) -> Shared {
         ips: HashMap::new(),
         ports: HashMap::new(),
         floor_catalog: pickups::Catalog::default(),
+        item_layout: pickups::ItemLayout::KrCompat,
+        item_seed: 0,
         rules: RoomRules::default(),
         abort: None,
     }))

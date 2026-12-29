@@ -1327,7 +1327,8 @@ impl Session {
                 if let Some(terrain) = &next.terrain {
                     next.bombs.set_grid(terrain.grid_size());
                 }
-                next.pickups = r.begin_pickups(round, &r.floor_catalog)?;
+                let round_catalog = r.catalog_for_round(round, &r.floor_catalog);
+                next.pickups = r.begin_pickups(round, &round_catalog)?;
                 if let Some(profile) = &r.managed_round {
                     for member in next.members.values() {
                         next.bomb_capacity[usize::from(member.slot)] =
@@ -1477,7 +1478,8 @@ impl Session {
                     }
                 }
                 for peer in Runtime::transport_representatives(next.members.values()) {
-                    let mut start_packets = vec![("floor582".into(), r.round_floor_reply()?)];
+                    let mut start_packets =
+                        vec![("floor582".into(), r.round_floor_reply(&round_catalog)?)];
                     if let Some(hc) = next.hidden_catch.as_ref() {
                         let puzzles_body = wire::hidden_catch::encode_puzzle_list_615(&hc.puzzles)?;
                         start_packets.push((

@@ -828,11 +828,26 @@ impl Runtime {
         }
     }
 
-    pub(super) fn round_floor_reply(&self) -> io::Result<Reply> {
+    pub(super) fn catalog_for_round(
+        &self,
+        round: u64,
+        catalog: &pickups::Catalog,
+    ) -> pickups::Catalog {
+        if !self.item_layout.seeded() {
+            return catalog.clone();
+        }
+        let seed =
+            self.item_seed.wrapping_add(round).rotate_left(17) ^ self.map_revision.rotate_left(31);
+        catalog.seeded_variant(seed)
+    }
+
+    pub(super) fn round_floor_reply(&self, catalog: &pickups::Catalog) -> io::Result<Reply> {
         if self.model.waiting.no_items {
             Ok(packet(582, wire::empty_floor582()?))
-        } else {
+        } else if !self.item_layout.seeded() {
             Ok(self.reply(Template::Floor582, None))
+        } else {
+            Ok(packet(582, catalog.to_floor_body()?))
         }
     }
 

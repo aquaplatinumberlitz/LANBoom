@@ -78,6 +78,17 @@ Client nguồn giữ ở `/home/admin/boom/clients/kr-00967`; không sửa hoặ
 đã unpack ở repo RE cũ chỉ là đầu vào tham chiếu; mỗi phép thử dùng bản copy riêng trong `local/`.
 Nguồn/commit và giới hạn bằng chứng: [REFERENCES](REFERENCES.md).
 
+## Phân phối item theo trận
+
+`fixed_room.item_layout` mặc định là `kr_compat`, giữ nguyên ma trận item đã pin trong floor582 để
+đối chiếu runtime KR. Phòng thường có thể chọn `kr_seeded` và đặt `fixed_room.item_seed` (số nguyên
+ổn định). Khi bắt đầu mỗi round, server trộn deterministic chỉ các `hidden` item kind bằng seed kết hợp
+round và map revision; vị trí ô, index, item fixed và histogram số lượng từng kind vẫn giữ nguyên. Server
+mã hóa lại floor582 gửi cho client và dùng cùng catalog để kiểm tra claim, nên client không quyết định item.
+
+Đây là biến thể an toàn dựa trên catalog đã có, chưa phải weighted pool native KR/BnbEmu. Khi có bằng chứng
+pool và trọng số gốc, có thể thay phép trộn bằng weighted draw mà không đổi contract authority.
+
 ## Quản trị GM tích hợp (S1 Web Admin & lệnh `/gm`)
 
 - **Web Admin cục bộ (`127.0.0.1:<port>/admin`):** Khi `BoomServer` đang chạy, bấm nút **Quản trị GM** trên Windows hoặc chạy `boom-server admin-url` trên Linux để lấy URL `http://127.0.0.1:<port>/admin#token=<64hex>`. Trên VPS hoặc Docker, đặt tùy chọn `BOOM_ADMIN_PORT=<port>` nếu cần cổng cố định và chuyển tiếp cổng loopback qua SSH trước khi mở trình duyệt trên máy quản trị:

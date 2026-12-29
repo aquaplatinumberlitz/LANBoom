@@ -175,6 +175,8 @@ impl Case {
             ips: HashMap::new(),
             ports: HashMap::new(),
             floor_catalog: pickups::Catalog::default(),
+            item_layout: pickups::ItemLayout::KrCompat,
+            item_seed: 0,
             rules: RoomRules::default(),
             abort: None,
         }));
@@ -450,6 +452,8 @@ fn two_local_players_sharing_connection_receive_one_chat_copy_from_primary_owner
             ips: HashMap::new(),
             ports: HashMap::new(),
             floor_catalog: pickups::Catalog::default(),
+            item_layout: pickups::ItemLayout::KrCompat,
+            item_seed: 0,
             rules: RoomRules::default(),
             abort: None,
         }));

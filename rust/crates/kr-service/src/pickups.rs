@@ -16,6 +16,22 @@ use std::{
     io,
 };
 
+/// Server-owned item layout policy. `KrCompat` preserves the measured floor
+/// catalog; `KrSeeded` deterministically permutes only hidden item kinds.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ItemLayout {
+    #[default]
+    KrCompat,
+    KrSeeded,
+}
+
+impl ItemLayout {
+    pub(crate) fn seeded(self) -> bool {
+        matches!(self, Self::KrSeeded)
+    }
+}
+
 /// Explicit report-derived basic-item policy for owned player rounds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -214,6 +230,47 @@ impl Default for Catalog {
     }
 }
 impl Catalog {
+    /// Build a deterministic per-round variant without changing fixed cells,
+    /// hidden coordinates, indices, or the item histogram. This is deliberately
+    /// narrower than a weighted BnbEmu draw until the original KR pool weights
+    /// are measured.
+    pub(crate) fn seeded_variant(&self, seed: u64) -> Self {
+        let mut variant = self.clone();
+        let mut kinds: Vec<u16> = variant.hidden.values().map(|item| item.kind).collect();
+        let mut state = seed;
+        for index in (1..kinds.len()).rev() {
+            state = splitmix64(state);
+            let swap = (state as usize) % (index + 1);
+            kinds.swap(index, swap);
+        }
+        for (item, kind) in variant.hidden.values_mut().zip(kinds) {
+            item.kind = kind;
+        }
+        variant
+    }
+
+    /// Encode the catalog back to the measured floor582 envelope so the client
+    /// renders the same server-authoritative kinds used for claims.
+    pub(crate) fn to_floor_body(&self) -> io::Result<Vec<u8>> {
+        let mut inner = Vec::new();
+        for items in [&self.floor, &self.hidden] {
+            let count = u16::try_from(items.len())
+                .map_err(|_| io::Error::other("floor catalog item count overflow"))?;
+            inner.extend_from_slice(&count.to_le_bytes());
+            for item in items.values() {
+                inner.extend_from_slice(&item.index.to_le_bytes());
+                inner.extend([item.row, item.column]);
+                inner.extend_from_slice(&u32::from(item.kind).to_le_bytes());
+            }
+        }
+        inner.extend_from_slice(&0u16.to_le_bytes());
+        let stream = kr_wire::kr00967::custom_map::encode_smart_stream_18_raw(&inner)?;
+        let mut body =
+            kr_wire::write_uint(stream.len() as u64, Width::U32).map_err(io::Error::other)?;
+        body.extend(kr_wire::kr00967::encode_bytes(&stream)?);
+        Ok(body)
+    }
+
     /// Reject floor kinds that require an opt-in policy before serving them.
     pub(crate) fn validate_stat_policy(&self, policy: Policy) -> io::Result<()> {
         if !policy.allows(5)
@@ -459,6 +516,13 @@ impl Catalog {
         }
         Ok(result)
     }
+}
+
+fn splitmix64(state: u64) -> u64 {
+    let mut z = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    z ^ (z >> 31)
 }
 #[derive(Clone, Debug)]
 pub(crate) struct Request {
@@ -932,6 +996,52 @@ pub(crate) mod tests {
                 },
             )]),
         }
+    }
+
+    #[test]
+    fn seeded_layout_is_deterministic_and_preserves_hidden_shape_and_histogram() {
+        let mut source = catalog();
+        source.hidden = [
+            (27, (2, 3, 0)),
+            (28, (3, 4, 1)),
+            (29, (5, 6, 2)),
+            (30, (7, 8, 0)),
+        ]
+        .into_iter()
+        .map(|(index, (row, column, kind))| {
+            (
+                index,
+                Item {
+                    index,
+                    row,
+                    column,
+                    kind,
+                },
+            )
+        })
+        .collect();
+        let first = source.seeded_variant(7);
+        assert_eq!(first, source.seeded_variant(7));
+        assert_ne!(first, source.seeded_variant(8));
+        let histogram = |catalog: &Catalog| {
+            catalog
+                .hidden
+                .values()
+                .fold(BTreeMap::new(), |mut counts, item| {
+                    *counts.entry(item.kind).or_insert(0usize) += 1;
+                    counts
+                })
+        };
+        assert_eq!(histogram(&source), histogram(&first));
+        for (index, item) in &source.hidden {
+            let resolved = &first.hidden[index];
+            assert_eq!(
+                (item.index, item.row, item.column),
+                (resolved.index, resolved.row, resolved.column)
+            );
+        }
+        let encoded = first.to_floor_body().unwrap();
+        assert_eq!(Catalog::from_floor(&encoded).unwrap(), first);
     }
     fn request() -> Request {
         Request {

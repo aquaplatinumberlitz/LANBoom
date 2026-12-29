@@ -109,6 +109,8 @@ fn case(count: usize) -> Case {
         ips: HashMap::new(),
         ports: HashMap::new(),
         floor_catalog: catalog,
+        item_layout: pickups::ItemLayout::KrCompat,
+        item_seed: 0,
         rules,
         abort: None,
     }));

@@ -71,6 +71,8 @@ fn runtime() -> (Shared, Vec<Session>, [Membership; 4], u64) {
         ips: HashMap::new(),
         ports: HashMap::new(),
         floor_catalog: pickups::Catalog::default(),
+        item_layout: pickups::ItemLayout::KrCompat,
+        item_seed: 0,
         rules: RoomRules {
             bomb: rules::BombPolicy::OwnerReports,
             life: rules::LifePolicy::TeamReports,

@@ -189,6 +189,8 @@ fn outcome_queue_failure_is_atomic_and_old_refresh_cannot_open_new_round() {
         ips: HashMap::new(),
         ports: HashMap::new(),
         floor_catalog: pickups::Catalog::default(),
+        item_layout: pickups::ItemLayout::KrCompat,
+        item_seed: 0,
         rules: RoomRules::default(),
         abort: None,
     }));
@@ -333,6 +335,8 @@ fn recipient_queue_failure_publishes_neither_membership_nor_partial_batch() {
         ips: HashMap::new(),
         ports: HashMap::new(),
         floor_catalog: pickups::Catalog::default(),
+        item_layout: pickups::ItemLayout::KrCompat,
+        item_seed: 0,
         rules: RoomRules::default(),
         abort: None,
     };

@@ -408,7 +408,8 @@ impl Runtime {
             terrain.begin(host_round);
             next.bombs.set_grid(terrain.grid_size());
         }
-        next.pickups = self.begin_pickups(host_round, &map.floor)?;
+        let round_catalog = self.catalog_for_round(host_round, &map.floor);
+        next.pickups = self.begin_pickups(host_round, &round_catalog)?;
         let host_slot = next
             .host
             .and_then(|host| next.members.get(&host))
@@ -416,8 +417,10 @@ impl Runtime {
             .slot;
         let floor = if next.waiting.no_items {
             wire::empty_floor582()?
-        } else {
+        } else if !self.item_layout.seeded() {
             map.bodies[&Template::Floor582].clone()
+        } else {
+            round_catalog.to_floor_body()?
         };
         let mut stage_pre = vec![("stage-floor582".into(), packet(582, floor))];
         let mut stage_play = Vec::new();
