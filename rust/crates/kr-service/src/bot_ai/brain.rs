@@ -1604,7 +1604,10 @@ impl BotBrain {
         round_key: u32,
         bot_profile_id: u32,
     ) -> Option<[u8; UDP_MOVE_FRAME_LEN]> {
-        if self.life == BotLifeState::Dead {
+        if matches!(self.life, BotLifeState::Dead | BotLifeState::Trapped { .. }) {
+            // While trapped in a bubble, never emit idle/walk UDP frames (0x0c..0x17);
+            // they clobber CA.exe's Bomb/Bubble lock-in animation on peers.
+            self.last_move_step_ms = Some(now_ms);
             return None;
         }
         if now_ms > 0 && now_ms < self.start_freeze_until_ms {

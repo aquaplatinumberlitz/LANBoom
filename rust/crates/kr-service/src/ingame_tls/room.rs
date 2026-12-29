@@ -1821,8 +1821,9 @@ impl State {
                         let exp_u64 = super::display_exp_u64(raw_exp, unlock_all);
                         let new_permille =
                             u16::try_from(policy.exp_permille_for(exp_u64).min(999)).unwrap_or(999);
-                        let old_permille =
-                            before.map_or(0, |exp| policy.exp_permille_for(exp) as u16);
+                        let old_permille = before.map_or(0, |exp| {
+                            policy.exp_permille_for(super::display_exp_u64(exp, unlock_all)) as u16
+                        });
                         updates.push((
                             slot,
                             kr_wire::kr00967::RowProgression175 {

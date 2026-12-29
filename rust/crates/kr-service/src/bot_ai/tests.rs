@@ -2247,6 +2247,15 @@ fn round_start_freeze_and_trap_pop_grace_window() {
         hit.iter()
             .any(|a| matches!(a, BotAction::SendTrap17 { .. }))
     );
+    // While trapped, bot must NOT emit idle/walk UDP frames that clobber the bubble animation.
+    assert!(
+        bot.step_udp_movement(ROUND_START_FREEZE_MS + 10, 1, 1)
+            .is_none()
+    );
+    assert!(
+        bot.step_udp_movement(ROUND_START_FREEZE_MS + 820, 1, 1)
+            .is_none()
+    );
     // Must stay inside bubble animation for MIN_TRAP_BEFORE_ENEMY_POP_MS before enemy pop!
     assert!(
         !bot.poll_actions(ROUND_START_FREEZE_MS + MIN_TRAP_BEFORE_ENEMY_POP_MS - 1)
