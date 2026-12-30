@@ -2306,6 +2306,39 @@ fn bubble_contact_accepts_native_body_overlap_across_tile_boundary() {
 }
 
 #[test]
+fn authoritative_sub17_traps_bot_so_enemy_contact_pops_it() {
+    let mut world = BrainWorld::new(7, 7);
+    let (bx, by) = tile_center_pixels(3, 3);
+    world.peers.insert(
+        1,
+        PeerStatus {
+            slot: 1,
+            team: 1,
+            pixel_x: bx + 21,
+            pixel_y: by,
+            row: 3,
+            col: 4,
+            prev_tile: Some((3, 3)),
+            life: PeerLifeState::Alive,
+            last_seen_ms: 0,
+        },
+    );
+    let mut bot = BotBrain::new(0, 0, BotDifficulty::Easy, 3, 3, world, 11);
+
+    // This is the path taken when a human's blast traps the bot: the server
+    // sends 170/sub17 to the bot, without a local 158 simulation being needed.
+    bot.on_peer_life170(17, 0, Some(bx as u16), Some(by as u16), 1000);
+    assert!(matches!(bot.life, BotLifeState::Trapped { .. }));
+
+    let actions = bot.poll_actions(1000 + MIN_TRAP_BEFORE_ENEMY_POP_MS);
+    assert!(
+        actions
+            .iter()
+            .any(|a| matches!(a, BotAction::SendDeath19 { .. }))
+    );
+}
+
+#[test]
 fn bot_death_drops_roll_60_percent_skip_lucci_blocked_cells_and_monster_mode() {
     let mut world = BrainWorld::new(5, 5);
     // Block every cell except (0,0) (bot death cell), (0,1) (item), (0,2) (bomb),

@@ -886,6 +886,23 @@ impl BotBrain {
         {
             return None;
         }
+        self.enter_trapped(now_ms);
+        Some(BotAction::SendTrap17 {
+            pixel_x: self.pixel_x.max(0) as u16,
+            pixel_y: self.pixel_y.max(0) as u16,
+        })
+    }
+
+    /// Enter the local bubble state from an authoritative `S->C 170/sub17`.
+    ///
+    /// A bot can be trapped by a human player's blast, so it is not sufficient
+    /// to infer this state only from the bot's own `S->C 158` blast simulation.
+    /// Keep the same reaction/expiry timing as locally detected flame damage,
+    /// but do not emit a second `C->S 127/sub17` for the already accepted report.
+    fn enter_trapped(&mut self, now_ms: u64) {
+        if matches!(self.life, BotLifeState::Trapped { .. }) {
+            return;
+        }
         let (min_d, max_d) = self.difficulty.profile().needle_delay_range_ms;
         let span = (max_d.saturating_sub(min_d)).max(1);
         let needle_delay = min_d + (self.next_rand() % span);
@@ -896,10 +913,6 @@ impl BotBrain {
         };
         self.target_tile = None;
         self.moving = false;
-        Some(BotAction::SendTrap17 {
-            pixel_x: self.pixel_x.max(0) as u16,
-            pixel_y: self.pixel_y.max(0) as u16,
-        })
     }
 
     /// Handle `S->C 158` bomb detonation: update soft-boxes, reveal hidden items,
@@ -1183,6 +1196,24 @@ impl BotBrain {
         now_ms: u64,
     ) {
         if slot == self.slot {
+            // `sub17` is the authoritative server notification that this bot
+            // is inside a water bubble. This commonly arrives when a human
+            // player caused the blast; without recording it, the bot remains
+            // `Alive` and can never pop on an enemy body contact.
+            if subtype == 17 {
+                if let (Some(px), Some(py)) = (x, y) {
+                    self.pixel_x = px as i16;
+                    self.pixel_y = py as i16;
+                    (self.row, self.col) = pixels_to_tile(
+                        self.pixel_x,
+                        self.pixel_y,
+                        self.world.width,
+                        self.world.height,
+                    );
+                }
+                self.enter_trapped(now_ms);
+                return;
+            }
             match subtype {
                 1 | 18 | 21 => {
                     if subtype == 1 {
