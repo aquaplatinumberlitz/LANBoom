@@ -16,7 +16,7 @@
     - `151108` (`Đập ma thuật`, `Icon/ItemHammer14`)
     - `151109` (`Đập ma thuật nâng cao`, `Icon/ItemHammer15`)
     - `150443` (`Búa đập trứng`, `ItemHammer11`)
-  - `C→S 572` (`0x129aa58`): đổi viên ngọc (`egg_id >= 2000` xoay `mmarble_seq` độc lập với `egg_seq`).
+  - `C→S 572` (`0x129aa58`): thông báo đổi/dùng hết viên ngọc (`egg_id >= 2000` xoay `mmarble_seq` độc lập với `egg_seq`, không trả `292/293` để giữ nguyên quà trúng và loại búa đang chọn).
   - `C→S 568` (`0x1299442`): đập ngọc nguyên tử SQLite → `S→C 290` với bảng quà riêng cho `MMarble`.
 
 ## 3. Hũ Ngọc (`MarbleCoin` — `CBbokkiDlg` tại `0xc01b70..0xc16510`)

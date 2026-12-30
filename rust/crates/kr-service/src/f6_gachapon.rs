@@ -3,7 +3,7 @@
 //! Supports `KR 00967` opcodes verified in `docs/f6/re-gachapon-protocol.md`:
 //! - `C->S 569` (`0x239`): `CBasketDlg` open / request egg basket list -> `S->C 292` + `S->C 293`
 //! - `C->S 568` (`0x238`): `CBasketDlg` whack egg -> atomic SQLite hammer deduction & reward grant -> `S->C 290`
-//! - `C->S 572` (`0x23c`): `CBasketDlg` throw away current egg -> fresh `S->C 292`
+//! - `C->S 572` (`0x23c`): `CBasketDlg` throw away / consume egg set -> rotate server `egg_seq`, no reply (avoids wiping reveal & resetting hammer)
 //! - `C->S 564` (`0x234`): close gachapon dialog -> clean no-op
 //! - `C->S 562` (`0x232`): `CBingBingDlg` spin (shared engine; client-side gated by `0x4960a0`)
 //! - `C->S 563` (`0x233`): `CBigLuckBoxDlg` open (shared engine)
@@ -1093,21 +1093,20 @@ impl F6GachaponEngine {
             }
             572 => {
                 let req = BasketThrowAwayRequest572::decode(body)?;
-                let english = self.english;
                 let state = self.state_mut(player_id);
                 let is_mmarble = req.egg_id >= 2000 || state.last_basket_type == 1;
-                let entries = if is_mmarble {
+                if is_mmarble {
                     state.mmarble_seq = state.mmarble_seq.saturating_add(1);
-                    Self::mmarble_entries(state.mmarble_seq, english)
                 } else {
                     state.egg_seq = state.egg_seq.saturating_add(1);
-                    Self::basket_entries(state.egg_seq, english)
-                };
-                let counts = Self::basket_display_counts(&entries);
-                Ok(vec![
-                    C4Delivery::packet(player_id, 292, encode_basket_list_292(&entries)?),
-                    C4Delivery::packet(player_id, 293, encode_basket_display_293(&counts)?),
-                ])
+                }
+                // Verified in `CA.exe`: `CBasketDlg::0x12965fa` (`S->C 290` ok handler) and
+                // `0x1298e3b` (`TRỨNG MỚI` button, which locally calls `0x12987b0` keeping
+                // the selected hammer `[0x4d4]`) BOTH emit `C->S 572` as a fire-and-forget
+                // accounting notice. Replying immediately with `S->C 292`/`293` triggers
+                // `0x1294e20`, which wipes the cracked egg reward reveal AND switches the
+                // selected hammer back to the highest-quantity hammer in the bag.
+                Ok(Vec::new())
             }
             568 => {
                 let req = BasketWhackRequest568::decode(body)?;
@@ -1742,9 +1741,17 @@ mod tests {
         let out2 = engine
             .dispatch(&mut store, pid, 572, &req572, 1_700_000_015)
             .unwrap();
-        assert_eq!(out2.len(), 2);
-        assert_eq!(out2[0].opcode, 292);
-        assert_ne!(out[0].body, out2[0].body, "throw-away rotates egg ids");
+        assert!(
+            out2.is_empty(),
+            "C->S 572 must not push 292/293 (would wipe reward reveal and reset selected hammer)"
+        );
+        // Reopening (C->S 569) serves freshly rotated egg IDs.
+        let out3 = engine
+            .dispatch(&mut store, pid, 569, &req569, 1_700_000_016)
+            .unwrap();
+        assert_eq!(out3.len(), 2);
+        assert_eq!(out3[0].opcode, 292);
+        assert_ne!(out[0].body, out3[0].body, "throw-away rotates egg ids");
         let _ = std::fs::remove_dir_all(db.parent().unwrap());
     }
 

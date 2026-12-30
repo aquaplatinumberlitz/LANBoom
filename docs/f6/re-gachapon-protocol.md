@@ -29,7 +29,7 @@ Tất cả các hộp thoại quay thưởng/đập trứng/mở rương trong `
 | **569** | `0x239` | `CBasketDlg` (`0x129491a`) | `u8 basket_type` (`0` = thường, `1` = sự kiện) | Xin danh sách giỏ trứng khi mở bảng → `S→C 292` |
 | **570** | `0x23a` | `CBasketDlg` (`0x12949a1`) | `u8 slot_mode` (`0` = thường, `1` = sự kiện) | Xin số lượng trứng tồn kho theo `egg_id` → `S→C 293` |
 | **571** | `0x23b` | `GlobalUI/BtBasket` & `Shop/S_BtLuckyBasket` (`0x1076adb`) | `u8 mode` (`0` = thường, `1` = sự kiện) | Yêu cầu mở hộp thoại Đập trứng → Server trả `S→C 294` |
-| **572** | `0x23c` | `CBasketDlg` (`0x129aa58`) | `u32 egg_id`, `u8 slot_mode` | Bỏ trứng hiện tại / lấy trứng mới |
+| **572** | `0x23c` | `CBasketDlg` (`0x129aa58`, gọi tự động từ `0x12965fa` khi nhận `S→C 290` và từ nút `TRỨNG MỚI` `0x1298e3b`) | `u32 egg_id`, `u8 slot_mode` | Thông báo bỏ/dùng hết khay trứng hiện tại (server xoay `egg_seq` và **không** trả `S→C 292/293`, tránh gọi `0x1294e20` xóa mất quà trúng và tự nhảy sang loại búa nhiều nhất) |
 | **591** | `0x24f` | `MarbleCoin` (`0xc096c2`) | `u8 tab`, `u8 mode` | Mở/tráo Hũ Ngọc |
 | **592** | `0x250` | `MarbleCoin` (`0xc098d4`, `0xc09a6b`) | `u8 tab`, ... | Đập Bi Ngọc |
 
