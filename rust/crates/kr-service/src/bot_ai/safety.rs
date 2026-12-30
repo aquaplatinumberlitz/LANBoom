@@ -147,6 +147,29 @@ impl HazardModel {
         }
     }
 
+    /// Project a precomputed blast footprint (respecting `ray_barriers` / `ray_ports`
+    /// and chain-relaxed `detonate_at_ms`) using center-vs-arm flame durations.
+    pub fn add_bomb_blast_cells(
+        &mut self,
+        origin: Cell,
+        cells: &[Cell],
+        power: u8,
+        detonate_at_ms: u64,
+    ) {
+        let center_end = detonate_at_ms.saturating_add(center_flame_ms(power));
+        let arm_end = detonate_at_ms.saturating_add(FLAME_WINDOW_MS);
+        for &cell in cells {
+            let end_ms = if cell == origin { center_end } else { arm_end };
+            self.add_hazard(
+                cell,
+                HazardInterval {
+                    start_ms: detonate_at_ms,
+                    end_ms,
+                },
+            );
+        }
+    }
+
     pub fn is_safe_at(&self, cell: Cell, t_ms: u64) -> bool {
         if self.is_blocked(cell, t_ms) {
             return false;
@@ -297,6 +320,18 @@ impl KinematicSafetyShield {
         simulated.add_bomb_blast(origin, power, detonate);
         let horizon = detonate.saturating_add(FLAME_WINDOW_MS + step_ms);
         find_safe_escape(&simulated, origin, now_ms, step_ms, horizon).is_some()
+    }
+
+    /// Rejects placing a bomb when `simulated` already contains the candidate bomb's
+    /// chain-relaxed blast intervals and `ray_barriers` / `ray_ports` footprint.
+    pub fn allow_escape_on_model(
+        simulated: &HazardModel,
+        origin: Cell,
+        now_ms: u64,
+        step_ms: u64,
+        horizon_ms: u64,
+    ) -> bool {
+        find_safe_escape(simulated, origin, now_ms, step_ms, horizon_ms).is_some()
     }
 }
 

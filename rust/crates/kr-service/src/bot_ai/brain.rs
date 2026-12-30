@@ -34,6 +34,9 @@ type BombRayEntry = (Vec<Tile>, Vec<usize>);
 type BfsQueueEntry = (Tile, u32, Option<Tile>);
 type ReachableTiles = BTreeMap<Tile, (u32, Option<Tile>)>;
 type TacticalGoal = (i32, Tile, Option<Tile>);
+type BombRayEta = (Tile, Vec<Tile>, u8, u64);
+type EscapeChoice = (Tile, Tile, usize);
+type ScoredEscape = (i32, Tile, Tile, usize);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Facing {
@@ -425,6 +428,27 @@ impl BrainWorld {
     ) -> Vec<Option<u64>> {
         let len = usize::from(self.width) * usize::from(self.height);
         let mut danger = vec![None; len];
+        for (_origin, cells, _power, eta) in
+            self.compute_bomb_rays_and_etas(now_ms, extra_bomb, None, chain_aware)
+        {
+            for (r, c) in cells {
+                let idx = self.idx(r, c);
+                danger[idx] = Some(danger[idx].map_or(eta, |cur: u64| cur.min(eta)));
+            }
+        }
+        danger
+    }
+
+    /// Compute `(origin, affected_cells, power, relative_eta_ms)` for every active bomb plus
+    /// optional `pending_bomb` (un-echoed own `PlaceBomb118`) and hypothetical `extra_bomb`,
+    /// respecting `ray_barriers` / `ray_ports` and optional chain-detonation relaxation.
+    pub(super) fn compute_bomb_rays_and_etas(
+        &self,
+        now_ms: u64,
+        extra_bomb: Option<(u8, u8, u8, u64)>,
+        pending_bomb: Option<(u8, u8, u8, u64)>,
+        chain_aware: bool,
+    ) -> Vec<BombRayEta> {
         let mut sim_bombs: Vec<(u8, u8, u8, u64)> = self
             .bombs
             .values()
@@ -437,11 +461,18 @@ impl BrainWorld {
                 )
             })
             .collect();
-        if let Some((r, c, p, fuse_ms)) = extra_bomb {
+        if let Some((r, c, p, fuse_ms)) = pending_bomb
+            && !sim_bombs.iter().any(|&(br, bc, _, _)| br == r && bc == c)
+        {
+            sim_bombs.push((r, c, p, fuse_ms));
+        }
+        if let Some((r, c, p, fuse_ms)) = extra_bomb
+            && !sim_bombs.iter().any(|&(br, bc, _, _)| br == r && bc == c)
+        {
             sim_bombs.push((r, c, p, fuse_ms));
         }
         if sim_bombs.is_empty() {
-            return danger;
+            return Vec::new();
         }
 
         // Precompute each simulated bomb's ray cells (stopping at solid walls, soft boxes,
@@ -521,14 +552,12 @@ impl BrainWorld {
             }
         }
 
-        for (i, (cells, _)) in rays.iter().enumerate() {
-            let eta = etas[i];
-            for &(r, c) in cells {
-                let idx = self.idx(r, c);
-                danger[idx] = Some(danger[idx].map_or(eta, |cur: u64| cur.min(eta)));
-            }
-        }
-        danger
+        sim_bombs
+            .into_iter()
+            .zip(rays)
+            .zip(etas)
+            .map(|(((r, c, p, _), (cells, _)), eta)| ((r, c), cells, p, eta))
+            .collect()
     }
 }
 
@@ -636,6 +665,9 @@ pub struct BotBrain {
     pub death_drop_enabled: bool,
     eaten_items: Vec<(u32, u16)>,
     active_flames: BTreeMap<Tile, u64>,
+    /// Un-echoed own `PlaceBomb118`: `(row, col, power, placed_at_ms, expires_at_ms)`.
+    /// Cleared on matching `S->C 159`, explosion, or TTL expiry (`700ms`).
+    pending_own_bomb: Option<(u8, u8, u8, u64, u64)>,
     last_decision_ms: Option<u64>,
     last_move_step_ms: Option<u64>,
     last_udp_emit_ms: Option<u64>,
@@ -682,6 +714,7 @@ impl BotBrain {
             death_drop_enabled: true,
             eaten_items: Vec::new(),
             active_flames: BTreeMap::new(),
+            pending_own_bomb: None,
             last_decision_ms: None,
             last_move_step_ms: None,
             last_udp_emit_ms: None,
@@ -750,6 +783,45 @@ impl BotBrain {
             .count()
     }
 
+    fn active_pending_bomb(&self, now_ms: u64) -> Option<(u8, u8, u8, u64)> {
+        let (r, c, p, placed_ms, expires_ms) = self.pending_own_bomb?;
+        if now_ms >= expires_ms || self.world.has_bomb_at(r, c) {
+            return None;
+        }
+        let detonate_ms = placed_ms.saturating_add(DEFAULT_BOMB_FUSE_MS);
+        Some((r, c, p, detonate_ms.saturating_sub(now_ms)))
+    }
+
+    pub(super) fn active_own_bombs_at(&self, now_ms: u64) -> usize {
+        self.active_own_bombs() + usize::from(self.active_pending_bomb(now_ms).is_some())
+    }
+
+    fn has_bomb_or_pending_at(&self, now_ms: u64, row: u8, col: u8) -> bool {
+        self.world.has_bomb_at(row, col)
+            || self
+                .active_pending_bomb(now_ms)
+                .is_some_and(|(pr, pc, _, _)| pr == row && pc == col)
+    }
+
+    fn pixel_offset_ms(&self) -> u64 {
+        let (cx, cy) = tile_center_pixels(self.row, self.col);
+        let dist_px = (i32::from(self.pixel_x) - i32::from(cx)).abs()
+            + (i32::from(self.pixel_y) - i32::from(cy)).abs();
+        let px_s = self.walk_speed_px_per_sec().max(1);
+        ((u64::try_from(dist_px).unwrap_or(0)) * 1000) / u64::from(px_s)
+    }
+
+    fn record_pending_bomb(&mut self, now_ms: u64, row: u8, col: u8, power: u8) {
+        const PENDING_BOMB_TTL_MS: u64 = 700;
+        self.pending_own_bomb = Some((
+            row,
+            col,
+            power,
+            now_ms,
+            now_ms.saturating_add(PENDING_BOMB_TTL_MS),
+        ));
+    }
+
     pub fn on_bomb_spawned(
         &mut self,
         id: u16,
@@ -759,6 +831,13 @@ impl BotBrain {
         power: u8,
         now_ms: u64,
     ) {
+        if owner == self.slot
+            && self
+                .pending_own_bomb
+                .is_some_and(|(pr, pc, _, _, _)| pr == row && pc == col)
+        {
+            self.pending_own_bomb = None;
+        }
         self.world.bombs.insert(
             id,
             LiveBomb {
@@ -1130,9 +1209,14 @@ impl BotBrain {
     /// completely safe (`danger == None`) tile is reachable before any blast arrives!
     /// Returns `Some(first_step_tile)` if safe, `None` if placing the bomb would self-trap.
     /// Build a continuous-time `safety::HazardModel` from the bot's current world view
-    /// (solid cells, barbed-wire move barriers, active flames, and live bombs with
-    /// center-vs-arm flame durations).
-    fn build_safety_hazard_model(&self, now_ms: u64) -> super::safety::HazardModel {
+    /// (solid cells, barbed-wire move barriers, active flames, pending own bomb, and
+    /// chain-relaxed live bombs respecting `ray_barriers` / `ray_ports`).
+    fn build_safety_hazard_model(
+        &self,
+        now_ms: u64,
+        extra_bomb: Option<(u8, u8, u8, u64)>,
+        chain_aware: bool,
+    ) -> (super::safety::HazardModel, u64) {
         let mut model = super::safety::HazardModel::new(self.world.width, self.world.height);
         for r in 0..self.world.height {
             for c in 0..self.world.width {
@@ -1142,8 +1226,10 @@ impl BotBrain {
                 }
             }
         }
+        let mut max_end = now_ms;
         for (&cell, &expires_ms) in &self.active_flames {
             if expires_ms > now_ms {
+                max_end = max_end.max(expires_ms);
                 model.add_hazard(
                     cell,
                     super::safety::HazardInterval {
@@ -1153,10 +1239,90 @@ impl BotBrain {
                 );
             }
         }
-        for bomb in self.world.bombs.values() {
-            model.add_bomb_blast((bomb.row, bomb.col), bomb.power, bomb.detonate_at_ms);
+        let pending = self.active_pending_bomb(now_ms);
+        for (origin, cells, power, rel_eta) in
+            self.world
+                .compute_bomb_rays_and_etas(now_ms, extra_bomb, pending, chain_aware)
+        {
+            let detonate_ms = now_ms.saturating_add(rel_eta);
+            max_end = max_end.max(detonate_ms.saturating_add(FLAME_DAMAGE_WINDOW_MS));
+            model.add_bomb_blast_cells(origin, &cells, power, detonate_ms);
         }
-        model
+        (model, max_end)
+    }
+
+    fn compute_danger_grid_with_flames(
+        &self,
+        now_ms: u64,
+        extra_bomb: Option<(u8, u8, u8, u64)>,
+        chain_aware: bool,
+    ) -> Vec<Option<u64>> {
+        let len = usize::from(self.world.width) * usize::from(self.world.height);
+        let mut danger = vec![None; len];
+        let pending = self.active_pending_bomb(now_ms);
+        for (_origin, cells, _power, eta) in
+            self.world
+                .compute_bomb_rays_and_etas(now_ms, extra_bomb, pending, chain_aware)
+        {
+            for (r, c) in cells {
+                let idx = self.world.idx(r, c);
+                danger[idx] = Some(danger[idx].map_or(eta, |cur: u64| cur.min(eta)));
+            }
+        }
+        for (&(r, c), &expires_ms) in &self.active_flames {
+            if expires_ms > now_ms && r < self.world.height && c < self.world.width {
+                let idx = self.world.idx(r, c);
+                danger[idx] = Some(0);
+            }
+        }
+        danger
+    }
+
+    fn has_active_flame(&self, now_ms: u64, tile: Tile) -> bool {
+        self.active_flames
+            .get(&tile)
+            .is_some_and(|&expires_ms| expires_ms > now_ms)
+    }
+
+    fn bomb_axes_at(&self, now_ms: u64, extra: Option<(u8, u8)>) -> (BTreeSet<u8>, BTreeSet<u8>) {
+        let mut rows = BTreeSet::new();
+        let mut cols = BTreeSet::new();
+        for b in self.world.bombs.values() {
+            rows.insert(b.row);
+            cols.insert(b.col);
+        }
+        if let Some((pr, pc, _, _)) = self.active_pending_bomb(now_ms) {
+            rows.insert(pr);
+            cols.insert(pc);
+        }
+        if let Some((er, ec)) = extra {
+            rows.insert(er);
+            cols.insert(ec);
+        }
+        (rows, cols)
+    }
+
+    fn open_degree_avoiding(
+        &self,
+        now_ms: u64,
+        row: u8,
+        col: u8,
+        extra_blocked_bomb: Option<(u8, u8)>,
+    ) -> usize {
+        [(-1i16, 0i16), (1, 0), (0, -1), (0, 1)]
+            .into_iter()
+            .filter(|(dr, dc)| {
+                let nr = i16::from(row) + dr;
+                let nc = i16::from(col) + dc;
+                if !self.world.in_bounds(nr, nc) {
+                    return false;
+                }
+                let (nr_u, nc_u) = (nr as u8, nc as u8);
+                extra_blocked_bomb != Some((nr_u, nc_u))
+                    && !self.has_bomb_or_pending_at(now_ms, nr_u, nc_u)
+                    && self.world.can_step(row, col, nr_u, nc_u)
+            })
+            .count()
     }
 
     pub fn verify_escape_after_bomb(
@@ -1166,40 +1332,92 @@ impl BotBrain {
         bomb_col: u8,
         power: u8,
     ) -> Option<(u8, u8)> {
+        self.verify_escape_after_bomb_scored(now_ms, bomb_row, bomb_col, power)
+            .map(|(step, _dest, _deg)| step)
+    }
+
+    fn verify_escape_after_bomb_scored(
+        &self,
+        now_ms: u64,
+        bomb_row: u8,
+        bomb_col: u8,
+        power: u8,
+    ) -> Option<EscapeChoice> {
         if self.world.disable_bombs
             || bomb_row >= self.world.height
             || bomb_col >= self.world.width
             || self.world.cell(bomb_row, bomb_col) != CellKind::Empty
-            || self.world.has_bomb_at(bomb_row, bomb_col)
+            || self.has_bomb_or_pending_at(now_ms, bomb_row, bomb_col)
         {
             return None;
         }
-        let danger = self.world.compute_danger_grid(
+        let danger = self.compute_danger_grid_with_flames(
             now_ms,
             Some((bomb_row, bomb_col, power, DEFAULT_BOMB_FUSE_MS)),
             true,
         );
-        self.find_safe_escape_first_step(&danger, (bomb_row, bomb_col), Some((bomb_row, bomb_col)))
+        // Conservative placement margin: account for off-center pixel offset + tick/network slack.
+        let margin_ms = 240u64
+            .saturating_add(self.pixel_offset_ms())
+            .saturating_add(120);
+        self.find_safe_escape_scored(
+            now_ms,
+            &danger,
+            (bomb_row, bomb_col),
+            Some((bomb_row, bomb_col)),
+            margin_ms,
+        )
     }
 
-    fn find_safe_escape_first_step(
+    fn find_safe_escape_scored(
         &self,
+        now_ms: u64,
         danger: &[Option<u64>],
         start: (u8, u8),
         extra_blocked_bomb: Option<(u8, u8)>,
-    ) -> Option<(u8, u8)> {
+        margin_ms: u64,
+    ) -> Option<EscapeChoice> {
         let step_ms = self.ms_per_tile();
-        let margin_ms = 240u64;
         let len = usize::from(self.world.width) * usize::from(self.world.height);
         let mut visited = vec![false; len];
         let mut queue: VecDeque<BfsQueueEntry> = VecDeque::new();
         visited[self.world.idx(start.0, start.1)] = true;
         queue.push_back((start, 0, None));
 
+        let (bomb_rows, bomb_cols) = self.bomb_axes_at(now_ms, extra_blocked_bomb);
+        let mut best_dist: Option<u32> = None;
+        let mut best: Option<ScoredEscape> = None;
+
         while let Some(((r, c), dist, first_step)) = queue.pop_front() {
+            if let Some(bd) = best_dist
+                && dist > bd.saturating_add(2)
+            {
+                break;
+            }
             let idx = self.world.idx(r, c);
             if danger[idx].is_none() {
-                return first_step.or(Some(start));
+                if best_dist.is_none() {
+                    best_dist = Some(dist);
+                }
+                let exits = self.open_degree_avoiding(now_ms, r, c, extra_blocked_bomb);
+                let off_axis = !bomb_rows.contains(&r) && !bomb_cols.contains(&c);
+                let away_from_border =
+                    r > 0 && c > 0 && r + 1 < self.world.height && c + 1 < self.world.width;
+                let has_safe_item = self.world.items.values().any(|item| {
+                    item.revealed
+                        && !self.claimed_indices.contains(&item.index)
+                        && (item.row, item.col) == (r, c)
+                });
+                let score = (exits as i32) * 32
+                    + if off_axis { 42 } else { 0 }
+                    + if away_from_border { 12 } else { 0 }
+                    + if has_safe_item { 20 } else { 0 }
+                    - (dist as i32) * 14;
+                let step = first_step.unwrap_or(start);
+                if best.is_none_or(|(bs, _, _, _)| score > bs) {
+                    best = Some((score, step, (r, c), exits));
+                }
+                // Keep exploring through open safe tiles up to `best_dist + 2` for better exits.
             }
             for (dr, dc) in [(-1i16, 0i16), (1, 0), (0, -1), (0, 1)] {
                 let nr = i16::from(r) + dr;
@@ -1214,8 +1432,21 @@ impl BotBrain {
                     continue;
                 }
                 if self.world.cell(nr_u, nc_u) != CellKind::Empty
-                    || self.world.has_bomb_at(nr_u, nc_u)
+                    || self.has_bomb_or_pending_at(now_ms, nr_u, nc_u)
                     || extra_blocked_bomb == Some((nr_u, nc_u))
+                    || self.has_active_flame(now_ms, (nr_u, nc_u))
+                {
+                    continue;
+                }
+                // Respect Camp08 barbed-wire move ports.
+                let dir = match (dr, dc) {
+                    (0, -1) => 0,
+                    (-1, 0) => 1,
+                    (0, 1) => 2,
+                    _ => 3,
+                };
+                if (self.world.move_ports[idx] & (1u8 << dir)) == 0
+                    || (self.world.move_ports[nidx] & (1u8 << (dir ^ 2))) == 0
                 {
                     continue;
                 }
@@ -1231,7 +1462,52 @@ impl BotBrain {
                 queue.push_back(((nr_u, nc_u), next_dist, step));
             }
         }
-        None
+        best.map(|(_, step, dest, exits)| (step, dest, exits))
+    }
+
+    fn allow_move_safe(&self, now_ms: u64, target: Tile, profile: &DifficultyProfile) -> bool {
+        if target == (self.row, self.col) {
+            return true;
+        }
+        if self.has_active_flame(now_ms, target)
+            || self.has_bomb_or_pending_at(now_ms, target.0, target.1)
+        {
+            return false;
+        }
+        let step_ms = self.ms_per_tile();
+        let (model, max_end) =
+            self.build_safety_hazard_model(now_ms, None, profile.chain_danger_awareness);
+        let horizon = max_end.saturating_add(step_ms);
+        super::safety::KinematicSafetyShield::allow_move(&model, target, now_ms, step_ms, horizon)
+    }
+
+    pub(super) fn can_safely_place_bomb_here(
+        &self,
+        now_ms: u64,
+        profile: &DifficultyProfile,
+    ) -> Option<(u8, u8)> {
+        if !self.can_place_more_bombs_at(now_ms, profile) {
+            return None;
+        }
+        let (escape_step, _dest, _exits) =
+            self.verify_escape_after_bomb_scored(now_ms, self.row, self.col, self.stats.power)?;
+        let (simulated, max_end) = self.build_safety_hazard_model(
+            now_ms,
+            Some((self.row, self.col, self.stats.power, DEFAULT_BOMB_FUSE_MS)),
+            true,
+        );
+        let step_ms = self.ms_per_tile();
+        let horizon = max_end.saturating_add(step_ms);
+        if !super::safety::KinematicSafetyShield::allow_escape_on_model(
+            &simulated,
+            (self.row, self.col),
+            now_ms,
+            step_ms,
+            horizon,
+        ) {
+            return None;
+        }
+        Some(escape_step)
     }
 
     /// Time-aware BFS over currently safe walkable tiles (`danger == None` or `eta` safely far).
@@ -1326,12 +1602,12 @@ impl BotBrain {
         peer.slot != self.slot && peer.team != self.team
     }
 
-    fn can_place_more_bombs(&self, profile: &DifficultyProfile) -> bool {
-        if self.world.disable_bombs || self.world.has_bomb_at(self.row, self.col) {
+    fn can_place_more_bombs_at(&self, now_ms: u64, profile: &DifficultyProfile) -> bool {
+        if self.world.disable_bombs || self.has_bomb_or_pending_at(now_ms, self.row, self.col) {
             return false;
         }
         let max_allowed = self.stats.capacity.min(profile.max_simultaneous_bombs);
-        let active = self.active_own_bombs();
+        let active = self.active_own_bombs_at(now_ms);
         if active >= max_allowed {
             return false;
         }
@@ -1451,14 +1727,20 @@ impl BotBrain {
             });
         }
 
-        let danger = self
-            .world
-            .compute_danger_grid(now_ms, None, profile.chain_danger_awareness);
+        if let Some((_, _, _, _, exp)) = self.pending_own_bomb
+            && now_ms >= exp
+        {
+            self.pending_own_bomb = None;
+        }
+        let danger =
+            self.compute_danger_grid_with_flames(now_ms, None, profile.chain_danger_awareness);
         let current_danger = danger[self.world.idx(self.row, self.col)];
 
         // Priority #0: Immediate Danger Escape routed through `bot_ai::safety::choose_active_item`!
         if let Some(eta) = current_danger {
-            let escape_step = self.find_safe_escape_first_step(&danger, (self.row, self.col), None);
+            let escape_step = self
+                .find_safe_escape_scored(now_ms, &danger, (self.row, self.col), None, 160)
+                .map(|(step, _, _)| step);
             let choice = super::safety::choose_active_item(super::safety::ActiveItemContext {
                 trapped: false,
                 release_locked: false,
@@ -1493,16 +1775,39 @@ impl BotBrain {
             return actions;
         }
 
-        // Respect difficulty decision_tick_ms cadence when safe.
-        if let Some(last_ms) = self.last_decision_ms
+        // Immediate target-tile hazard guard: cancel and replan right away (bypassing
+        // `decision_tick_ms` and `hesitation_pct`) if our next tile turned lethal or burning.
+        let mut replan_urgent = false;
+        if let Some((tr, tc)) = self.target_tile
+            && (tr, tc) != (self.row, self.col)
+        {
+            let target_eta = danger[self.world.idx(tr, tc)];
+            let unsafe_eta = target_eta
+                .is_some_and(|eta| eta <= 1_300 || self.ms_per_tile().saturating_add(160) >= eta);
+            if self.has_active_flame(now_ms, (tr, tc))
+                || self.has_bomb_or_pending_at(now_ms, tr, tc)
+                || unsafe_eta
+                || !self.allow_move_safe(now_ms, (tr, tc), &profile)
+            {
+                self.target_tile = None;
+                self.moving = false;
+                replan_urgent = true;
+            }
+        }
+
+        // Respect difficulty decision_tick_ms cadence when safe and no urgent replan.
+        if !replan_urgent
+            && let Some(last_ms) = self.last_decision_ms
             && now_ms.saturating_sub(last_ms) < profile.decision_tick_ms
         {
             return actions;
         }
         self.last_decision_ms = Some(now_ms);
 
-        // Layer 4 Humanization: occasional idle hesitation beat on lower difficulties.
-        if profile.hesitation_pct > 0
+        // Layer 4 Humanization: occasional idle hesitation beat on lower difficulties
+        // (never hesitate right after dodging an urgent hazard!).
+        if !replan_urgent
+            && profile.hesitation_pct > 0
             && (self.next_rand() % 100) < u64::from(profile.hesitation_pct)
         {
             self.target_tile = None;
@@ -1580,7 +1885,7 @@ impl BotBrain {
         }
 
         // Priority #4 (Layer 3): Combat / Corridor Cut-Off Bombing at Current Tile!
-        if self.can_place_more_bombs(&profile) {
+        if self.can_place_more_bombs_at(now_ms, &profile) {
             let (blast_cells, hit_boxes) =
                 self.world
                     .blast_footprint(self.row, self.col, self.stats.power);
@@ -1607,17 +1912,9 @@ impl BotBrain {
                     }));
 
             if (hits_enemy || farms_good_cluster)
-                && let Some(escape_step) =
-                    self.verify_escape_after_bomb(now_ms, self.row, self.col, self.stats.power)
-                && super::safety::KinematicSafetyShield::allow_place_bomb(
-                    &self.build_safety_hazard_model(now_ms),
-                    (self.row, self.col),
-                    self.stats.power,
-                    now_ms,
-                    DEFAULT_BOMB_FUSE_MS,
-                    self.ms_per_tile(),
-                )
+                && let Some(escape_step) = self.can_safely_place_bomb_here(now_ms, &profile)
             {
+                self.record_pending_bomb(now_ms, self.row, self.col, self.stats.power);
                 actions.push(BotAction::PlaceBomb118 {
                     row: self.row,
                     col: self.col,
@@ -1656,21 +1953,32 @@ impl BotBrain {
                 {
                     score += 75;
                     if profile.corridor_trapping && self.open_degree(pred.0, pred.1) <= 2 {
-                        score += 55;
+                        score += 65;
+                    }
+                    if profile.corridor_trapping && self.open_degree(tr, tc) >= 2 {
+                        score += 18;
                     }
                 } else {
                     score += (24 - manhattan).max(0) * 3;
                 }
             }
-            if score > 0
-                && (boxes > 0 || !living_enemies.is_empty())
-                && best_goal.is_none_or(|(best_s, _, _)| score > best_s)
-                // In a short corridor the highest scoring box cluster may leave
-                // no escape. Only evaluate routes for candidates that can win.
-                && (boxes == 0
-                    || self.verify_escape_after_bomb(now_ms,tr,tc,self.stats.power).is_some())
-            {
-                best_goal = Some((score, (tr, tc), first_step));
+            if score > 0 && (boxes > 0 || !living_enemies.is_empty()) {
+                // In a short corridor the highest scoring box cluster may leave no
+                // escape or trap us inside a 1-exit pocket. Check escape quality!
+                let mut adjusted = score;
+                if boxes > 0 {
+                    let Some((_, _, escape_exits)) =
+                        self.verify_escape_after_bomb_scored(now_ms, tr, tc, self.stats.power)
+                    else {
+                        continue;
+                    };
+                    if escape_exits <= 1 {
+                        adjusted -= 55;
+                    }
+                }
+                if adjusted > 0 && best_goal.is_none_or(|(best_s, _, _)| adjusted > best_s) {
+                    best_goal = Some((adjusted, (tr, tc), first_step));
+                }
             }
         }
 
@@ -1688,6 +1996,7 @@ impl BotBrain {
                 })
                 .min_by_key(|(distance, _)| *distance)
             && distance > 1
+            && self.allow_move_safe(now_ms, step, &profile)
         {
             self.set_move_target(step);
             return actions;
@@ -1695,11 +2004,10 @@ impl BotBrain {
 
         if let Some((_, goal_tile, step)) = best_goal {
             if goal_tile == (self.row, self.col) {
-                if self.can_place_more_bombs(&profile)
-                    && self.adjacent_soft_boxes(self.row, self.col) > 0
-                    && let Some(escape_step) =
-                        self.verify_escape_after_bomb(now_ms, self.row, self.col, self.stats.power)
+                if self.adjacent_soft_boxes(self.row, self.col) > 0
+                    && let Some(escape_step) = self.can_safely_place_bomb_here(now_ms, &profile)
                 {
+                    self.record_pending_bomb(now_ms, self.row, self.col, self.stats.power);
                     actions.push(BotAction::PlaceBomb118 {
                         row: self.row,
                         col: self.col,
@@ -1709,7 +2017,9 @@ impl BotBrain {
                         self.set_move_target(escape_step);
                     }
                 }
-            } else if let Some(next_tile) = step {
+            } else if let Some(next_tile) = step
+                && self.allow_move_safe(now_ms, next_tile, &profile)
+            {
                 self.set_move_target(next_tile);
             }
         } else {
@@ -1763,8 +2073,12 @@ impl BotBrain {
         self.last_move_step_ms = Some(now_ms);
 
         if let Some((tr, tc)) = self.target_tile {
-            if !self.world.is_walkable(tr, tc) && (tr, tc) != (self.row, self.col) {
-                // Snap back to current tile center if an obstacle/bomb appeared ahead.
+            let entering_new_flame =
+                (tr, tc) != (self.row, self.col) && self.has_active_flame(now_ms, (tr, tc));
+            if entering_new_flame
+                || (!self.world.is_walkable(tr, tc) && (tr, tc) != (self.row, self.col))
+            {
+                // Snap back to current tile center if an obstacle/bomb/flame appeared ahead.
                 let (cx, cy) = tile_center_pixels(self.row, self.col);
                 self.pixel_x = cx;
                 self.pixel_y = cy;

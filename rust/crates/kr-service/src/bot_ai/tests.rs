@@ -584,15 +584,16 @@ fn bot_farms_from_a_safe_end_instead_of_stalling_at_unsafe_spawn() {
         assert!(bot.verify_escape_after_bomb(0, 3, 3, power).is_none());
         let mut placed = false;
         for t in (0..4000).step_by(40) {
+            let can_escape_before = bot
+                .verify_escape_after_bomb(t, bot.row, bot.col, power)
+                .is_some();
             if bot
                 .poll_actions(t)
                 .iter()
                 .any(|a| matches!(a, BotAction::PlaceBomb118 { .. }))
             {
-                assert!(
-                    bot.verify_escape_after_bomb(t, bot.row, bot.col, power)
-                        .is_some()
-                );
+                assert!(can_escape_before);
+                assert_eq!(bot.active_own_bombs_at(t), 1);
                 placed = true;
                 break;
             }
@@ -2385,4 +2386,277 @@ fn bot_death_drops_roll_60_percent_skip_lucci_blocked_cells_and_monster_mode() {
     assert_eq!(stream[10], 2);
     assert_eq!(u32::from_le_bytes(stream[13..17].try_into().unwrap()), 13);
     assert_eq!(u32::from_le_bytes(stream[21..25].try_into().unwrap()), 999);
+}
+
+#[test]
+fn bot_avoids_active_flames_and_cancels_unsafe_target_immediately() {
+    // Open 5x5 grid; bomb at (2, 3) power 1 explodes leaving active flames on
+    // (2, 2), (2, 3), (2, 4), (1, 3), (3, 3) — right in front of bot at (2, 1), not on it.
+    let mut world = BrainWorld::new(5, 5);
+    world.items.insert(
+        1,
+        super::brain::FloorItem {
+            index: 1,
+            row: 2,
+            col: 2,
+            kind: 5, // Mega power right inside active flame
+            revealed: true,
+        },
+    );
+    let mut bot = BotBrain::new(1, 0, BotDifficulty::Easy, 2, 1, world, 7);
+    // Record a recent decision tick so poll_actions(1_100) is inside Easy's 360ms cadence.
+    let _ = bot.poll_actions(1_000);
+    // Spawn & explode bomb at (2, 3) power 1 at t = 1_050.
+    bot.on_bomb_spawned(9, 0, 2, 3, 1, 0);
+    let _ = bot.on_bomb_exploded(9, 1_050);
+    assert_eq!(bot.life, BotLifeState::Alive);
+
+    // step_udp_movement must refuse to walk into the burning flame at (2, 2).
+    bot.target_tile = Some((2, 2));
+    bot.moving = true;
+    let _ = bot.step_udp_movement(1_090, 1, 1);
+    assert_eq!((bot.row, bot.col), (2, 1));
+    assert_eq!(bot.target_tile, None);
+
+    // Re-aim into the flame and call poll_actions inside decision_tick_ms:
+    // urgent target guard must cancel immediately without waiting 360ms or hesitating!
+    bot.target_tile = Some((2, 2));
+    bot.moving = true;
+    let _ = bot.poll_actions(1_100);
+    assert_ne!(bot.target_tile, Some((2, 2)));
+}
+
+#[test]
+fn bot_records_pending_own_bomb_and_blocks_chain_trapping_box_bomb() {
+    // 1. Pending own bomb blocks double-placement before S->C 159 echo arrives.
+    let mut world = BrainWorld::new(5, 5);
+    world.set_cell(0, 1, CellKind::SoftBox { hits: 1 });
+    let mut bot = BotBrain::new(1, 0, BotDifficulty::Pro, 1, 1, world, 11);
+    bot.stats.capacity = 3;
+    let a1 = bot.poll_actions(1_000);
+    assert!(
+        a1.iter()
+            .any(|a| matches!(a, BotAction::PlaceBomb118 { row: 1, col: 1, .. })),
+        "expected initial box-farming bomb, got {a1:?}"
+    );
+    // Without calling on_bomb_spawned (no server echo yet), bot must NOT place a second bomb
+    // on the same tile or count active_own_bombs_at as 0.
+    assert_eq!(bot.active_own_bombs_at(1_100), 1);
+    let a2 = bot.poll_actions(1_100);
+    assert!(
+        !a2.iter()
+            .any(|a| matches!(a, BotAction::PlaceBomb118 { row: 1, col: 1, .. })),
+        "must not double-place while pending bomb awaits echo: {a2:?}"
+    );
+    // Server echo clears pending bomb cleanly without double-counting.
+    bot.on_bomb_spawned(77, 1, 1, 1, bot.stats.power, 1_120);
+    assert_eq!(bot.active_own_bombs_at(1_120), 1);
+
+    // 2. Chain-detonation trap check: bot next to a box where a fast enemy bomb at (2, 4)
+    // would immediately chain-detonate our bomb across the only escape corridor must NOT bomb!
+    let mut trap_world = BrainWorld::new(5, 5);
+    for (r, c) in [
+        (0, 0),
+        (0, 1),
+        (0, 2),
+        (0, 3),
+        (0, 4),
+        (1, 0),
+        (1, 2),
+        (1, 3),
+        (1, 4),
+        (3, 0),
+        (3, 1),
+        (3, 2),
+        (3, 3),
+        (3, 4),
+        (4, 0),
+        (4, 1),
+        (4, 2),
+        (4, 3),
+        (4, 4),
+    ] {
+        trap_world.set_cell(r, c, CellKind::Solid);
+    }
+    trap_world.set_cell(2, 0, CellKind::SoftBox { hits: 1 });
+    let mut trap_bot = BotBrain::new(2, 0, BotDifficulty::Pro, 2, 1, trap_world, 13);
+    trap_bot.stats.power = 2;
+    trap_bot.stats.speed = 1; // slow enough that escaping past (2, 4)'s early blast fails
+    // Enemy bomb at (2, 4) detonating in 350ms (`detonate_at_ms = 2350`).
+    trap_bot.world.bombs.insert(
+        50,
+        super::brain::LiveBomb {
+            id: 50,
+            owner: 0,
+            row: 2,
+            col: 4,
+            power: 3,
+            detonate_at_ms: 2_350,
+        },
+    );
+    assert_eq!(
+        trap_bot.can_safely_place_bomb_here(2_000, &BotDifficulty::Pro.profile()),
+        None
+    );
+}
+
+#[test]
+fn bot_smart_escape_prefers_open_off_axis_intersection_over_dead_end() {
+    // Layout (5x5):
+    //   R0: S  .  S  S  S     <- (0,1) is a 1-exit dead-end pocket (dist=1 from (1,1)!)
+    //   R1: S [B] .  .  .     <- Bot at (1,1) escaping bomb at (1,1)
+    //   R2: S  S  .  S  .     <- (2,2) is off-axis AND open intersection (dist=2!)
+    //   R3: S  S  .  .  .
+    //   R4: S  S  S  S  S
+    let mut world = BrainWorld::new(5, 5);
+    for (r, c) in [
+        (0, 0),
+        (0, 2),
+        (0, 3),
+        (0, 4),
+        (1, 0),
+        (2, 0),
+        (2, 1),
+        (2, 3),
+        (3, 0),
+        (3, 1),
+        (4, 0),
+        (4, 1),
+        (4, 2),
+        (4, 3),
+        (4, 4),
+    ] {
+        world.set_cell(r, c, CellKind::Solid);
+    }
+    let mut bot = BotBrain::new(1, 0, BotDifficulty::Hard, 1, 1, world, 19);
+    bot.stats.power = 1;
+    bot.on_bomb_spawned(1, 1, 1, 1, 1, 1_000);
+    let _ = bot.poll_actions(1_040);
+    // Must step EAST toward the open off-axis intersection `(2,2)`, NOT north into dead-end `(0,1)`.
+    assert_eq!(
+        bot.target_tile,
+        Some((1, 2)),
+        "expected smart escape toward open intersection (1,2)->(2,2), got {:?}",
+        bot.target_tile
+    );
+}
+
+#[test]
+fn headless_two_hard_bots_farm_and_fight_without_self_kills() {
+    let mut base = BrainWorld::new(9, 9);
+    // Classic alternating pillars + destructible soft boxes.
+    for r in 0..9u8 {
+        for c in 0..9u8 {
+            if r % 2 == 1 && c % 2 == 1 {
+                base.set_cell(r, c, CellKind::Solid);
+            } else if (2..=6).contains(&r) && (2..=6).contains(&c) && (r + c) % 2 == 0 {
+                base.set_cell(r, c, CellKind::SoftBox { hits: 1 });
+            }
+        }
+    }
+    let mut b0 = BotBrain::new(0, 0, BotDifficulty::Hard, 0, 0, base.clone(), 101);
+    let mut b1 = BotBrain::new(1, 1, BotDifficulty::Hard, 8, 8, base, 202);
+    let (p0x, p0y) = tile_center_pixels(0, 0);
+    let (p1x, p1y) = tile_center_pixels(8, 8);
+    b0.world.peers.insert(
+        1,
+        PeerStatus {
+            slot: 1,
+            team: 1,
+            pixel_x: p1x,
+            pixel_y: p1y,
+            row: 8,
+            col: 8,
+            prev_tile: None,
+            life: PeerLifeState::Alive,
+            last_seen_ms: 0,
+        },
+    );
+    b1.world.peers.insert(
+        0,
+        PeerStatus {
+            slot: 0,
+            team: 0,
+            pixel_x: p0x,
+            pixel_y: p0y,
+            row: 0,
+            col: 0,
+            prev_tile: None,
+            life: PeerLifeState::Alive,
+            last_seen_ms: 0,
+        },
+    );
+    let mut next_bomb_id: u16 = 1;
+    let mut placed_by: std::collections::BTreeMap<u16, (u8, u64)> =
+        std::collections::BTreeMap::new();
+    let mut bombs_placed = 0usize;
+    let mut self_traps = 0usize;
+
+    for tick in 0..625u64 {
+        let now_ms = tick * 40;
+        // Sync peer views.
+        b0.on_peer_life170(
+            1,
+            1,
+            Some(b1.pixel_x as u16),
+            Some(b1.pixel_y as u16),
+            now_ms,
+        );
+        b1.on_peer_life170(
+            0,
+            1,
+            Some(b0.pixel_x as u16),
+            Some(b0.pixel_y as u16),
+            now_ms,
+        );
+
+        // Explode any due bombs on both bots.
+        let due: Vec<u16> = placed_by
+            .iter()
+            .filter(|&(_, &(_, det))| now_ms >= det)
+            .map(|(&id, _)| id)
+            .collect();
+        for id in due {
+            let (owner, _) = placed_by.remove(&id).unwrap();
+            for act in b0.on_bomb_exploded(id, now_ms) {
+                if matches!(act, BotAction::SendTrap17 { .. }) && owner == 0 {
+                    self_traps += 1;
+                }
+            }
+            for act in b1.on_bomb_exploded(id, now_ms) {
+                if matches!(act, BotAction::SendTrap17 { .. }) && owner == 1 {
+                    self_traps += 1;
+                }
+            }
+        }
+
+        // Poll & advance both bots, then broadcast newly placed bombs to both.
+        let mut spawned: Vec<(u8, u8, u8, u8)> = Vec::new();
+        for (owner, bot) in [(0u8, &mut b0), (1u8, &mut b1)] {
+            let acts = bot.poll_actions(now_ms);
+            let _ = bot.step_udp_movement(now_ms, 1, u32::from(owner) + 1);
+            for act in acts {
+                if let BotAction::PlaceBomb118 { row, col, power } = act {
+                    spawned.push((owner, row, col, power));
+                }
+            }
+        }
+        for (owner, row, col, power) in spawned {
+            let id = next_bomb_id;
+            next_bomb_id += 1;
+            bombs_placed += 1;
+            placed_by.insert(id, (owner, now_ms + super::brain::DEFAULT_BOMB_FUSE_MS));
+            b0.on_bomb_spawned(id, owner, row, col, power, now_ms);
+            b1.on_bomb_spawned(id, owner, row, col, power, now_ms);
+        }
+    }
+
+    assert!(
+        bombs_placed >= 6,
+        "bots should actively farm boxes and fight (placed={bombs_placed})"
+    );
+    assert_eq!(
+        self_traps, 0,
+        "Hard bots must not self-trap on their own bombs (self_traps={self_traps}, placed={bombs_placed})"
+    );
 }
