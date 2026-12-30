@@ -684,6 +684,92 @@ pub const BASKET_LOOT_TABLE: &[GachaponLootEntry] = &[
     },
 ];
 
+/// Loot table for `PLUS_HAMMER_SYS_ID` (`150444`, `Búa đập đặc biệt Plus`).
+/// `source=design` (Namu Wiki does not publish exact drop rates for KR hammers);
+/// every `sys_item_id` is verified in KR `00967` `fxstock0..3.ini`.
+pub const BASKET_PLUS_LOOT_TABLE: &[GachaponLootEntry] = &[
+    GachaponLootEntry {
+        sys_item_id: 50_002, // Shield
+        qty: 15,
+        weight: 22,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Khiên (x15)",
+        label_en: b"Shield (x15)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 50_001, // Needle
+        qty: 15,
+        weight: 20,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Kim (x15)",
+        label_en: b"Needle (x15)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_248, // Sandglass
+        qty: 2,
+        weight: 18,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Đồng hồ cát (x2)",
+        label_en: b"Sandglass (x2)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 150_512, // All Speaker (`Icon/ItemSpeaker_all`)
+        qty: 5,
+        weight: 16,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Loa toàn bộ (x5)",
+        label_en: b"All Speaker (x5)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 150_336, // Star Speaker (`Icon/ItemSpeaker_star`)
+        qty: 3,
+        weight: 10,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Loa ngôi sao (x3)",
+        label_en: b"Star Speaker (x3)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_419, // Pet Unlock Stone
+        qty: 3,
+        weight: 6,
+        permanent: false,
+        is_rare: true,
+        duplicate_lucci: 0,
+        label_vi: "Đá mở khóa thú cưng (x3)",
+        label_en: b"Pet Unlock Stone (x3)",
+    },
+    GachaponLootEntry {
+        sys_item_id: TIMESTOP_SYS_ID, // TimeStop (`77173`)
+        qty: 1,
+        weight: 5,
+        permanent: false,
+        is_rare: true,
+        duplicate_lucci: 0,
+        label_vi: "Ngưng thời gian",
+        label_en: b"Time Stop",
+    },
+    GachaponLootEntry {
+        sys_item_id: 20_010, // Blue sea bomb (`Item/Bomb`)
+        qty: 1,
+        weight: 3,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 5_000,
+        label_vi: "Bóng bơi biển xanh",
+        label_en: b"Blue Sea Bomb",
+    },
+];
+
 #[derive(Clone, Debug, Default)]
 struct PlayerGachaponState {
     egg_seq: u32,
@@ -836,6 +922,9 @@ impl F6GachaponEngine {
             MMARBLE_HAMMER_SYS_ID | MMARBLE_PLUS_HAMMER_SYS_ID
         ) {
             return MMARBLE_LOOT_TABLE;
+        }
+        if consume_sys_id == PLUS_HAMMER_SYS_ID {
+            return BASKET_PLUS_LOOT_TABLE;
         }
         BASKET_LOOT_TABLE
     }
@@ -1714,6 +1803,91 @@ mod tests {
         assert_eq!(hammer_row.quantity, 2);
         let reward_rows: Vec<_> = inv.iter().filter(|i| i.sku_id != hammer_sku).collect();
         assert_eq!(reward_rows.len(), 1, "exactly one reward granted in SQLite");
+        let _ = std::fs::remove_dir_all(db.parent().unwrap());
+    }
+
+    #[test]
+    fn plus_hammer_uses_dedicated_loot_table_and_consumes_atomically() {
+        let _serial = crate::accounts::TEST_SERIAL.lock().unwrap();
+        assert_eq!(
+            BASKET_PLUS_LOOT_TABLE.iter().map(|e| e.weight).sum::<u32>(),
+            100
+        );
+        let sig = |table: &[GachaponLootEntry]| -> Vec<(u32, u32, u32)> {
+            table
+                .iter()
+                .map(|e| (e.sys_item_id, e.qty, e.weight))
+                .collect()
+        };
+        assert_eq!(
+            sig(F6GachaponEngine::loot_table_for(
+                "basket",
+                PLUS_HAMMER_SYS_ID
+            )),
+            sig(BASKET_PLUS_LOOT_TABLE)
+        );
+        assert_eq!(
+            sig(F6GachaponEngine::loot_table_for(
+                "basket",
+                SPECIAL_HAMMER_SYS_ID
+            )),
+            sig(BASKET_LOOT_TABLE)
+        );
+        assert!(
+            BASKET_PLUS_LOOT_TABLE
+                .iter()
+                .any(|e| e.sys_item_id == TIMESTOP_SYS_ID)
+        );
+        assert!(
+            BASKET_PLUS_LOOT_TABLE
+                .iter()
+                .any(|e| e.sys_item_id == 150_512)
+        );
+
+        let (db, mut store, pid) = fresh_store_and_player("plus-hammer");
+        let plus_sku = format!("kr-item-{PLUS_HAMMER_STOCK_ID}");
+        store
+            .admin_grant_item(
+                &TEST_ADMIN,
+                pid,
+                &plus_sku,
+                ItemGrant::Stackable { max_stack: 9999 },
+                2,
+                "seed-plus-hammers",
+                Some(1_700_000_010),
+            )
+            .unwrap();
+        let mut engine = F6GachaponEngine::default();
+        let whack_body = BasketWhackRequest568 {
+            slot_mode: 0,
+            field_a: 1,
+            hammer_sys_item_id: PLUS_HAMMER_SYS_ID,
+            egg_id: 1002,
+            whack_count: 1,
+            selected_idx: 0,
+            flag1: 1,
+            flag2: 0,
+        }
+        .encode()
+        .unwrap();
+        let out = engine
+            .dispatch(&mut store, pid, 568, &whack_body, 1_700_000_020)
+            .unwrap();
+        assert_eq!(out[0].opcode, 290);
+        assert_eq!(
+            kr_wire::read_uint(&out[0].body[..1], kr_wire::Width::U8).unwrap(),
+            1
+        );
+        let inv = store.list_inventory(pid, 1_700_000_025).unwrap();
+        let plus_row = inv.iter().find(|i| i.sku_id == plus_sku).unwrap();
+        assert_eq!(plus_row.quantity, 1);
+        let reward_rows: Vec<_> = inv.iter().filter(|i| i.sku_id != plus_sku).collect();
+        assert_eq!(reward_rows.len(), 1);
+        assert!(
+            BASKET_PLUS_LOOT_TABLE
+                .iter()
+                .any(|e| format!("kr-sysitem-{}", e.sys_item_id) == reward_rows[0].sku_id)
+        );
         let _ = std::fs::remove_dir_all(db.parent().unwrap());
     }
 

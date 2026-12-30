@@ -444,30 +444,33 @@ impl LoadedShopSsi1Catalog {
         if fxstock_parts.is_empty() {
             return Err(io::Error::other("f4_shop_ssi1_dir missing fxstock0.ini"));
         }
-        // KR 00967 has zero direct-buy Dragoni (item_id=150151) rows. Promote
-        // 3620176 (real Item/ItemPet004 icon, PetType 4) to free direct-buy
-        // under Trò chơi -> Thú cưng ([1, 7]) so players can obtain Dragoni.
+        // KR 00967 has zero direct-buy Dragoni (item_id=150151) rows, and hides
+        // Basket Egg hammers (`150443` / `150444`) under tab `[255, 0]` with
+        // draw-only flag `0x20000000` and Cash currency. Promote them into
+        // free/Lucci direct-buy tabs (`[0, 5]` matches Magic Marble hammers).
         const DRAGONI_FREE_STOCK_KEY: u32 = 3_620_176;
+        const SPECIAL_HAMMER_X1_STOCK_KEY: u32 = 1_500_590;
+        const SPECIAL_HAMMER_X10_STOCK_KEY: u32 = 1_500_591;
+        const PLUS_HAMMER_X1_STOCK_KEY: u32 = 1_500_592;
+        const PLUS_HAMMER_X10_STOCK_KEY: u32 = 1_500_593;
         for part in &mut fxstock_parts {
             *part = kr_wire::kr00967::f4_shop_mypage::rewrite_fxstock_stream(
                 part,
                 |key, price, ref_price, currency| {
-                    if key == DRAGONI_FREE_STOCK_KEY {
-                        kr_wire::kr00967::f4_shop_mypage::FxStockRecordPatch {
-                            price: 0,
-                            ref_price: 0,
-                            currency: 0,
-                            enabled: true,
-                            direct_buy_tab: Some([1, 7]),
-                        }
-                    } else {
-                        kr_wire::kr00967::f4_shop_mypage::FxStockRecordPatch {
-                            price,
-                            ref_price,
-                            currency,
-                            enabled: true,
-                            direct_buy_tab: None,
-                        }
+                    let patch = match key {
+                        DRAGONI_FREE_STOCK_KEY => (0, 0, 0, Some([1, 7])),
+                        SPECIAL_HAMMER_X1_STOCK_KEY => (900, 900, 1, Some([0, 5])),
+                        SPECIAL_HAMMER_X10_STOCK_KEY => (9_000, 9_000, 1, Some([0, 5])),
+                        PLUS_HAMMER_X1_STOCK_KEY => (1_200, 1_200, 1, Some([0, 5])),
+                        PLUS_HAMMER_X10_STOCK_KEY => (12_000, 12_000, 1, Some([0, 5])),
+                        _ => (price, ref_price, currency, None),
+                    };
+                    kr_wire::kr00967::f4_shop_mypage::FxStockRecordPatch {
+                        price: patch.0,
+                        ref_price: patch.1,
+                        currency: patch.2,
+                        enabled: true,
+                        direct_buy_tab: patch.3,
                     }
                 },
             )?;
