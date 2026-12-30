@@ -395,6 +395,9 @@ pub fn rewrite_fxstock_stream(
 
     const MAX_FXSTOCK_RAW: usize = 4 * 1024 * 1024;
     const NEWSHOP_RECORD_FIXED_MIN: usize = 5 + 4 + 12 + 4 + 8 + 13 + 15 + 68;
+    const DATE_1999_01_01: [u8; 8] = [0xcf, 0x07, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00];
+    const DATE_2019_04_01: [u8; 8] = [0xe3, 0x07, 0x04, 0x00, 0x00, 0x00, 0x01, 0x00];
+    const DATE_9999_12_31: [u8; 8] = [0x0f, 0x27, 0x0c, 0x00, 0x00, 0x00, 0x1f, 0x00];
 
     let stream_bytes = base.stream_bytes.as_slice();
     if stream_bytes.len() <= 5 || stream_bytes[0] != 0x18 {
@@ -506,6 +509,8 @@ pub fn rewrite_fxstock_stream(
                 || raw[tail.0 + 6..tail.0 + 10] != [0; 4]
                 || raw[tail.0 + 14] != 1
                 || raw[tail.0 + 15..tail.0 + 17] != tab
+                || raw[tail.0 + 19..tail.0 + 23] == [0xff; 4]
+                || u16::from_le_bytes([raw[tail.0 + 67], raw[tail.0 + 68]]) < 2099
         });
         if !patch.enabled
             || patch.price != orig_price
@@ -560,6 +565,20 @@ pub fn rewrite_fxstock_stream(
             tail_buf[6..10].fill(0);
             tail_buf[14] = 1;
             tail_buf[15..17].copy_from_slice(&tab);
+            // Clear legacy `0xffffffff` block sentinel and expired `1999-01-01`
+            // display dates (`tail[67..75]`) so promoted rows render on page 1.
+            if tail_buf[19..23] == [0xff; 4] {
+                tail_buf[19..23].fill(0);
+            }
+            if tail_buf[35..37] == 1999u16.to_le_bytes() {
+                tail_buf[35..43].copy_from_slice(&DATE_2019_04_01);
+            }
+            if tail_buf[51..53] == 9999u16.to_le_bytes() {
+                tail_buf[51..59].copy_from_slice(&DATE_1999_01_01);
+            }
+            if u16::from_le_bytes([tail_buf[67], tail_buf[68]]) < 2099 {
+                tail_buf[67..75].copy_from_slice(&DATE_9999_12_31);
+            }
             new_raw.extend_from_slice(&tail_buf);
         } else {
             new_raw.extend_from_slice(&raw[rec.mid.0..rec.mid.1]);
