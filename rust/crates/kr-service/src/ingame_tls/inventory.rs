@@ -186,7 +186,7 @@ pub(super) async fn build_f4_inventory_224_payload(
     // S→C 224 resets the bag, including when empty. Session entitlements are not ownership.
     let now = crate::account_serving::LoadedShopSsi1Catalog::now_unix_secs();
     let mut records: Vec<ItemRecord11CE930> = Vec::with_capacity(items.len());
-    let mut battle_stack_index: std::collections::HashMap<u32, (usize, Option<i64>)> =
+    let mut stackable_index: std::collections::HashMap<u32, (usize, Option<i64>)> =
         std::collections::HashMap::new();
     for item in items.into_iter().filter(|i| i.active) {
         let sys_item_id = if let Some(item_key) = item
@@ -261,6 +261,7 @@ pub(super) async fn build_f4_inventory_224_payload(
         let qty = u32::try_from(item.quantity.max(1)).unwrap_or(u32::MAX);
         // 0x11862A0 only returns registered items marked 249 to the bag on removal.
         let is_battle = cat.is_battle_slot_item(sys_item_id);
+        let is_stackable = cat.is_stackable_sys_item(sys_item_id);
         let equip_slot: u8 = if sys_item_id != 0 && bombs.contains(&sys_item_id) {
             249
         } else if cat.uses_cosmetic_subslot(sys_item_id) || is_battle {
@@ -273,13 +274,13 @@ pub(super) async fn build_f4_inventory_224_payload(
             255
         };
         let (raw8, d) = inventory_expiry(item.expires_at, now);
-        // Active battle items (CSysItem type 1: Needle/Dart/Shield/Spring) can
-        // exist under multiple SKUs (e.g. kr-item-* and kr-sysitem-*). Merge
-        // them into one S->C 224 stack so CA.exe keeps the real quickslot
-        // (192, 193, ...) without duplicate bag rows (255) that trigger a
-        // spurious C->S 512 unequip on MyPage close.
-        if is_battle {
-            if let Some((idx, existing_end)) = battle_stack_index.get_mut(&sys_item_id) {
+        // Stackable consumables (KR 00967 CA.exe 0x11e8a20: battle items type 1,
+        // speakers 15, BingBing tickets 34, egg hammers 38, ...) can exist under
+        // multiple SKUs (e.g. Shop kr-item-<stock_key> and F6 kr-sysitem-<id>).
+        // Merge them into one S->C 224 stack so the bag/dialog shows one combined
+        // count and quickslots (192, 193, ...) have no duplicate 255 rows.
+        if is_stackable {
+            if let Some((idx, existing_end)) = stackable_index.get_mut(&sys_item_id) {
                 let rec = &mut records[*idx];
                 rec.c = rec.c.saturating_add(qty);
                 if rec.b == 255 && equip_slot != 255 {
@@ -301,7 +302,7 @@ pub(super) async fn build_f4_inventory_224_payload(
                 }
                 continue;
             }
-            battle_stack_index.insert(sys_item_id, (records.len(), item.expires_at));
+            stackable_index.insert(sys_item_id, (records.len(), item.expires_at));
         }
         records.push(ItemRecord11CE930 {
             a: sys_item_id,

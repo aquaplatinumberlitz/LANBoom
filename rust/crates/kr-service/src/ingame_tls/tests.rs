@@ -3907,3 +3907,124 @@ fn battle_slot_items_preserve_quickslots_and_merge_duplicates() {
         assert_eq!((needle.b, needle.c), (255, 112));
     });
 }
+
+#[test]
+fn stackable_consumables_merge_across_skus_while_non_stackables_stay_separate() {
+    use kr_wire::kr00967::f4_shop_mypage::SysItemCatalogRecord;
+    use kr_wire::kr00967::inventory::Inventory224;
+
+    let _serial = TEST_SERIAL.lock().unwrap();
+    let temp = Temp::new();
+    let mut store = Store::open(&temp.db()).unwrap();
+    let admin = Admin {
+        actor: "test",
+        reason: "stackable merge",
+    };
+    store.begin_instance(&admin, 100).unwrap();
+    let player = store
+        .create_account(&admin, "StackUser", "StackUserA", PASSWORD, 100)
+        .unwrap();
+    let pid = player.player_id;
+    let stack = crate::accounts::ItemGrant::Stackable { max_stack: 9999 };
+    // BingBing Glory ticket (150457, type 34): Shop 1 + F6 8 = 9.
+    store
+        .admin_grant_item(&admin, pid, "kr-item-8000281", stack, 1, "bb-1", 101)
+        .unwrap();
+    store
+        .admin_grant_item(&admin, pid, "kr-sysitem-150457", stack, 8, "bb-2", 102)
+        .unwrap();
+    // Egg Hammer (150443, type 38): Shop x1 (2) + x10 (10) + F6 (5) = 17.
+    store
+        .admin_grant_item(&admin, pid, "kr-item-1500590", stack, 2, "hm-1", 103)
+        .unwrap();
+    store
+        .admin_grant_item(&admin, pid, "kr-item-1500591", stack, 10, "hm-2", 104)
+        .unwrap();
+    store
+        .admin_grant_item(&admin, pid, "kr-sysitem-150443", stack, 5, "hm-3", 105)
+        .unwrap();
+    // Non-stackable cosmetic (type 5): two distinct SKUs must NOT merge.
+    store
+        .admin_grant_item(
+            &admin,
+            pid,
+            "kr-item-1600033",
+            crate::accounts::ItemGrant::Permanent,
+            1,
+            "bg-1",
+            106,
+        )
+        .unwrap();
+    store
+        .admin_grant_item(
+            &admin,
+            pid,
+            "kr-sysitem-16",
+            crate::accounts::ItemGrant::Permanent,
+            1,
+            "bg-2",
+            107,
+        )
+        .unwrap();
+    drop(store);
+
+    fs::write(temp.0.join("fxstock0.ini"), wrap_ssi1(&[0, 0, 0, 0, 0])).unwrap();
+    let mut cat = crate::account_serving::LoadedShopSsi1Catalog::load(&temp.0).unwrap();
+    for (key, id) in [
+        (8_000_281, 150_457),
+        (1_500_590, 150_443),
+        (1_500_591, 150_443),
+        (1_600_033, 16),
+    ] {
+        cat.item_ids_by_key.insert(key, id);
+        cat.lucci_prices.insert(key, 0);
+    }
+    for (id, item_type) in [(150_457_u32, 34_u8), (150_443, 38), (16, 5)] {
+        cat.sys_items_by_id.insert(
+            id,
+            SysItemCatalogRecord {
+                item_id: id,
+                item_type,
+                icon: vec![],
+                field_56: 0,
+                field_68: 0,
+                field_80: 0,
+                name: vec![],
+                rarity_grade: 0,
+                field_128: 0,
+                field_140: 0,
+            },
+        );
+    }
+
+    runtime().block_on(async {
+        let worker = crate::account_worker::Worker::open(temp.db(), 8, Duration::from_secs(5))
+            .await
+            .unwrap();
+        let service = worker.service();
+        let mut state = resources(worker.client());
+        let res = Arc::get_mut(&mut state).unwrap();
+        res.account_service = Some(service);
+        res.shop_ssi1_catalog = Some(Arc::new(cat));
+        res.allow_f4_shop_521_746 = true;
+
+        let BagSnapshot { payload, .. } = build_f4_inventory_224_payload(pid, res)
+            .await
+            .unwrap()
+            .unwrap();
+        let items = Inventory224::decode(&payload)
+            .unwrap()
+            .groups
+            .pop()
+            .unwrap()
+            .items;
+        let bingbing: Vec<_> = items.iter().filter(|r| r.a == 150_457).collect();
+        let hammers: Vec<_> = items.iter().filter(|r| r.a == 150_443).collect();
+        let badges: Vec<_> = items.iter().filter(|r| r.a == 16).collect();
+        assert_eq!(bingbing.len(), 1);
+        assert_eq!((bingbing[0].b, bingbing[0].c), (255, 9));
+        assert_eq!(hammers.len(), 1);
+        assert_eq!((hammers[0].b, hammers[0].c), (255, 17));
+        assert_eq!(badges.len(), 2);
+    });
+}

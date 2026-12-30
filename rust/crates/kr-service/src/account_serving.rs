@@ -1301,6 +1301,42 @@ impl LoadedShopSsi1Catalog {
             .is_some_and(|r| r.item_type == 1)
     }
 
+    /// Mirrors KR 00967 `CA.exe 0x11e8a20` stackable consumable `item_type` table.
+    pub(crate) fn is_stackable_sys_item(&self, id: u32) -> bool {
+        self.sys_items_by_id.get(&id).is_some_and(|r| {
+            matches!(
+                r.item_type,
+                1 | 15
+                    | 34
+                    | 37
+                    | 38
+                    | 40
+                    | 45
+                    | 46
+                    | 47
+                    | 49
+                    | 53
+                    | 54
+                    | 55
+                    | 56
+                    | 60
+                    | 61
+                    | 63
+                    | 64
+                    | 66
+                    | 68
+                    | 70
+                    | 74
+                    | 80
+                    | 81
+                    | 82
+                    | 83
+                    | 84
+                    | 86
+            )
+        })
+    }
+
     /// LevelChanger in slot 218 changes the room medal only. Both durations
     /// of each stock item resolve to the same sysitem; 217 is a separate badge.
     pub(crate) fn room_level_delta(
