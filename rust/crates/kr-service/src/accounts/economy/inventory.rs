@@ -525,6 +525,25 @@ impl Store {
             })?
             .collect::<std::result::Result<_, _>>()?)
     }
+
+    /// Build one validated, read-only account view for room admission and
+    /// projection consumers. The preference is supplied by the authenticated
+    /// session layer; this method never invents or changes a character choice.
+    pub fn effective_profile_snapshot(
+        &self,
+        player_id: i64,
+        character: CharacterPreference,
+        catalog: &ShopCatalog,
+        now: i64,
+    ) -> Result<crate::profile_snapshot::EffectiveProfileSnapshot> {
+        let profile = self.get_profile(player_id)?;
+        let inventory = self.list_inventory(player_id, now)?;
+        let equipped = self.list_equipped_at(player_id, now)?;
+        crate::profile_snapshot::EffectiveProfileSnapshot::from_parts(
+            profile, inventory, equipped, character, catalog, now,
+        )
+        .map_err(|_| Error::InvalidInput)
+    }
 }
 
 fn sync_pet_equipped_tx(

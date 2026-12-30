@@ -773,6 +773,39 @@ fn equip_requires_owned_active_item_in_its_catalog_slot_and_replaces_slot() {
 }
 
 #[test]
+fn effective_profile_snapshot_is_validated_and_read_only() {
+    let _serial = TEST_SERIAL.lock().unwrap();
+    let (_temp, store, a) = fresh();
+    let shop = catalog();
+    fund(&store, &a, 100, "snapshot-fund");
+    store
+        .purchase_shop_item(a.player_id, &shop, "hat.red", 1, "snapshot-buy", 200)
+        .unwrap();
+    store
+        .equip_item(a.player_id, &shop, "hat.red", "head", 200)
+        .unwrap();
+    let snapshot = store
+        .effective_profile_snapshot(
+            a.player_id,
+            CharacterPreference {
+                player_id: a.player_id,
+                character_key: 8,
+                revision: 1,
+            },
+            &shop,
+            200,
+        )
+        .unwrap();
+    assert_eq!(snapshot.character.character_key, 8);
+    assert_eq!(snapshot.quantity("hat.red", 200), 1);
+    assert_eq!(
+        snapshot.equipped_skus().collect::<Vec<_>>(),
+        vec!["hat.red"]
+    );
+    assert!(snapshot.catalog.validated);
+}
+
+#[test]
 fn o1_unlock_all_uses_enabled_catalog_without_charging_or_writing() {
     let _serial = TEST_SERIAL.lock().unwrap();
     let (_temp, store, a) = fresh();

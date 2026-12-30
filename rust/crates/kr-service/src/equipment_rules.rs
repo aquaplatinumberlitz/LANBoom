@@ -403,11 +403,7 @@ impl EquipmentRuleCatalog {
                     sku_id: equipped_item.sku_id.clone(),
                 });
             }
-            if !inventory.iter().any(|item| {
-                item.sku_id == rule.sku_id
-                    && item.active
-                    && item.expires_at.is_none_or(|exp| exp > now_unix)
-            }) {
+            if crate::profile_rules::active_owned(inventory, &rule.sku_id, now_unix).is_none() {
                 return Err(RuleError::NotOwned(rule.sku_id.clone()));
             }
             match rule.target {
