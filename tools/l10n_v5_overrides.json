@@ -25818,7 +25818,7 @@
       "en": "Leaderboard"
     },
     "WelcomeGachapon0": {
-      "vi": "Quay Vòng Quay May Mắn thử vận may nhé!",
+      "vi": "Quay BingBing thử vận may ngay nha!",
       "en": "Spin Lucky BingBing and test your luck!"
     },
     "WelcomeGachapon1": {
@@ -27652,6 +27652,18 @@
     "ChoiceGachaponCard0": {
       "vi": "Chọn thẻ nhân vật để lật! Tốn 1 lượt BingBing mỗi lần.",
       "en": "Pick a character card to flip! Costs 1 BingBing ticket per spin."
+    },
+    "FindGachaponCoupon0": {
+      "vi": "Nhận vé BingBing từ Nhiệm vụ hàng ngày hoặc Tiệm Phiếu nha!",
+      "en": "Get BingBing tickets from Daily Missions or the Coupon Shop!"
+    },
+    "ShuffleGachapon0": {
+      "vi": "Bấm SẮP XẾP LẠI để xáo thẻ nhân vật nha!",
+      "en": "Press Shuffle to mix up the character cards!"
+    },
+    "SoldOutCoupon": {
+      "vi": "Hết vé rồi! Nhận thêm từ Nhiệm vụ hàng ngày hoặc Tiệm Phiếu nha.",
+      "en": "Out of tickets! Get more from Daily Missions or the Coupon Shop."
     },
     "DTT_SeasonPointCategory_00": {
       "vi": "Tất cả",

@@ -47,6 +47,10 @@ DEFAULT_OVERRIDES = REPO_ROOT / "tools/l10n_v5_overrides.json"
 CSYSSTR_FIXES = {
     "vi": {
         "ChoiceGachaponCard0": "Chọn thẻ nhân vật để lật! Tốn 1 lượt BingBing mỗi lần.",
+        "FindGachaponCoupon0": "Nhận vé BingBing từ Nhiệm vụ hàng ngày hoặc Tiệm Phiếu nha!",
+        "ShuffleGachapon0": "Bấm SẮP XẾP LẠI để xáo thẻ nhân vật nha!",
+        "SoldOutCoupon": "Hết vé rồi! Nhận thêm từ Nhiệm vụ hàng ngày hoặc Tiệm Phiếu nha.",
+        "WelcomeGachapon0": "Quay BingBing thử vận may ngay nha!",
         "TimeLimitShop_PeriodItemName": "%1$s (%2$d ngày)",
         "MagicMarket_ProductionRewardName": "* Ngẫu nhiên 1 trong %1$d món",
         "MagicMarket_SynthesisTitleSub": "Món ghép hạn trên 1000 ngày thành vĩnh viễn.",
@@ -115,6 +119,10 @@ CSYSSTR_FIXES = {
     },
     "en": {
         "ChoiceGachaponCard0": "Pick a character card to flip! Costs 1 BingBing ticket per spin.",
+        "FindGachaponCoupon0": "Get BingBing tickets from Daily Missions or the Coupon Shop!",
+        "ShuffleGachapon0": "Press Shuffle to mix up the character cards!",
+        "SoldOutCoupon": "Out of tickets! Get more from Daily Missions or the Coupon Shop.",
+        "WelcomeGachapon0": "Spin Lucky BingBing and test your luck!",
         "CCFesta_NoticeChatMsg": "[Creator Festa]",
         "CCFesta_NoticeEndRemainEventTime": "Creator Festa is ending soon!",
         "CCFesta_NoticeOpenTimeMsg": "[Creator Festa] Arena is LIVE! Join now to earn Festa Points & Rank!",
