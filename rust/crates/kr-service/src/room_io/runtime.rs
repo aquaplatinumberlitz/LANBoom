@@ -562,22 +562,14 @@ impl Runtime {
             }
         }
         for peer in Runtime::transport_representatives(next.members.values()) {
-            // The opt-in full-game profile already uses the 1s settle window.
-            // Keep its result transition short as well; the legacy diagnostic
-            // profile retains the measured 5s/8s KR pacing.
-            let schedule = if next.full_game_fast_timing {
-                [
-                    (0, vec![("rank175".into(), rank.clone())], false),
-                    (1000, vec![("return180".into(), returning.clone())], false),
-                    (2000, refresh.clone(), true),
-                ]
-            } else {
-                [
-                    (0, vec![("rank175".into(), rank.clone())], false),
-                    (5000, vec![("return180".into(), returning.clone())], false),
-                    (8000, refresh.clone(), true),
-                ]
-            };
+            // Keep the measured 5s/8s KR result-screen hold in full-game mode too so
+            // players have time to read EXP/Lucci/rank before returning to the waiting room.
+            // (The 1.0s post-death settle before `rank175` handles ending the match promptly.)
+            let schedule = [
+                (0, vec![("rank175".into(), rank.clone())], false),
+                (5000, vec![("return180".into(), returning.clone())], false),
+                (8000, refresh.clone(), true),
+            ];
             for (delay, packets, complete) in schedule {
                 let mut batch = Runtime::member_batch(peer.key, Some(round), delay, packets);
                 batch.guard = Guard::Outcome(peer.key, round);

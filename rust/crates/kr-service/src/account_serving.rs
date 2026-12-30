@@ -458,12 +458,14 @@ impl LoadedShopSsi1Catalog {
                 part,
                 |key, price, ref_price, currency| {
                     let patch = match key {
-                        DRAGONI_FREE_STOCK_KEY => (0, 0, 0, Some([1, 7])),
-                        SPECIAL_HAMMER_X1_STOCK_KEY => (900, 900, 1, Some([0, 5])),
-                        SPECIAL_HAMMER_X10_STOCK_KEY => (9_000, 9_000, 1, Some([0, 5])),
-                        PLUS_HAMMER_X1_STOCK_KEY => (1_200, 1_200, 1, Some([0, 5])),
-                        PLUS_HAMMER_X10_STOCK_KEY => (12_000, 12_000, 1, Some([0, 5])),
-                        _ => (price, ref_price, currency, None),
+                        DRAGONI_FREE_STOCK_KEY => (0, 0, 0, Some([1, 7]), None),
+                        // Set popularity (`tail[19..23]`) above stock max (425) so all 4
+                        // promoted Lucci Egg Hammers sit on Rows 1-2 of `Đề xuất -> VÀNG`.
+                        SPECIAL_HAMMER_X1_STOCK_KEY => (900, 900, 1, Some([0, 5]), Some(999)),
+                        PLUS_HAMMER_X1_STOCK_KEY => (1_200, 1_200, 1, Some([0, 5]), Some(998)),
+                        SPECIAL_HAMMER_X10_STOCK_KEY => (9_000, 9_000, 1, Some([0, 5]), Some(997)),
+                        PLUS_HAMMER_X10_STOCK_KEY => (12_000, 12_000, 1, Some([0, 5]), Some(996)),
+                        _ => (price, ref_price, currency, None, None),
                     };
                     kr_wire::kr00967::f4_shop_mypage::FxStockRecordPatch {
                         price: patch.0,
@@ -471,6 +473,7 @@ impl LoadedShopSsi1Catalog {
                         currency: patch.2,
                         enabled: true,
                         direct_buy_tab: patch.3,
+                        popularity_rank: patch.4,
                     }
                 },
             )?;
@@ -1016,6 +1019,7 @@ impl LoadedShopSsi1Catalog {
                         currency: st.currency,
                         enabled: st.enabled,
                         direct_buy_tab: None,
+                        popularity_rank: None,
                     }
                 },
             )

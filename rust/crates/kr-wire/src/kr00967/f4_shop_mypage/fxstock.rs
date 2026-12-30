@@ -154,6 +154,9 @@ pub fn normalize_kr00967_icon(item_type: u8, item_id: u32, icon: &[u8]) -> Optio
         // `ItemHammer16` (`151619`, 매직 성탄쾅쾅 망치) is absent from KR 00967's
         // `CharTE.idx`; map it to the sparkling Christmas holly hammer (`ItemHammer08`).
         34 if icon == b"Icon/ItemHammer16" => Some(b"Icon/ItemHammer08".to_vec()),
+        // `Icon/ItemHammer` (`87002`, coupon hammer in `CBasketDlg` slot 3) is absent from
+        // KR 00967's `CharTE.idx`; map it to verified `Icon/ItemHammer13`.
+        34 if icon == b"Icon/ItemHammer" => Some(b"Icon/ItemHammer13".to_vec()),
         // Speakers stored under `Icon/` or `LineFriends/` live under `Item/` in `fx.idx`.
         15 if icon == b"Icon/ItemSpeaker_star" => Some(b"Item/ItemSpeaker_star".to_vec()),
         15 if icon == b"Item/ItemSpeaker_christmas_hat" => {
@@ -221,6 +224,8 @@ pub struct FxStockRecordPatch {
     /// When set, clears draw/limited restrictions (`mid[7..11]`, `tail[6..10]`),
     /// marks the row listed (`tail[14] = 1`), and moves it to `[tab, subtab]`.
     pub direct_buy_tab: Option<[u8; 2]>,
+    /// When set, writes `tail[19..23]` (NewShop `Phổ biến` descending sort score).
+    pub popularity_rank: Option<u32>,
 }
 
 pub(crate) fn visit_fxstock_records(
@@ -511,7 +516,9 @@ pub fn rewrite_fxstock_stream(
                 || raw[tail.0 + 15..tail.0 + 17] != tab
                 || raw[tail.0 + 19..tail.0 + 23] == [0xff; 4]
                 || u16::from_le_bytes([raw[tail.0 + 67], raw[tail.0 + 68]]) < 2099
-        });
+        }) || patch
+            .popularity_rank
+            .is_some_and(|rank| raw[tail.0 + 19..tail.0 + 23] != rank.to_le_bytes());
         if !patch.enabled
             || patch.price != orig_price
             || patch.ref_price != orig_ref_price
@@ -567,7 +574,9 @@ pub fn rewrite_fxstock_stream(
             tail_buf[15..17].copy_from_slice(&tab);
             // Clear legacy `0xffffffff` block sentinel and expired `1999-01-01`
             // display dates (`tail[67..75]`) so promoted rows render on page 1.
-            if tail_buf[19..23] == [0xff; 4] {
+            if let Some(rank) = rec.patch.popularity_rank {
+                tail_buf[19..23].copy_from_slice(&rank.to_le_bytes());
+            } else if tail_buf[19..23] == [0xff; 4] {
                 tail_buf[19..23].fill(0);
             }
             if tail_buf[35..37] == 1999u16.to_le_bytes() {
@@ -579,6 +588,12 @@ pub fn rewrite_fxstock_stream(
             if u16::from_le_bytes([tail_buf[67], tail_buf[68]]) < 2099 {
                 tail_buf[67..75].copy_from_slice(&DATE_9999_12_31);
             }
+            new_raw.extend_from_slice(&tail_buf);
+        } else if let Some(rank) = rec.patch.popularity_rank {
+            new_raw.extend_from_slice(&raw[rec.mid.0..rec.mid.1]);
+            new_raw.push(rec.patch.currency);
+            let mut tail_buf = raw[rec.tail.0..rec.tail.1].to_vec();
+            tail_buf[19..23].copy_from_slice(&rank.to_le_bytes());
             new_raw.extend_from_slice(&tail_buf);
         } else {
             new_raw.extend_from_slice(&raw[rec.mid.0..rec.mid.1]);

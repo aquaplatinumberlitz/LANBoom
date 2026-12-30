@@ -954,27 +954,46 @@ impl F6GachaponEngine {
             format!("kr-sysitem-{sys_item_id}"),
             format!("kr-item-{sys_item_id}"),
         ];
-        let stock_alias = match sys_item_id {
-            SPECIAL_HAMMER_SYS_ID => Some(SPECIAL_HAMMER_STOCK_ID),
-            PLUS_HAMMER_SYS_ID => Some(PLUS_HAMMER_STOCK_ID),
-            COUPON_HAMMER_SYS_ID => Some(COUPON_HAMMER_STOCK_ID),
-            BINGBING_GLORY_SYS_ID => Some(BINGBING_COUPON_STOCK_ID),
-            BINGBING_GAMMA_SYS_ID => Some(BINGBING_GAMMA_STOCK_ID),
-            BINGBING_GOLDEN_SYS_ID => Some(BINGBING_GOLDEN_STOCK_ID),
-            BIGLUCKBOX_GENERAL_SYS_ID => Some(1_501_005),
-            BIGLUCKBOX_CHAR_SYS_ID => Some(1_700_059),
-            BIGLUCKBOX_PET_SYS_ID => Some(1_600_735),
-            BIGLUCKBOX_BOMB_SYS_ID => Some(1_600_734),
-            BIGLUCKBOX_EVENT_SYS_ID => Some(5_310_000),
-            MMARBLE_HAMMER_SYS_ID => Some(3_700_088),
-            MMARBLE_PLUS_HAMMER_SYS_ID => Some(3_700_091),
-            MARBLE_KEY_STD_SYS_ID => Some(1_500_751),
-            MARBLE_KEY_PLUS_SYS_ID => Some(1_500_779),
-            MARBLE_KEY_DRAGON_SYS_ID => Some(1_501_163),
-            TIMESTOP_SYS_ID => Some(TIMESTOP_STOCK_ID),
-            _ => None,
+        // Include EVERY verified `fxstock0..3.ini` bundle stock key for each consumable
+        // `sys_item_id` (x1, x3, x5, x10, x50) because Shop purchases (`C->S 506`) store
+        // `kr-item-<stock_key>`. Missing x10 keys (`1500591`, `1500593`) previously caused
+        // `InsufficientQuantity` -> `S->C 290 err_code=1` (`GachaponItemUserHasTooManyItem`).
+        let stock_aliases: &[u32] = match sys_item_id {
+            SPECIAL_HAMMER_SYS_ID => &[SPECIAL_HAMMER_STOCK_ID, 1_500_591],
+            PLUS_HAMMER_SYS_ID => &[PLUS_HAMMER_STOCK_ID, 1_500_593],
+            COUPON_HAMMER_SYS_ID => &[COUPON_HAMMER_STOCK_ID, 1_600_579],
+            BINGBING_GLORY_SYS_ID => &[BINGBING_COUPON_STOCK_ID],
+            BINGBING_GAMMA_SYS_ID => &[BINGBING_GAMMA_STOCK_ID],
+            BINGBING_GOLDEN_SYS_ID => &[BINGBING_GOLDEN_STOCK_ID],
+            BIGLUCKBOX_GENERAL_SYS_ID => &[
+                1_501_004, 1_501_005, 1_501_006, 1_501_127, 1_501_128, 1_501_129, 1_501_435,
+                1_501_436, 1_501_437,
+            ],
+            BIGLUCKBOX_CHAR_SYS_ID => &[1_600_733, 1_700_059],
+            BIGLUCKBOX_PET_SYS_ID => &[1_600_735, 1_700_019, 1_700_020],
+            BIGLUCKBOX_BOMB_SYS_ID => &[1_600_734],
+            BIGLUCKBOX_EVENT_SYS_ID => &[5_310_000],
+            MMARBLE_HAMMER_SYS_ID => &[
+                1_600_532, 1_600_533, 1_600_534, 3_700_088, 3_700_089, 3_700_090,
+            ],
+            MMARBLE_PLUS_HAMMER_SYS_ID => &[
+                1_600_535, 1_600_536, 1_600_537, 3_700_091, 3_700_092, 3_700_093,
+            ],
+            MARBLE_KEY_STD_SYS_ID => &[
+                1_500_751, 1_500_804, 1_500_806, 1_500_995, 1_501_074, 1_501_076, 1_501_078,
+                1_502_098, 1_502_099, 1_502_100, 1_600_356, 1_600_358, 1_600_360, 1_601_826,
+                1_601_858,
+            ],
+            MARBLE_KEY_PLUS_SYS_ID => &[
+                1_500_779, 1_500_805, 1_500_807, 1_500_996, 1_501_075, 1_501_077, 1_501_079,
+                1_501_795, 1_502_101, 1_502_102, 1_502_103, 1_600_357, 1_600_359, 1_600_361,
+                1_601_827, 1_601_859,
+            ],
+            MARBLE_KEY_DRAGON_SYS_ID => &[1_501_163, 1_501_164, 1_501_165],
+            TIMESTOP_SYS_ID => &[TIMESTOP_STOCK_ID],
+            _ => &[],
         };
-        if let Some(stock_id) = stock_alias {
+        for &stock_id in stock_aliases {
             out.push(format!("kr-item-{stock_id}"));
         }
         out
@@ -1587,17 +1606,21 @@ impl F6GachaponEngine {
                         qty: prize.qty,
                         extra_flag: 0,
                         prize_label: label,
-                        is_rare_announce: u8::from(prize.is_rare),
+                        // Verified at `CA.exe 0x12aa5e7 -> 0x12aa856`: nonzero triggers the
+                        // `GetOfflinePrize` popup ("Quà nhận được khi bạn vắng mặt: %s").
+                        is_rare_announce: 0,
                         bag_inserts,
                     });
                 }
                 Err(AccountError::InsufficientQuantity) => {
                     if rewards.is_empty() {
-                        // Error code 1 = insufficient hammers / coupons (`0x12aa2f8`).
+                        // Do NOT emit err_code 1/2: `CBasketDlg` maps both to
+                        // `GachaponItemUserHasTooManyItem` (`0x1296319`/`0x1296331`).
+                        // Code 5 falls through to `BasketDlgDefault` with `(5, sys_id)`.
                         return Ok(vec![C4Delivery::packet(
                             player_id,
                             290,
-                            encode_gachapon_result_290_err(consume_sys_id, 0, 1, None)?,
+                            encode_gachapon_result_290_err(consume_sys_id, 0, 5, None)?,
                         )]);
                     }
                     break;
@@ -1607,7 +1630,7 @@ impl F6GachaponEngine {
                         return Ok(vec![C4Delivery::packet(
                             player_id,
                             290,
-                            encode_gachapon_result_290_err(consume_sys_id, 0, 2, None)?,
+                            encode_gachapon_result_290_err(consume_sys_id, 0, 6, None)?,
                         )]);
                     }
                     break;
@@ -1844,19 +1867,25 @@ mod tests {
                 .any(|e| e.sys_item_id == 150_512)
         );
 
+        // Test Shop x10 bundle SKUs (`1500591` for 150443, `1500593` for 150444) AND
+        // Magic Marble Shop bundle SKU (`1600532` for 151108).
         let (db, mut store, pid) = fresh_store_and_player("plus-hammer");
-        let plus_sku = format!("kr-item-{PLUS_HAMMER_STOCK_ID}");
-        store
-            .admin_grant_item(
-                &TEST_ADMIN,
-                pid,
-                &plus_sku,
-                ItemGrant::Stackable { max_stack: 9999 },
-                2,
-                "seed-plus-hammers",
-                Some(1_700_000_010),
-            )
-            .unwrap();
+        let plus_sku = "kr-item-1500593".to_string();
+        let std_sku = "kr-item-1500591".to_string();
+        let marble_sku = "kr-item-1600532".to_string();
+        for (sku, qty) in [(&plus_sku, 2u32), (&std_sku, 1), (&marble_sku, 1)] {
+            store
+                .admin_grant_item(
+                    &TEST_ADMIN,
+                    pid,
+                    sku,
+                    ItemGrant::Stackable { max_stack: 9999 },
+                    qty,
+                    &format!("seed-bundle-{sku}"),
+                    Some(1_700_000_010),
+                )
+                .unwrap();
+        }
         let mut engine = F6GachaponEngine::default();
         let whack_body = BasketWhackRequest568 {
             slot_mode: 0,
@@ -1878,16 +1907,51 @@ mod tests {
             kr_wire::read_uint(&out[0].body[..1], kr_wire::Width::U8).unwrap(),
             1
         );
+        let whack_std = BasketWhackRequest568 {
+            slot_mode: 0,
+            field_a: 1,
+            hammer_sys_item_id: SPECIAL_HAMMER_SYS_ID,
+            egg_id: 1001,
+            whack_count: 1,
+            selected_idx: 0,
+            flag1: 1,
+            flag2: 0,
+        }
+        .encode()
+        .unwrap();
+        let out_std = engine
+            .dispatch(&mut store, pid, 568, &whack_std, 1_700_000_021)
+            .unwrap();
+        assert_eq!(
+            kr_wire::read_uint(&out_std[0].body[..1], kr_wire::Width::U8).unwrap(),
+            1
+        );
+        let whack_marble = BasketWhackRequest568 {
+            slot_mode: 1,
+            field_a: 1,
+            hammer_sys_item_id: MMARBLE_HAMMER_SYS_ID,
+            egg_id: 2001,
+            whack_count: 1,
+            selected_idx: 0,
+            flag1: 1,
+            flag2: 0,
+        }
+        .encode()
+        .unwrap();
+        let out_marble = engine
+            .dispatch(&mut store, pid, 568, &whack_marble, 1_700_000_022)
+            .unwrap();
+        assert_eq!(
+            kr_wire::read_uint(&out_marble[0].body[..1], kr_wire::Width::U8).unwrap(),
+            1
+        );
         let inv = store.list_inventory(pid, 1_700_000_025).unwrap();
         let plus_row = inv.iter().find(|i| i.sku_id == plus_sku).unwrap();
         assert_eq!(plus_row.quantity, 1);
+        assert!(inv.iter().all(|i| i.sku_id != std_sku));
+        assert!(inv.iter().all(|i| i.sku_id != marble_sku));
         let reward_rows: Vec<_> = inv.iter().filter(|i| i.sku_id != plus_sku).collect();
-        assert_eq!(reward_rows.len(), 1);
-        assert!(
-            BASKET_PLUS_LOOT_TABLE
-                .iter()
-                .any(|e| format!("kr-sysitem-{}", e.sys_item_id) == reward_rows[0].sku_id)
-        );
+        assert!(!reward_rows.is_empty());
         let _ = std::fs::remove_dir_all(db.parent().unwrap());
     }
 

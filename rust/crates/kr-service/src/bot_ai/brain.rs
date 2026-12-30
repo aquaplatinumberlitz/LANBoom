@@ -851,6 +851,30 @@ impl BotBrain {
         );
     }
 
+    /// Update a kicked/punched bomb (`S->C 162`) in the bot's live world so subsequent
+    /// danger planning and `S->C 158` blast footprints use the bomb's landing cell.
+    pub fn on_bomb_moved162(&mut self, id: u16, target_row: u8, target_col: u8, now_ms: u64) {
+        if let Some(bomb) = self.world.bombs.get_mut(&id) {
+            bomb.row = target_row;
+            bomb.col = target_col;
+            bomb.detonate_at_ms = now_ms
+                .saturating_add(crate::bombs::LAUNCHED_BOMB_ACTIVATION_DELAY_MS)
+                .saturating_add(crate::bombs::DEFAULT_LANDING_FUSE_MS);
+        }
+    }
+
+    fn hits_bot_body(&self, cells: &BTreeSet<Tile>) -> bool {
+        if cells.contains(&(self.row, self.col)) {
+            return true;
+        }
+        // Slight visual-overlap check (±24 px from tile center vs ±20 px midpoint)
+        // so a bot visibly straddling a flame cell as it steps out is still trapped.
+        cells.iter().any(|&(r, c)| {
+            let (cx, cy) = tile_center_pixels(r, c);
+            (self.pixel_x - cx).abs() <= 24 && (self.pixel_y - cy).abs() <= 24
+        })
+    }
+
     fn apply_flame_damage(&mut self, now_ms: u64) -> Option<BotAction> {
         self.active_flames.retain(|_, expires| *expires > now_ms);
         if self.life != BotLifeState::Alive
@@ -970,7 +994,7 @@ impl BotBrain {
             }
         }
 
-        if self.life == BotLifeState::Alive && all_affected.contains(&(self.row, self.col)) {
+        if self.life == BotLifeState::Alive && self.hits_bot_body(&all_affected) {
             if now_ms < self.shield_active_until_ms || now_ms < self.invulnerable_until_ms {
                 // Active Shield absorbs the blast.
                 self.active_flames.remove(&(self.row, self.col));
@@ -986,6 +1010,11 @@ impl BotBrain {
                     pixel_y: self.pixel_y.max(0) as u16,
                 });
             } else {
+                // Ensure the bot's own cell is marked active when caught via visual-overlap
+                // tolerance so `apply_flame_damage` triggers `SendTrap17` immediately.
+                self.active_flames
+                    .entry((self.row, self.col))
+                    .or_insert_with(|| now_ms.saturating_add(FLAME_DAMAGE_WINDOW_MS));
                 if let Some(action) = self.apply_flame_damage(now_ms) {
                     actions.push(action);
                 }

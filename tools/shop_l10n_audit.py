@@ -58,7 +58,6 @@ KNOWN_MISSING_DIRECT_ICONS = frozenset({
     (32, 'BombQItem'),
     (32, 'Icon/QuestPetEgg'),
     (32, 'QuestPetEgg'),
-    (34, 'Icon/ItemHammer'),
 })
 
 PET_SUFFIX_FIXES = frozenset({'001', '002', '003', '005', '010', '012', '013'})
@@ -104,6 +103,8 @@ def normalize_kr00967_icon(item_type: int, item_id: int, icon: str) -> str:
         return 'Icon/' + icon
     elif item_type == 34 and icon == 'Icon/ItemHammer16':
         return 'Icon/ItemHammer08'
+    elif item_type == 34 and icon == 'Icon/ItemHammer':
+        return 'Icon/ItemHammer13'
     elif item_type == 15:
         if icon in SPEAKER_CASE_FIXES:
             return SPEAKER_CASE_FIXES[icon]

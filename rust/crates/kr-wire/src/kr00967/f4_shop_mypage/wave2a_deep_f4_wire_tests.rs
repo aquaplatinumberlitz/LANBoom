@@ -253,6 +253,7 @@ fn rewrite_fxstock_stream_updates_price_currency_discount_and_disable_with_valid
         currency: c,
         enabled: true,
         direct_buy_tab: None,
+        popularity_rank: None,
     })
     .expect("noop rewrite");
     assert_eq!(unchanged, base);
@@ -265,6 +266,7 @@ fn rewrite_fxstock_stream_updates_price_currency_discount_and_disable_with_valid
             currency: 0,
             enabled: true,
             direct_buy_tab: Some([1, 7]),
+            popularity_rank: Some(999),
         },
         1002 => FxStockRecordPatch {
             price: 25_000,
@@ -272,6 +274,7 @@ fn rewrite_fxstock_stream_updates_price_currency_discount_and_disable_with_valid
             currency: 1,
             enabled: true,
             direct_buy_tab: None,
+            popularity_rank: None,
         },
         1003 => FxStockRecordPatch {
             price: p,
@@ -279,6 +282,7 @@ fn rewrite_fxstock_stream_updates_price_currency_discount_and_disable_with_valid
             currency: c,
             enabled: false,
             direct_buy_tab: None,
+            popularity_rank: None,
         },
         _ => unreachable!(),
     })
@@ -347,6 +351,10 @@ fn normalize_kr00967_icon_fixes_verified_pet_key_speaker_and_case_paths() {
         Some(b"Icon/ItemHammer08".as_slice())
     );
     assert_eq!(
+        normalize_kr00967_icon(34, 87_002, b"Icon/ItemHammer").as_deref(),
+        Some(b"Icon/ItemHammer13".as_slice())
+    );
+    assert_eq!(
         normalize_kr00967_icon(15, 1_700_028, b"LineFriends/ItemSpeaker_Line_Brown").as_deref(),
         Some(b"Item/ItemSpeaker_Line_Brown".as_slice())
     );
@@ -406,6 +414,7 @@ fn normalize_kr00967_icon_fixes_verified_pet_key_speaker_and_case_paths() {
         currency: c,
         enabled: true,
         direct_buy_tab: None,
+        popularity_rank: None,
     })
     .expect("icon rewrite");
     assert_ne!(patched.stream_checksum, base.stream_checksum);

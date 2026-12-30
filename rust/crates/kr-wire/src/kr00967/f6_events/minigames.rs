@@ -872,6 +872,9 @@ pub struct GachaponRewardItem290 {
     pub qty: u32,
     pub extra_flag: u32,
     pub prize_label: Vec<u8>,
+    /// Verified at `CA.exe 0x12aa5e7 -> [ebp-0xf0] -> 0x12aa856`: nonzero triggers
+    /// the `GetOfflinePrize` modal popup (`"Quà nhận được khi bạn vắng mặt: %s"`).
+    /// Must be `0` for live draws.
     pub is_rare_announce: u8,
     /// Sub-items actually inserted into `CInventory` (`0x11aece0`) as `(sys_item_id, term, qty)`.
     pub bag_inserts: Vec<(u32, u32, u32)>,

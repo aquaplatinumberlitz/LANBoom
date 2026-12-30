@@ -1655,7 +1655,7 @@ async fn live_human_and_ai_bots_play_full_round_kick_and_auto_despawn() {
     ack202.extend([0u8; 20]);
     ch_wire.send(202, &ack202).await.expect("send ack 202");
 
-    // Full-game mode schedules `return180` 1s after `rank175`.
+    // Both legacy and full-game modes hold the result panel for 5s before `return180`.
     let _ = ch_wire
         .recv_until(Duration::from_secs(12), "return180", &events_file, |p| {
             p.opcode == 180
@@ -2658,5 +2658,37 @@ fn headless_two_hard_bots_farm_and_fight_without_self_kills() {
     assert_eq!(
         self_traps, 0,
         "Hard bots must not self-trap on their own bombs (self_traps={self_traps}, placed={bombs_placed})"
+    );
+}
+
+#[test]
+fn kicked_bomb_162_moves_blast_and_traps_both_bots_and_overlap_traps() {
+    let world = BrainWorld::new(15, 13);
+    // Bot A sits directly on (5, 7); Bot B has just stepped 2 px past the midpoint toward (5, 8).
+    let mut bot_a = BotBrain::new(1, 1, BotDifficulty::Easy, 5, 7, world.clone(), 1);
+    let mut bot_b = BotBrain::new(2, 1, BotDifficulty::Easy, 5, 8, world, 2);
+    let (cx7, cy5) = tile_center_pixels(5, 7);
+    bot_b.pixel_x = cx7 + 22;
+    bot_b.pixel_y = cy5;
+
+    // Bomb #42 was placed at (5, 2), then kicked (`S->C 162`) to (5, 6) with power 1.
+    bot_a.on_bomb_spawned(42, 0, 5, 2, 1, 1000);
+    bot_b.on_bomb_spawned(42, 0, 5, 2, 1, 1000);
+    bot_a.on_bomb_moved162(42, 5, 6, 1200);
+    bot_b.on_bomb_moved162(42, 5, 6, 1200);
+
+    let acts_a = bot_a.on_bomb_exploded(42, 3800);
+    let acts_b = bot_b.on_bomb_exploded(42, 3800);
+    assert!(
+        acts_a
+            .iter()
+            .any(|a| matches!(a, BotAction::SendTrap17 { .. })),
+        "bot A on landing blast cell must be trapped after S->C 162: {acts_a:?}"
+    );
+    assert!(
+        acts_b
+            .iter()
+            .any(|a| matches!(a, BotAction::SendTrap17 { .. })),
+        "bot B overlapping landing blast cell by 18px must be trapped: {acts_b:?}"
     );
 }

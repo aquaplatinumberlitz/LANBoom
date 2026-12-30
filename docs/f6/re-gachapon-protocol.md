@@ -79,7 +79,7 @@ Tất cả các hộp thoại quay thưởng/đập trứng/mở rương trong `
         - `u32 qty`
         - `u32 extra_flag`
         - `str32 prize_label` (`u32_le len` + bytes)
-        - `u8 is_rare_announce`
+        - `u8 is_offline_prize_popup` (`0x12aa5e7 → [ebp-0xf0] → 0x12aa856`; **phải là `0`** cho lượt quay/đập trực tiếp, khác `0` sẽ hiện `BẢNG THÔNG BÁO` *"Quà nhận được khi bạn vắng mặt: %s"*!)
         - `u8 sub_item_count` (thường `1` để client chèn vật phẩm thật vào túi)
         - Lặp `sub_item_count` lần: `u32 sub_sys_item_id`, `u32 sub_term`, `u32 sub_qty`
       - `u8 extra_display_count` (thường `0`)
