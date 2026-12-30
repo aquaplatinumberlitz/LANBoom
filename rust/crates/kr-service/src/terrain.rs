@@ -47,6 +47,7 @@ pub(crate) struct Bomb {
 pub(crate) struct Blast {
     pub processed: Vec<u16>,
     pub cleared: BTreeSet<(u8, u8)>,
+    pub hit_solids: BTreeSet<(u8, u8)>,
 }
 
 /// Server-side Dart grid ray trace result (`source=emu_choice`, `status=candidate`).
@@ -619,6 +620,7 @@ impl Terrain {
             return Blast {
                 processed: vec![],
                 cleared: BTreeSet::new(),
+                hit_solids: BTreeSet::new(),
             };
         }
         let mut occupied: BTreeMap<_, _> = self
@@ -631,6 +633,7 @@ impl Terrain {
         let mut secondary = VecDeque::new();
         let mut processed = Vec::new();
         let mut cleared = BTreeSet::new();
+        let mut hit_solids = BTreeSet::new();
         while !queue.is_empty() || !secondary.is_empty() {
             let mut hit_boxes = BTreeSet::new();
             while let Some(id) = queue.pop_front() {
@@ -672,6 +675,8 @@ impl Terrain {
                         if kind != 0 {
                             if kind == 2 {
                                 hit_boxes.insert(cell);
+                            } else if kind == 1 {
+                                hit_solids.insert(cell);
                             }
                             break;
                         }
@@ -727,7 +732,11 @@ impl Terrain {
         for id in &processed {
             self.pending.remove(id);
         }
-        Blast { processed, cleared }
+        Blast {
+            processed,
+            cleared,
+            hit_solids,
+        }
     }
     /// Trace a Dart ray cell-by-cell from `(start_row, start_col)` along KR
     /// direction `0=W, 1=N, 2=E, 3=S` (`source=emu_choice`, `status=candidate`).

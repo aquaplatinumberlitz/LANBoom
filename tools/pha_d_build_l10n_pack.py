@@ -1509,11 +1509,14 @@ def build_exes(pe, catalogs, scratch, result, approved):
                 (49, 59) if lang in LANGS else (0, 0)):
             raise ValueError(f'Bản vá exe không đúng số chuỗi hoặc hash: {lang}')
         image, wait_sha = compatible_exe(image, lang, shared)
+        import lucci_tower_patch
+        image, lucci_sha = lucci_tower_patch.apply_bytes(image)
         target = result / 'exe' / lang / 'CA.exe'
         target.parent.mkdir(parents=True)
         target.write_bytes(image)
-        results[lang] = dict(sha256=hashlib.sha256(image).hexdigest(), l10n_sha256=digest,
-                             wait_sha256=wait_sha, literals=len(literals['strings']),
+        results[lang] = dict(sha256=lucci_sha, l10n_sha256=digest,
+                             wait_sha256=wait_sha, lucci_sha256=lucci_sha,
+                             literals=len(literals['strings']),
                              operands=literals['operands_patched'])
     return results
 

@@ -1852,6 +1852,55 @@ impl Session {
                             let is_no_airplane_map = map_name_lower.contains("cemetery")
                                 || map_name_lower.contains("tomb")
                                 || map_name_lower.contains("grave");
+                            if std::env::var("BOOM_LUCCI_TOWER_EVENT").ok().as_deref() != Some("0")
+                                && let Some(sched) =
+                                    crate::lucci_towers::schedule_for_map(&map_name_lower)
+                            {
+                                // Server-authoritative PangLand Lucci tower schedule (`FxMap.idd`
+                                // `begingold`/`endgold`, `S->C 149` handled by patched `.lucci`
+                                // clients and safely ignored by stock KR 00967 clients).
+                                next.lucci_towers = crate::lucci_towers::LucciTowerRound::begin(
+                                    round,
+                                    &map_name_lower,
+                                );
+                                next.lucci_round_go_at = Some(
+                                    std::time::Instant::now()
+                                        + std::time::Duration::from_millis(2_000),
+                                );
+                                for (phase_idx, phase) in sched.phases.iter().enumerate() {
+                                    let updates = next.lucci_towers.phase_updates(phase_idx);
+                                    let mut pkts = Vec::with_capacity(updates.len());
+                                    let label = if phase.begin_gold {
+                                        "lucci_tower_on"
+                                    } else {
+                                        "lucci_tower_off"
+                                    };
+                                    for (row, col, state, sfx) in updates {
+                                        if let Ok(body) = wire::tile_state_149(row, col, state, sfx)
+                                        {
+                                            pkts.push((
+                                                label.into(),
+                                                packet(wire::TILE_STATE_149_OPCODE, body),
+                                            ));
+                                        }
+                                    }
+                                    if pkts.is_empty() {
+                                        continue;
+                                    }
+                                    let delay_ms = 2_000u64.saturating_add(phase.at_ms);
+                                    for peer_key in &air_reps {
+                                        effects.push((
+                                            peer_key.identity,
+                                            Runtime::member_batch(
+                                                *peer_key,
+                                                Some(round),
+                                                delay_ms,
+                                                pkts.clone(),
+                                            ),
+                                        ));
+                                    }
+                                }
+                            }
                             if let Ok(op_str) = std::env::var("BOOM_AIRPLANE_PROBE_OP")
                                 && let Ok(air_op) = op_str.parse::<u32>()
                                 && matches!(

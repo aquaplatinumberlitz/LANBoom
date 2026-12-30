@@ -60,6 +60,7 @@ mod life;
 mod life_actions;
 pub mod load_driver;
 pub mod lobby;
+pub mod lucci_towers;
 mod logging;
 mod map_profile;
 mod match_journal;

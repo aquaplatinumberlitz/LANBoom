@@ -293,6 +293,8 @@ pub struct Room {
     pub(crate) emu_item_timing: bool,
     /// Bounded server-side sync telemetry (`source=emu_choice`, no invented KR op 149).
     pub(crate) sync_audit: crate::battle_telemetry::SyncAuditLog,
+    pub(crate) lucci_towers: crate::lucci_towers::LucciTowerRound,
+    pub(crate) lucci_round_go_at: Option<std::time::Instant>,
     /// Members that requested the result return before the delayed native
     /// `return180` batch became due.
     outcome_returns_requested: BTreeSet<Membership>,
@@ -348,6 +350,8 @@ impl Default for Room {
             full_game_fast_timing: false,
             emu_item_timing: false,
             sync_audit: crate::battle_telemetry::SyncAuditLog::default(),
+            lucci_towers: crate::lucci_towers::LucciTowerRound::default(),
+            lucci_round_go_at: None,
             outcome_returns_requested: BTreeSet::new(),
         }
     }
@@ -1271,6 +1275,8 @@ impl Room {
         };
         self.bombs.begin(round);
         self.sync_audit.clear();
+        self.lucci_towers.finish();
+        self.lucci_round_go_at = None;
         if let Some(terrain) = &mut self.terrain {
             terrain.begin(round);
         }
@@ -1539,6 +1545,7 @@ impl Room {
             return crate::terrain::Blast {
                 processed: Vec::new(),
                 cleared: std::collections::BTreeSet::new(),
+                hit_solids: std::collections::BTreeSet::new(),
             };
         }
         self.last_blast = Some(now);
@@ -1551,6 +1558,7 @@ impl Room {
             crate::terrain::Blast {
                 processed: Vec::new(),
                 cleared: std::collections::BTreeSet::new(),
+                hit_solids: std::collections::BTreeSet::new(),
             }
         }
     }

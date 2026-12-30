@@ -968,6 +968,114 @@ impl Session {
                             let _ = channel.sender.try_send(due);
                         }
                     }
+                    if !blast.hit_solids.is_empty()
+                        && let Some(go_at) = runtime.model.lucci_round_go_at
+                        && let Some((grid_w, grid_h)) =
+                            runtime.model.terrain.as_ref().map(|t| t.grid_size())
+                    {
+                        let elapsed_ms = now.saturating_duration_since(go_at).as_millis() as u64;
+                        let terrain_kinds = runtime
+                            .model
+                            .terrain
+                            .as_ref()
+                            .map(|t| t.kinds_slice().to_vec())
+                            .unwrap_or_default();
+                        let actions = runtime.model.lucci_towers.on_blast_solids(
+                            ticket.round,
+                            elapsed_ms,
+                            &blast.hit_solids,
+                            grid_w,
+                            grid_h,
+                            &terrain_kinds,
+                        );
+                        for act in actions {
+                            let mut now_pkts = Vec::new();
+                            if let Some(body) = crate::lucci_towers::LucciTowerRound::encode_state(
+                                act.tower.0,
+                                act.tower.1,
+                                crate::lucci_towers::STATE_GOLD_DROP,
+                                1,
+                            ) {
+                                now_pkts.push((
+                                    "lucci_tower_drop".into(),
+                                    packet(wire::TILE_STATE_149_OPCODE, body),
+                                ));
+                            }
+                            let drop_item = [(
+                                act.item_kind,
+                                act.item_index,
+                                act.drop_cell.0,
+                                act.drop_cell.1,
+                            )];
+                            runtime.model.pickups.register_airplane_drops(
+                                ticket.round,
+                                std::iter::once((
+                                    act.drop_cell.0,
+                                    act.drop_cell.1,
+                                    act.item_index,
+                                    act.item_kind,
+                                )),
+                            );
+                            if let Ok(air_body) =
+                                wire::airplane_drop(elapsed_ms as u32, 0, &drop_item)
+                            {
+                                now_pkts.push((
+                                    "lucci_tower_coin199".into(),
+                                    packet(wire::AIRPLANE_DROP_199_OPCODE, air_body),
+                                ));
+                            }
+                            let wait_body = runtime
+                                .model
+                                .lucci_towers
+                                .is_lit_at(
+                                    elapsed_ms.saturating_add(crate::lucci_towers::DROP_ANIM_MS),
+                                    act.tower,
+                                )
+                                .then(|| {
+                                    crate::lucci_towers::LucciTowerRound::encode_state(
+                                        act.tower.0,
+                                        act.tower.1,
+                                        crate::lucci_towers::STATE_GOLD_WAIT,
+                                        0,
+                                    )
+                                })
+                                .flatten();
+                            for &peer_key in &reps {
+                                let Some(channel) = runtime.channels.get(&peer_key.identity) else {
+                                    continue;
+                                };
+                                let mut b_now = Runtime::member_batch(
+                                    peer_key,
+                                    Some(ticket.round),
+                                    0,
+                                    now_pkts.clone(),
+                                );
+                                b_now.origin = Some((
+                                    runtime.scope.clone(),
+                                    peer_key.identity,
+                                    channel.connection,
+                                ));
+                                let _ = channel.sender.try_send(b_now);
+                                if let Some(ref wb) = wait_body {
+                                    let mut b_wait = Runtime::member_batch(
+                                        peer_key,
+                                        Some(ticket.round),
+                                        crate::lucci_towers::DROP_ANIM_MS,
+                                        vec![(
+                                            "lucci_tower_wait".into(),
+                                            packet(wire::TILE_STATE_149_OPCODE, wb.clone()),
+                                        )],
+                                    );
+                                    b_wait.origin = Some((
+                                        runtime.scope.clone(),
+                                        peer_key.identity,
+                                        channel.connection,
+                                    ));
+                                    let _ = channel.sender.try_send(b_wait);
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

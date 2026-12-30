@@ -1,5 +1,20 @@
 # Test-Pyramid Audit & Coverage Snapshot · 27/12/2026
 
+### PangLand golden Lucci towers (`.lucci` `S->C 149` client patch + server state machine) · 30/12/2026
+
+- **Client patch (`tools/lucci_tower_patch.py`, móc vào `tools/pha_d_build_l10n_pack.py::build_exes`):**
+  - Thêm section `.lucci` (`276B`) hook nhánh `default:` tại `0x00e5dca9` của `S->C` dispatcher (`0x00e5d3a0`), xử lý `S->C 149` (`0x95`: `u8 row, u8 col, u8 state, u8 play_sfx`) bằng các sprite đã có sẵn trong `FxTile.idd` (`Tile17/Lucci_S00Off`, `Lucci_G01On`, `Lucci_G02Drop`, `Lucci_G03Wait`, `ObjectTable[2871]`) qua `CGOTileStatic::set_state(state)` (`0x00b33270`) và phát SFX `0x94` (`Wave/Obj_SpitOutLucci`).
+  - Kiểm chặt 7 prologue trên cả 3 bản **`vi`, `en`, `ko`** `CA.exe` (chặn vá trùng `.lucci`): `vi` (`37ca55f2…`), `en` (`cf56117b…`), `ko` (`f51d3e0f…`) đều `PATCH_OK`. Client KR 00967 chưa vá vẫn an toàn (bỏ qua `S->C 149` qua `default:`).
+  - Unit tests: `tools/test_lucci_tower_patch.py` **2/2 PASS** (kiểm thứ tự tham số `(row, col)` + chặn vá trùng + chặn preimage lệch).
+- **Server state machine (`rust/crates/kr-service/src/lucci_towers.rs`, `terrain.rs`, `room.rs`, `room_io/{session_packets,session_lifecycle}.rs`, `kr-wire/src/kr00967/battle.rs`):**
+  - Trích nguyên văn lịch `begingold`/`endgold` và tọa độ object `2871` (`Tile17_Static/Lucci00`) từ `FxMap.idd` cho cả **10 map PangLand** (`PangLand00/02/03/04/06/07/11/12/16`, `Pangland14`). Tắt qua `BOOM_LUCCI_TOWER_EVENT=0`.
+  - Khi bom nổ trúng tháp đang sáng vàng (`Blast::hit_solids`), server phát `S->C 149(G02Drop, sfx=1)` + thả xu/túi vàng `ItemAttr 67..72` qua `S->C 199` (đăng ký `register_airplane_drops` để nhặt thật) + hẹn `G03Wait` sau `800ms` (cooldown `3s`/tháp, tối đa `3` lần/tháp/round).
+  - **Kiểm thử:** `cargo fmt --all`, `cargo clippy --locked -p kr-wire -p kr-service --all-targets -- -D warnings` **PASS**, `18/18` Rust test (`lucci_towers::`, `terrain::`) **PASS**, `check_docs.py` **PASS**.
+- **Wine E2E visual proofs:**
+  - `qa1230-lucci-patch-r2` (`PangLand03`, `CA-lucci.exe` + probe `BOOM_LUCCI_TOWER_PROBE=1` trước khi thay bằng state machine thật): cả **8/8 tháp** đồng bộ A/B đủ 4 state (`0=S00Off`, `1=G01On`, `2=G02Drop`, `3=G03Wait`) + rơi xu 50 & túi 500 + reset về đá xám (`s2c_149=20, s2c_199=2, errs=0, disc=0`).
+  - `qa1230-lucci-prod-r4` (`Pangland14`, `fullgame-lucci-prod-r1.tar.gz`, **không có probe env var**, lịch production mặc định `21s begingold`): `01_before_21s_stone.png` (`02:44`) cả 4/4 tháp màu đá xám → `02_begingold_21s.png`/`02b_peer_begingold_21s.png` (`02:38`) cả 4/4 tháp tự bật sáng vàng lấp lánh đồng bộ trên A và B (`s2c_149=8, labels=['lucci_tower_on'], errs=0, disc=0`).
+- **Lưu ý phạm vi:** verdict lịch sử `dead_in_stock_kr` của stock KR 00967 phía dưới giữ nguyên (không đổi); tính năng mới này chỉ dành cho **client LANBoom đã vá `.lucci`**. Chưa đụng `equipment_rules.rs`, `LANBoom-Linux.tar.gz` đóng gói sẵn hay `user-live-20261229-srv9`.
+
 ### Bot 60% death drops, strict server `170/sub19` checks, & `CGOTileStaticLucci` closed (`dead_in_stock_kr`) · 30/12/2026
 
 - **BOT rơi đồ khi chết `60%` (`bot_ai/brain.rs`, `bot_ai/peer.rs`, `source=kr_static/emu_choice`):**

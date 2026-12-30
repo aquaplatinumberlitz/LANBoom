@@ -1365,6 +1365,20 @@ pub const AIRPLANE_DROP_199_OPCODE: u32 = 199;
 pub const AIRPLANE_DROP_355_OPCODE: u32 = 355;
 pub const AIRPLANE_DROP_662_OPCODE: u32 = 662;
 
+/// Prototype `S->C 149` (`0x95`) tile-state switch for patched LANBoom clients:
+/// `u8 row, u8 col, u8 state, u8 play_lucci_sfx`.
+/// Stock KR 00967 ignores `S->C 149` safely via dispatcher default path.
+pub const TILE_STATE_149_OPCODE: u32 = 149;
+
+pub fn tile_state_149(row: u8, col: u8, state: u8, play_sfx: u8) -> io::Result<Vec<u8>> {
+    let mut out = Vec::with_capacity(4);
+    out.extend(super::put(u64::from(row), Width::U8)?);
+    out.extend(super::put(u64::from(col), Width::U8)?);
+    out.extend(super::put(u64::from(state), Width::U8)?);
+    out.extend(super::put(u64::from(play_sfx), Width::U8)?);
+    Ok(out)
+}
+
 /// Encode a KR 00967 `S->C 355` multi-wave airplane item drop payload:
 /// `u32 server_time_ms, u8 bird_type (0..=100), u8 pass_count, pass_count * (u8 item_count, item_count * (u16 item_kind, u32 item_index, u8 row, u8 col))`.
 pub fn airplane_drop_355(
