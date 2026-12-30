@@ -1169,20 +1169,7 @@ async fn dispatch_brain_actions(
                 drops,
             } => {
                 *life_tick = life_tick.wrapping_add(1);
-                let count = drops.len().min(u8::MAX as usize);
-                let stream_len = 6 + count * 8;
-                let mut transient = Vec::with_capacity(5 + stream_len);
-                transient.push(24);
-                transient.extend_from_slice(&(stream_len as u32).to_le_bytes());
-                transient.push(0);
-                transient.extend_from_slice(&0u32.to_le_bytes());
-                transient.push(count as u8);
-                for &(row, col, index, kind) in &drops[..count] {
-                    transient.push(row);
-                    transient.push(col);
-                    transient.extend_from_slice(&index.to_le_bytes());
-                    transient.extend_from_slice(&kind.to_le_bytes());
-                }
+                let transient = encode_death19_stream(&drops);
                 let mut body = fields(&[
                     (19, U8),
                     (u64::from(slot), U8),
@@ -1261,4 +1248,32 @@ async fn dispatch_brain_actions(
         }
     }
     Ok(())
+}
+
+/// Encode the KR 00967 `127/sub19` death transient stream:
+/// `[24, stream_len_u32, 0, killer_slot_u32, count_u8, count*(row, col, index_u32, kind_u16)]`.
+/// - Uses `u32::MAX` (`NO_KILLER`) so `CA.exe` `0x00e8696c` does not credit slot 0.
+/// - Drops any `index >= MAX_CLIENT_ITEM_INDEX` (`1000`) because `CA.exe` `0x01190470`
+///   (`item_mgr::set_pos`) writes `[esi + index * 0x14 + 0x38]` without bounds checks.
+pub(crate) fn encode_death19_stream(drops: &[(u8, u8, u32, u16)]) -> Vec<u8> {
+    let valid: Vec<(u8, u8, u32, u16)> = drops
+        .iter()
+        .copied()
+        .filter(|&(_, _, index, _)| index < crate::pickups::MAX_CLIENT_ITEM_INDEX)
+        .take(u8::MAX as usize)
+        .collect();
+    let stream_len = 6 + valid.len() * 8;
+    let mut transient = Vec::with_capacity(5 + stream_len);
+    transient.push(24);
+    transient.extend_from_slice(&(stream_len as u32).to_le_bytes());
+    transient.push(0);
+    transient.extend_from_slice(&u32::MAX.to_le_bytes());
+    transient.push(valid.len() as u8);
+    for (row, col, index, kind) in valid {
+        transient.push(row);
+        transient.push(col);
+        transient.extend_from_slice(&index.to_le_bytes());
+        transient.extend_from_slice(&kind.to_le_bytes());
+    }
+    transient
 }

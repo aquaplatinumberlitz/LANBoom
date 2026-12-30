@@ -2362,4 +2362,27 @@ fn bot_death_drops_roll_60_percent_skip_lucci_blocked_cells_and_monster_mode() {
         mon_bot.on_item_picked_up(1, idx, 0);
     }
     assert!(mon_bot.plan_death_drops().is_empty());
+
+    // Dynamic airplane indices (>= 1000) must never enter death-drop streams (`0x01190470`).
+    let mut dyn_bot = BotBrain::new(1, 1, BotDifficulty::Normal, 0, 0, BrainWorld::new(5, 5), 42);
+    dyn_bot.on_item_picked_up(1, 5_001, 0);
+    dyn_bot.on_item_picked_up(1, 1_000, 1);
+    assert!(dyn_bot.plan_death_drops().is_empty());
+
+    let stream = super::peer::encode_death19_stream(&[
+        (2, 3, 13, 0),
+        (2, 4, 1_000, 1),
+        (2, 5, 5_001, 2),
+        (2, 6, 999, 1),
+    ]);
+    assert_eq!(stream[0], 24);
+    assert_eq!(u32::from_le_bytes(stream[1..5].try_into().unwrap()), 22);
+    assert_eq!(stream[5], 0);
+    assert_eq!(
+        u32::from_le_bytes(stream[6..10].try_into().unwrap()),
+        u32::MAX
+    );
+    assert_eq!(stream[10], 2);
+    assert_eq!(u32::from_le_bytes(stream[13..17].try_into().unwrap()), 13);
+    assert_eq!(u32::from_le_bytes(stream[21..25].try_into().unwrap()), 999);
 }

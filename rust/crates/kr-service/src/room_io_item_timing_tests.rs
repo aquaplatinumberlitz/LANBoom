@@ -1358,6 +1358,35 @@ fn death_drop_checked_rejects_wall_box_item_bomb_obstacle_duplicate_death_cell_a
         round.claim(1, 1, &mk_req(1, 8, 4, 14, 1)).reason,
         "accepted_death_drop"
     );
+
+    // Out-of-bounds client item table indices (>= 1000, e.g. airplane drops) must be rejected.
+    let mut big_raw = vec![24];
+    big_raw.extend((7 + 20u32).to_le_bytes());
+    big_raw.push(0);
+    big_raw.extend((2u16).to_le_bytes());
+    for (idx, r, c, k) in [(1_000u32, 6u8, 1u8, 0u32), (5_001, 6, 2, 0)] {
+        big_raw.extend(idx.to_le_bytes());
+        big_raw.extend([r, c]);
+        big_raw.extend(k.to_le_bytes());
+    }
+    big_raw.extend((0u16).to_le_bytes());
+    big_raw.extend([0u8; 2]);
+    let mut big_body = kr_wire::write_uint(big_raw.len() as u64, Width::U32).unwrap();
+    big_body.extend(wire::encode_bytes(&big_raw).unwrap());
+    let big_cat = pickups::Catalog::from_floor(&big_body).unwrap();
+    let mut big_round = pickups::Round::begin(1, &big_cat).unwrap();
+    assert!(big_round.claim(1, 0, &mk_req(0, 6, 1, 1_000, 0)).accepted);
+    assert!(big_round.claim(1, 0, &mk_req(0, 6, 2, 5_001, 0)).accepted);
+    big_round.register_death_drops_checked(
+        1,
+        false,
+        Some(&kinds),
+        &std::collections::BTreeSet::new(),
+        None,
+        [(8, 5, 1_000, 0), (8, 6, 5_001, 0)],
+    );
+    assert!(!big_round.claim(1, 0, &mk_req(0, 8, 5, 1_000, 0)).accepted);
+    assert!(!big_round.claim(1, 0, &mk_req(0, 8, 6, 5_001, 0)).accepted);
 }
 
 #[test]

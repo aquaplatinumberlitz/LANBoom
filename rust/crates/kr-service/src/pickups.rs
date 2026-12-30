@@ -140,6 +140,12 @@ pub(crate) fn is_any_vehicle_kind(kind: u16) -> bool {
     is_vehicle_kind(kind) || is_extra_ship_kind(kind)
 }
 
+/// KR 00967 `CA.exe` item-table capacity (`0x3e8 = 1000`): `0x01190980` and
+/// `0x011904e0` guard `0 <= index < 1000`, while `0x01190470` writes
+/// `[esi + index * 0x14 + 0x38]` unchecked. Dynamic airplane drops (`>= 5000`)
+/// must never be relayed in `S->C 170/sub19`.
+pub(crate) const MAX_CLIENT_ITEM_INDEX: u32 = 1_000;
+
 /// Exact KR `FxContents/Attr/ItemAttr` Lucci values for coin and bag pickups.
 pub(crate) fn lucci_value(kind: u16) -> Option<u32> {
     Some(match kind {
@@ -825,6 +831,8 @@ impl Round {
     }
     /// Strict death-drop registration matching BnbEmu / KR 00967 rules:
     /// - disabled in Monster mode (`is_monster_mode == true`);
+    /// - rejects `index >= MAX_CLIENT_ITEM_INDEX` (`CA.exe` `0x01190470` lacks bounds
+    ///   checks while `0x01190980`/`0x011904e0` require `< 0x3e8`);
     /// - rejects out-of-bounds, `death_cell`, walls/boxes (`terrain_kinds != 0`),
     ///   cells occupied by any floor/hidden/dropped/airplane item (also deduplicating
     ///   coordinates within the same batch), active bombs, and placed obstacles;
@@ -844,6 +852,9 @@ impl Round {
         }
         let (width, height) = self.catalog.grid;
         for (row, column, index, kind) in drops {
+            if index >= MAX_CLIENT_ITEM_INDEX {
+                continue;
+            }
             if row >= height || column >= width {
                 continue;
             }

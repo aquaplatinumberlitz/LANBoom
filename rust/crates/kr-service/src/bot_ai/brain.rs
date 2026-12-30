@@ -969,6 +969,7 @@ impl BotBrain {
         }
         let selected: Vec<(u32, u16)> = eaten
             .into_iter()
+            .filter(|&(index, _)| index < crate::pickups::MAX_CLIENT_ITEM_INDEX)
             .filter(|_| self.next_rand() % 100 < DEATH_DROP_PERCENT)
             .collect();
         if selected.is_empty() {
