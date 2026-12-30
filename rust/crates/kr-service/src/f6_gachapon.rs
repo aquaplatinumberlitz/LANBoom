@@ -59,7 +59,15 @@ pub const HEART_HAMMER_SYS_ID: u32 = 87_007;
 pub const HEART_PLUS_HAMMER_SYS_ID: u32 = 87_006;
 pub const PREMIUM_HAMMER_SYS_ID: u32 = 87_011;
 pub const XMAS_HAMMER_SYS_ID: u32 = 151_619;
-/// Verified `KR 00967` BingBing Coupon item IDs from `fxstock3.ini`:
+/// `sys_item_id = 1` (`Item/Niddle`), `2` (`Item/Dart`), `10_031` (`Item/Shield`), `173` (`Item/Spring`).
+/// (Previously mis-mapped to `50_001/50_002/50_004`, which are `Item/ItemCoupleRing*` in KR 00967!)
+pub const BATTLE_NEEDLE_SYS_ID: u32 = 1;
+pub const BATTLE_DART_SYS_ID: u32 = 2;
+pub const BATTLE_SHIELD_SYS_ID: u32 = 10_031;
+pub const BATTLE_SPRING_SYS_ID: u32 = 173;
+
+/// Verified `KR 00967` BingBing Coupon item IDs (`item_type = 34`, `field_56 = 0` in `S->C 51`
+/// so `CBingBingDlg::0x12a2468` lists ONLY BingBing tickets and never egg hammers).
 /// - `150457` (`stock_id = 8000281`, `럭키빙빙_글로리`, `Icon/ItemLottery26`)
 /// - `153450` (`stock_id = 8000140`, `감마데이 가챠폰`, `Icon/ItemLottery30`)
 /// - `153451` (`stock_id = 8000141`, `감마데이 황금 가챠폰`, `Icon/ItemLottery31`)
@@ -69,6 +77,18 @@ pub const BINGBING_GAMMA_SYS_ID: u32 = 153_450;
 pub const BINGBING_GAMMA_STOCK_ID: u32 = 8_000_140;
 pub const BINGBING_GOLDEN_SYS_ID: u32 = 153_451;
 pub const BINGBING_GOLDEN_STOCK_ID: u32 = 8_000_141;
+
+pub const fn is_bingbing_ticket_sys_id(sys_item_id: u32) -> bool {
+    matches!(
+        sys_item_id,
+        BINGBING_GLORY_SYS_ID
+            | BINGBING_GAMMA_SYS_ID
+            | BINGBING_GOLDEN_SYS_ID
+            | 152_206
+            | 152_264
+            | 152_265
+    )
+}
 
 /// Verified `KR 00967` BigLuckBox `sys_item_id`s from `fxstock1..3.ini` (`type = 34`,
 /// `Icon/ItemBigLuckBox00..15`), exposed via `S->C 682` inside `CBigLuckBoxDlg`.
@@ -174,7 +194,7 @@ pub const MMARBLE_LOOT_TABLE: &[GachaponLootEntry] = &[
 
 pub const MARBLE_COIN_LOOT_TABLE: &[GachaponLootEntry] = &[
     GachaponLootEntry {
-        sys_item_id: 50_001,
+        sys_item_id: BATTLE_NEEDLE_SYS_ID,
         qty: 15,
         weight: 26,
         permanent: false,
@@ -184,7 +204,7 @@ pub const MARBLE_COIN_LOOT_TABLE: &[GachaponLootEntry] = &[
         label_en: b"Needle (x15)",
     },
     GachaponLootEntry {
-        sys_item_id: 50_002,
+        sys_item_id: BATTLE_SHIELD_SYS_ID,
         qty: 15,
         weight: 24,
         permanent: false,
@@ -346,7 +366,7 @@ pub const SELECTION_BOX_BOMB_CHOICES: &[SelectionBoxChoiceSpec] = &[
 
 pub const BIGLUCKBOX_GENERAL_LOOT: &[GachaponLootEntry] = &[
     GachaponLootEntry {
-        sys_item_id: 50_001,
+        sys_item_id: BATTLE_NEEDLE_SYS_ID,
         qty: 15,
         weight: 26,
         permanent: false,
@@ -356,7 +376,7 @@ pub const BIGLUCKBOX_GENERAL_LOOT: &[GachaponLootEntry] = &[
         label_en: b"Needle (x15)",
     },
     GachaponLootEntry {
-        sys_item_id: 50_002,
+        sys_item_id: BATTLE_SHIELD_SYS_ID,
         qty: 15,
         weight: 24,
         permanent: false,
@@ -409,7 +429,7 @@ pub const BIGLUCKBOX_GENERAL_LOOT: &[GachaponLootEntry] = &[
 
 pub const BIGLUCKBOX_CHAR_LOOT: &[GachaponLootEntry] = &[
     GachaponLootEntry {
-        sys_item_id: 50_001,
+        sys_item_id: BATTLE_NEEDLE_SYS_ID,
         qty: 20,
         weight: 30,
         permanent: false,
@@ -635,7 +655,7 @@ pub struct GachaponLootEntry {
 
 pub const BASKET_LOOT_TABLE: &[GachaponLootEntry] = &[
     GachaponLootEntry {
-        sys_item_id: 50_001, // Needle
+        sys_item_id: BATTLE_NEEDLE_SYS_ID, // Needle
         qty: 10,
         weight: 28,
         permanent: false,
@@ -645,7 +665,7 @@ pub const BASKET_LOOT_TABLE: &[GachaponLootEntry] = &[
         label_en: b"Needle (x10)",
     },
     GachaponLootEntry {
-        sys_item_id: 50_002, // Shield
+        sys_item_id: BATTLE_SHIELD_SYS_ID, // Shield
         qty: 10,
         weight: 26,
         permanent: false,
@@ -655,7 +675,7 @@ pub const BASKET_LOOT_TABLE: &[GachaponLootEntry] = &[
         label_en: b"Shield (x10)",
     },
     GachaponLootEntry {
-        sys_item_id: 50_004, // Spring
+        sys_item_id: BATTLE_SPRING_SYS_ID, // Spring
         qty: 10,
         weight: 20,
         permanent: false,
@@ -701,7 +721,7 @@ pub const BASKET_LOOT_TABLE: &[GachaponLootEntry] = &[
 /// every `sys_item_id` is verified in KR `00967` `fxstock0..3.ini`.
 pub const BASKET_PLUS_LOOT_TABLE: &[GachaponLootEntry] = &[
     GachaponLootEntry {
-        sys_item_id: 50_002, // Shield
+        sys_item_id: BATTLE_SHIELD_SYS_ID, // Shield
         qty: 15,
         weight: 22,
         permanent: false,
@@ -711,7 +731,7 @@ pub const BASKET_PLUS_LOOT_TABLE: &[GachaponLootEntry] = &[
         label_en: b"Shield (x15)",
     },
     GachaponLootEntry {
-        sys_item_id: 50_001, // Needle
+        sys_item_id: BATTLE_NEEDLE_SYS_ID, // Needle
         qty: 15,
         weight: 20,
         permanent: false,
@@ -786,7 +806,7 @@ pub const BASKET_PLUS_LOOT_TABLE: &[GachaponLootEntry] = &[
 /// `source=design`: KR 00967 ships no built-in loot/probability table in client packs.
 pub const BASKET_COUPON_LOOT_TABLE: &[GachaponLootEntry] = &[
     GachaponLootEntry {
-        sys_item_id: 50_001,
+        sys_item_id: BATTLE_NEEDLE_SYS_ID,
         qty: 10,
         weight: 26,
         permanent: false,
@@ -796,7 +816,7 @@ pub const BASKET_COUPON_LOOT_TABLE: &[GachaponLootEntry] = &[
         label_en: b"Needle (x10)",
     },
     GachaponLootEntry {
-        sys_item_id: 50_002,
+        sys_item_id: BATTLE_SHIELD_SYS_ID,
         qty: 10,
         weight: 24,
         permanent: false,
@@ -806,7 +826,7 @@ pub const BASKET_COUPON_LOOT_TABLE: &[GachaponLootEntry] = &[
         label_en: b"Shield (x10)",
     },
     GachaponLootEntry {
-        sys_item_id: 50_004,
+        sys_item_id: BATTLE_SPRING_SYS_ID,
         qty: 10,
         weight: 18,
         permanent: false,
@@ -871,7 +891,7 @@ pub const BASKET_BLUE_LOOT_TABLE: &[GachaponLootEntry] = &[
         label_en: b"Orange Bait (x60)",
     },
     GachaponLootEntry {
-        sys_item_id: 50_002,
+        sys_item_id: BATTLE_SHIELD_SYS_ID,
         qty: 12,
         weight: 24,
         permanent: false,
@@ -881,7 +901,7 @@ pub const BASKET_BLUE_LOOT_TABLE: &[GachaponLootEntry] = &[
         label_en: b"Shield (x12)",
     },
     GachaponLootEntry {
-        sys_item_id: 50_004,
+        sys_item_id: BATTLE_SPRING_SYS_ID,
         qty: 12,
         weight: 18,
         permanent: false,
@@ -936,7 +956,7 @@ pub const BASKET_BLUE_LOOT_TABLE: &[GachaponLootEntry] = &[
 /// `source=design`: higher rare/summer-bomb rates than `87004`.
 pub const BASKET_BLUE_PLUS_LOOT_TABLE: &[GachaponLootEntry] = &[
     GachaponLootEntry {
-        sys_item_id: 50_002,
+        sys_item_id: BATTLE_SHIELD_SYS_ID,
         qty: 15,
         weight: 22,
         permanent: false,
@@ -946,7 +966,7 @@ pub const BASKET_BLUE_PLUS_LOOT_TABLE: &[GachaponLootEntry] = &[
         label_en: b"Shield (x15)",
     },
     GachaponLootEntry {
-        sys_item_id: 50_004,
+        sys_item_id: BATTLE_SPRING_SYS_ID,
         qty: 15,
         weight: 18,
         permanent: false,
@@ -1021,7 +1041,7 @@ pub const BASKET_BLUE_PLUS_LOOT_TABLE: &[GachaponLootEntry] = &[
 /// `source=design`: inspired by Namu Wiki anniversary/love theme; all IDs verified in `fxstock`.
 pub const BASKET_HEART_LOOT_TABLE: &[GachaponLootEntry] = &[
     GachaponLootEntry {
-        sys_item_id: 50_001,
+        sys_item_id: BATTLE_NEEDLE_SYS_ID,
         qty: 12,
         weight: 26,
         permanent: false,
@@ -1031,7 +1051,7 @@ pub const BASKET_HEART_LOOT_TABLE: &[GachaponLootEntry] = &[
         label_en: b"Needle (x12)",
     },
     GachaponLootEntry {
-        sys_item_id: 50_002,
+        sys_item_id: BATTLE_SHIELD_SYS_ID,
         qty: 12,
         weight: 22,
         permanent: false,
@@ -1096,7 +1116,7 @@ pub const BASKET_HEART_LOOT_TABLE: &[GachaponLootEntry] = &[
 /// `source=design`: higher rare/love-item rates than `87007`.
 pub const BASKET_HEART_PLUS_LOOT_TABLE: &[GachaponLootEntry] = &[
     GachaponLootEntry {
-        sys_item_id: 50_001,
+        sys_item_id: BATTLE_NEEDLE_SYS_ID,
         qty: 15,
         weight: 20,
         permanent: false,
@@ -1286,7 +1306,7 @@ pub const BASKET_PREMIUM_LOOT_TABLE: &[GachaponLootEntry] = &[
 /// `source=design`: inspired by Namu Wiki Christmas-event theme; all icons verified in KR packs.
 pub const BASKET_XMAS_LOOT_TABLE: &[GachaponLootEntry] = &[
     GachaponLootEntry {
-        sys_item_id: 50_001,
+        sys_item_id: BATTLE_NEEDLE_SYS_ID,
         qty: 12,
         weight: 22,
         permanent: false,
@@ -1296,7 +1316,7 @@ pub const BASKET_XMAS_LOOT_TABLE: &[GachaponLootEntry] = &[
         label_en: b"Needle (x12)",
     },
     GachaponLootEntry {
-        sys_item_id: 50_002,
+        sys_item_id: BATTLE_SHIELD_SYS_ID,
         qty: 12,
         weight: 20,
         permanent: false,
@@ -1375,6 +1395,101 @@ struct PlayerGachaponState {
     spin_seq: u64,
     rng_state: u64,
 }
+
+/// Golden BingBing (`153451`, `감마데이 황금 가챠폰` / `Icon/ItemLottery31`) loot table.
+/// `source=design`: higher rare/permanent rates than standard BingBing tickets.
+pub const BINGBING_GOLDEN_LOOT_TABLE: &[GachaponLootEntry] = &[
+    GachaponLootEntry {
+        sys_item_id: BATTLE_NEEDLE_SYS_ID,
+        qty: 20,
+        weight: 18,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Kim (x20)",
+        label_en: b"Needle (x20)",
+    },
+    GachaponLootEntry {
+        sys_item_id: BATTLE_SHIELD_SYS_ID,
+        qty: 20,
+        weight: 18,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Khiên (x20)",
+        label_en: b"Shield (x20)",
+    },
+    GachaponLootEntry {
+        sys_item_id: BATTLE_DART_SYS_ID,
+        qty: 15,
+        weight: 14,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Phi tiêu (x15)",
+        label_en: b"Dart (x15)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_248,
+        qty: 3,
+        weight: 14,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Đồng hồ cát (x3)",
+        label_en: b"Sandglass (x3)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_419,
+        qty: 4,
+        weight: 12,
+        permanent: false,
+        is_rare: true,
+        duplicate_lucci: 0,
+        label_vi: "Đá mở khóa thú cưng (x4)",
+        label_en: b"Pet Unlock Stone (x4)",
+    },
+    GachaponLootEntry {
+        sys_item_id: TIMESTOP_SYS_ID,
+        qty: 1,
+        weight: 9,
+        permanent: false,
+        is_rare: true,
+        duplicate_lucci: 0,
+        label_vi: "Ngưng thời gian",
+        label_en: b"Time Stop",
+    },
+    GachaponLootEntry {
+        sys_item_id: 150_552,
+        qty: 1,
+        weight: 6,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 6_000,
+        label_vi: "Loa tình yêu toàn bộ",
+        label_en: b"Love All Speaker",
+    },
+    GachaponLootEntry {
+        sys_item_id: 20_010,
+        qty: 1,
+        weight: 5,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 6_000,
+        label_vi: "Bóng bơi biển xanh",
+        label_en: b"Blue Sea Bomb",
+    },
+    GachaponLootEntry {
+        sys_item_id: 20_015,
+        qty: 1,
+        weight: 4,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 6_000,
+        label_vi: "Bom Noel #15",
+        label_en: b"Noel Bomb #15",
+    },
+];
 
 impl PlayerGachaponState {
     fn next_rand(&mut self, salt: u64) -> u64 {
@@ -1515,6 +1630,13 @@ impl F6GachaponEngine {
         }
         if tag == "marblecoin" {
             return MARBLE_COIN_LOOT_TABLE;
+        }
+        if tag == "bingbing" {
+            return if consume_sys_id == BINGBING_GOLDEN_SYS_ID {
+                BINGBING_GOLDEN_LOOT_TABLE
+            } else {
+                BASKET_PLUS_LOOT_TABLE
+            };
         }
         if matches!(
             consume_sys_id,
@@ -1748,8 +1870,15 @@ impl F6GachaponEngine {
                 let coupon_id = if req.coupon_sn != 0 {
                     req.coupon_sn
                 } else {
-                    BINGBING_GLORY_SYS_ID
+                    BINGBING_GOLDEN_SYS_ID
                 };
+                if !is_bingbing_ticket_sys_id(coupon_id) {
+                    return Ok(vec![C4Delivery::packet(
+                        player_id,
+                        290,
+                        encode_gachapon_result_290_err(coupon_id, 0, 5, None)?,
+                    )]);
+                }
                 self.execute_draws(
                     store,
                     player_id,
@@ -2217,7 +2346,10 @@ impl F6GachaponEngine {
                         // (`0x11aece0`) and pushing onto `CBasketDlg`'s reward vector (`0x12aa92c`).
                         item_sn: prize.sys_item_id,
                         sys_item_id: prize.sys_item_id,
-                        term_or_expire: 0,
+                        // Verified in `CBasketDlg::0x1296a0f` (`0x1199e00` -> `+0x68` -> badge slot):
+                        // pass `qty` here for stackables so pedestals show real count instead of `0`,
+                        // while `bag_inserts` below keeps `term = 0` (stackable, non-timed).
+                        term_or_expire: if prize.permanent { 0 } else { prize.qty },
                         qty: prize.qty,
                         extra_flag: 0,
                         prize_label: label,
@@ -3172,6 +3304,67 @@ mod tests {
             let rem = inv.iter().find(|i| i.sku_id == sku).unwrap().quantity;
             assert_eq!(rem, 1, "hammer {sys_id} ({sku}) must consume exactly 1");
         }
+        // BingBing (C->S 562) must REJECT egg hammers (e.g. 87004) and accept Golden ticket 153451.
+        let bad_bb = BingBingSpinRequest562 {
+            card_mode: 0,
+            coupon_sn: BLUE_HAMMER_SYS_ID,
+            count: 1,
+        }
+        .encode()
+        .unwrap();
+        let bad_out = engine
+            .dispatch(&mut store, pid, 562, &bad_bb, ts + 20)
+            .unwrap();
+        assert_eq!(bad_out[0].opcode, 290);
+        assert_eq!(
+            kr_wire::read_uint(&bad_out[0].body[..1], kr_wire::Width::U8).unwrap(),
+            0,
+            "BingBing must reject egg hammer 87004"
+        );
+        // Verify Blue hammer qty untouched.
+        let inv_check = store.list_inventory(pid, ts + 21).unwrap();
+        assert_eq!(
+            inv_check
+                .iter()
+                .find(|i| i.sku_id == "kr-item-1601121")
+                .unwrap()
+                .quantity,
+            1
+        );
+        // Seed and spin Golden BingBing ticket (153451 / 8000141).
+        store
+            .admin_grant_item(
+                &TEST_ADMIN,
+                pid,
+                "kr-item-8000141",
+                ItemGrant::Stackable { max_stack: 99 },
+                2,
+                "seed-golden-bb",
+                Some(ts + 25),
+            )
+            .unwrap();
+        let ok_bb = BingBingSpinRequest562 {
+            card_mode: 0,
+            coupon_sn: BINGBING_GOLDEN_SYS_ID,
+            count: 1,
+        }
+        .encode()
+        .unwrap();
+        let ok_out = engine
+            .dispatch(&mut store, pid, 562, &ok_bb, ts + 26)
+            .unwrap();
+        assert_eq!(ok_out[0].opcode, 290);
+        assert_eq!(
+            kr_wire::read_uint(&ok_out[0].body[..1], kr_wire::Width::U8).unwrap(),
+            1,
+            "BingBing must accept Golden ticket 153451"
+        );
+        assert_eq!(
+            F6GachaponEngine::loot_table_for("bingbing", BINGBING_GOLDEN_SYS_ID)
+                .first()
+                .map(|e| e.sys_item_id),
+            Some(BATTLE_NEEDLE_SYS_ID)
+        );
         let _ = std::fs::remove_dir_all(db.parent().unwrap());
     }
 }

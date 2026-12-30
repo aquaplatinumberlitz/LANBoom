@@ -467,6 +467,9 @@ impl LoadedShopSsi1Catalog {
         const PREMIUM_HAMMER_X10_STOCK_KEY: u32 = 1_600_557;
         const XMAS_HAMMER_X1_STOCK_KEY: u32 = 1_600_730;
         const XMAS_HAMMER_X10_STOCK_KEY: u32 = 1_600_731;
+        const BINGBING_GOLDEN_STOCK_KEY: u32 = 8_000_141;
+        const BINGBING_GLORY_STOCK_KEY: u32 = 8_000_281;
+        const BINGBING_GAMMA_STOCK_KEY: u32 = 8_000_140;
         for part in &mut fxstock_parts {
             *part = kr_wire::kr00967::f4_shop_mypage::rewrite_fxstock_stream(
                 part,
@@ -501,6 +504,9 @@ impl LoadedShopSsi1Catalog {
                         }
                         XMAS_HAMMER_X1_STOCK_KEY => (1_500, 1_500, 1, Some([0, 5]), Some(983)),
                         XMAS_HAMMER_X10_STOCK_KEY => (15_000, 15_000, 1, Some([0, 5]), Some(982)),
+                        BINGBING_GOLDEN_STOCK_KEY => (1_500, 1_500, 1, Some([0, 5]), Some(981)),
+                        BINGBING_GLORY_STOCK_KEY => (1_000, 1_000, 1, Some([0, 5]), Some(980)),
+                        BINGBING_GAMMA_STOCK_KEY => (1_000, 1_000, 1, Some([0, 5]), Some(979)),
                         _ => (price, ref_price, currency, None, None),
                     };
                     kr_wire::kr00967::f4_shop_mypage::FxStockRecordPatch {
@@ -624,6 +630,14 @@ impl LoadedShopSsi1Catalog {
                 &rec.icon,
             ) {
                 rec.icon = normalized;
+            }
+            // `CBingBingDlg::0x12a2333 -> 0x12a2468` lists every `item_type == 34` record
+            // whose `CSysItem+0x38` (`field_56`) is `0`. Mark non-ticket `type 34` items
+            // (egg hammers, sandglass, DTT CD, marble keys) with `field_56 = 1` so BingBing
+            // shows ONLY BingBing tickets (`ItemLottery*`). `CBasketDlg` uses `S->C 292` and
+            // does not inspect `field_56`.
+            if rec.item_type == 34 && !crate::f6_gachapon::is_bingbing_ticket_sys_id(rec.item_id) {
+                rec.field_56 = 1;
             }
         }
 
