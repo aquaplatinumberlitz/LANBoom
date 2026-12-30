@@ -155,7 +155,7 @@ pub(super) async fn build_f4_inventory_224_payload(
             }
             if cat
                 .native_sys_id(&eq.sku_id)
-                .is_some_and(|id| cat.uses_cosmetic_subslot(id))
+                .is_some_and(|id| cat.uses_cosmetic_subslot(id) || cat.is_battle_slot_item(id))
                 && !eq.slot.starts_with("kr-slot-t")
             {
                 return None;
@@ -185,7 +185,9 @@ pub(super) async fn build_f4_inventory_224_payload(
     };
     // S→C 224 resets the bag, including when empty. Session entitlements are not ownership.
     let now = crate::account_serving::LoadedShopSsi1Catalog::now_unix_secs();
-    let mut records = Vec::with_capacity(items.len());
+    let mut records: Vec<ItemRecord11CE930> = Vec::with_capacity(items.len());
+    let mut battle_stack_index: std::collections::HashMap<u32, (usize, Option<i64>)> =
+        std::collections::HashMap::new();
     for item in items.into_iter().filter(|i| i.active) {
         let sys_item_id = if let Some(item_key) = item
             .sku_id
@@ -258,9 +260,10 @@ pub(super) async fn build_f4_inventory_224_payload(
         }
         let qty = u32::try_from(item.quantity.max(1)).unwrap_or(u32::MAX);
         // 0x11862A0 only returns registered items marked 249 to the bag on removal.
+        let is_battle = cat.is_battle_slot_item(sys_item_id);
         let equip_slot: u8 = if sys_item_id != 0 && bombs.contains(&sys_item_id) {
             249
-        } else if cat.uses_cosmetic_subslot(sys_item_id) {
+        } else if cat.uses_cosmetic_subslot(sys_item_id) || is_battle {
             equipped_by_sku.get(&item.sku_id).copied().unwrap_or(255)
         } else if equipped_pet_sys_id == Some(sys_item_id)
             || equipped_by_sku.contains_key(&item.sku_id)
@@ -270,6 +273,36 @@ pub(super) async fn build_f4_inventory_224_payload(
             255
         };
         let (raw8, d) = inventory_expiry(item.expires_at, now);
+        // Active battle items (CSysItem type 1: Needle/Dart/Shield/Spring) can
+        // exist under multiple SKUs (e.g. kr-item-* and kr-sysitem-*). Merge
+        // them into one S->C 224 stack so CA.exe keeps the real quickslot
+        // (192, 193, ...) without duplicate bag rows (255) that trigger a
+        // spurious C->S 512 unequip on MyPage close.
+        if is_battle {
+            if let Some((idx, existing_end)) = battle_stack_index.get_mut(&sys_item_id) {
+                let rec = &mut records[*idx];
+                rec.c = rec.c.saturating_add(qty);
+                if rec.b == 255 && equip_slot != 255 {
+                    rec.b = u16::from(equip_slot);
+                }
+                match (*existing_end, item.expires_at) {
+                    (None, _) => {}
+                    (Some(_), None) => {
+                        *existing_end = None;
+                        rec.raw8 = raw8;
+                        rec.d = d;
+                    }
+                    (Some(cur), Some(cand)) if cand > cur => {
+                        *existing_end = Some(cand);
+                        rec.raw8 = raw8;
+                        rec.d = d;
+                    }
+                    (Some(_), Some(_)) => {}
+                }
+                continue;
+            }
+            battle_stack_index.insert(sys_item_id, (records.len(), item.expires_at));
+        }
         records.push(ItemRecord11CE930 {
             a: sys_item_id,
             b: u16::from(equip_slot),

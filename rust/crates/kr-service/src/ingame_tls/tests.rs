@@ -3755,3 +3755,155 @@ fn sale_receipt_preserves_stack_and_special_inventory_paths() {
     badge.item_type = 47;
     assert_eq!(sale(&badge, 0, false), fallback);
 }
+
+#[test]
+fn battle_slot_items_preserve_quickslots_and_merge_duplicates() {
+    use kr_wire::Width;
+    use kr_wire::kr00967::f4_shop_mypage::SysItemCatalogRecord;
+    use kr_wire::kr00967::inventory::Inventory224;
+
+    let _serial = TEST_SERIAL.lock().unwrap();
+    let temp = Temp::new();
+    let mut store = Store::open(&temp.db()).unwrap();
+    let admin = Admin {
+        actor: "test",
+        reason: "battle quickslots",
+    };
+    store.begin_instance(&admin, 100).unwrap();
+    let player = store
+        .create_account(&admin, "SlotUser", "SlotUserA", PASSWORD, 100)
+        .unwrap();
+    let pid = player.player_id;
+    let stack = crate::accounts::ItemGrant::Stackable { max_stack: 999 };
+    // Duplicate SKUs for Shield (10031) and Needle (1), matching live DB.
+    store
+        .admin_grant_item(&admin, pid, "kr-item-1600495", stack, 50, "g-s1", 101)
+        .unwrap();
+    store
+        .admin_grant_item(&admin, pid, "kr-sysitem-10031", stack, 30, "g-s2", 102)
+        .unwrap();
+    store
+        .admin_grant_item(&admin, pid, "kr-item-1600004", stack, 2, "g-n1", 103)
+        .unwrap();
+    store
+        .admin_grant_item(&admin, pid, "kr-item-1700080", stack, 80, "g-n2", 104)
+        .unwrap();
+    store
+        .admin_grant_item(&admin, pid, "kr-sysitem-1", stack, 30, "g-n3", 105)
+        .unwrap();
+    drop(store);
+
+    fs::write(temp.0.join("fxstock0.ini"), wrap_ssi1(&[0, 0, 0, 0, 0])).unwrap();
+    let mut cat = crate::account_serving::LoadedShopSsi1Catalog::load(&temp.0).unwrap();
+    for (key, id) in [(1_600_495, 10_031), (1_600_004, 1), (1_700_080, 1)] {
+        cat.item_ids_by_key.insert(key, id);
+        cat.lucci_prices.insert(key, 0);
+    }
+    for id in [1_u32, 10_031] {
+        cat.sys_items_by_id.insert(
+            id,
+            SysItemCatalogRecord {
+                item_id: id,
+                item_type: 1,
+                icon: vec![],
+                field_56: 0,
+                field_68: 0,
+                field_80: 0,
+                name: vec![],
+                rarity_grade: 0,
+                field_128: 0,
+                field_140: 0,
+            },
+        );
+    }
+
+    runtime().block_on(async {
+        let worker = crate::account_worker::Worker::open(temp.db(), 8, Duration::from_secs(5))
+            .await
+            .unwrap();
+        let service = worker.service();
+        let mut state = resources(worker.client());
+        let res = Arc::get_mut(&mut state).unwrap();
+        res.account_service = Some(service.clone());
+        res.shop_ssi1_catalog = Some(Arc::new(cat));
+        res.allow_f4_shop_521_746 = true;
+
+        // Equip Shield into slot 192 (ô 1) and Needle into slot 193 (ô 2) via C->S 512.
+        let equip_both = fields(&[
+            (3, Width::U8),
+            (0, Width::U8),
+            (2, Width::U16),
+            (192, Width::U16),
+            (10_031, Width::U32),
+            (193, Width::U16),
+            (1, Width::U32),
+        ]);
+        let r = persist_f4_equip_512_for_player(pid, res, &equip_both)
+            .await
+            .unwrap();
+        assert_eq!((r.0, r.2, r.3, r.4), (1, 193, 1, true));
+
+        // Legacy C->S 770 must not flatten item_type == 1 quickslots to kr-slot-0.
+        let mut body_770 = vec![0u8, 1u8 ^ 0x5a, 0x5a, 1u8 ^ 0x5a, 0x5a, 1u8 ^ 0x5a];
+        body_770.extend_from_slice(&1u32.to_le_bytes());
+        assert!(
+            persist_f4_equip_770_for_player(pid, res, &body_770)
+                .await
+                .is_none()
+        );
+        assert!(
+            service
+                .equipped_list(pid)
+                .await
+                .unwrap()
+                .iter()
+                .all(|e| e.slot != "kr-slot-0")
+        );
+
+        // S->C 224 must emit exactly one merged record per sys_item_id with real sub-slots.
+        let BagSnapshot { payload, .. } = build_f4_inventory_224_payload(pid, res)
+            .await
+            .unwrap()
+            .unwrap();
+        let items = Inventory224::decode(&payload)
+            .unwrap()
+            .groups
+            .pop()
+            .unwrap()
+            .items;
+        let shields: Vec<_> = items.iter().filter(|r| r.a == 10_031).collect();
+        let needles: Vec<_> = items.iter().filter(|r| r.a == 1).collect();
+        assert_eq!(shields.len(), 1);
+        assert_eq!(needles.len(), 1);
+        assert_eq!((shields[0].b, shields[0].c), (192, 80));
+        assert_eq!((needles[0].b, needles[0].c), (193, 112));
+
+        // Genuine unequip (sub_slot 255) removes only Needle and keeps Shield in 192.
+        let unequip_needle = fields(&[
+            (3, Width::U8),
+            (0, Width::U8),
+            (1, Width::U16),
+            (255, Width::U16),
+            (1, Width::U32),
+        ]);
+        let r = persist_f4_equip_512_for_player(pid, res, &unequip_needle)
+            .await
+            .unwrap();
+        assert_eq!((r.0, r.3, r.4), (1, 0, true));
+
+        let BagSnapshot { payload, .. } = build_f4_inventory_224_payload(pid, res)
+            .await
+            .unwrap()
+            .unwrap();
+        let items = Inventory224::decode(&payload)
+            .unwrap()
+            .groups
+            .pop()
+            .unwrap()
+            .items;
+        let shield = items.iter().find(|r| r.a == 10_031).unwrap();
+        let needle = items.iter().find(|r| r.a == 1).unwrap();
+        assert_eq!((shield.b, shield.c), (192, 80));
+        assert_eq!((needle.b, needle.c), (255, 112));
+    });
+}

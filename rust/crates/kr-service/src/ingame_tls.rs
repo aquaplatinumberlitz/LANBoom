@@ -1990,6 +1990,7 @@ pub(super) async fn persist_f4_equip_770_for_player(
                 // Both can echo session characters; never auto-buy them on close.
                 if cat.is_bomb(sys_item_id)
                     || cat.uses_cosmetic_subslot(sys_item_id)
+                    || cat.is_battle_slot_item(sys_item_id)
                     || (resources.is_unlock_all()
                         && cat.bomber_unlock_sys_ids().contains(&sys_item_id))
                 {

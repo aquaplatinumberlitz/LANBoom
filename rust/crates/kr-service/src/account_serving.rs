@@ -1295,6 +1295,12 @@ impl LoadedShopSsi1Catalog {
             .is_some_and(|r| matches!(r.item_type, 4 | 5 | 6 | 10 | 12 | 18 | 19 | 28 | 29))
     }
 
+    pub(crate) fn is_battle_slot_item(&self, id: u32) -> bool {
+        self.sys_items_by_id
+            .get(&id)
+            .is_some_and(|r| r.item_type == 1)
+    }
+
     /// LevelChanger in slot 218 changes the room medal only. Both durations
     /// of each stock item resolve to the same sysitem; 217 is a separate badge.
     pub(crate) fn room_level_delta(
