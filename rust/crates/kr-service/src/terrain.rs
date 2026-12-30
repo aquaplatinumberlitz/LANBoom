@@ -436,6 +436,10 @@ impl Terrain {
                 .get(&(row, column))
                 .is_some_and(|&until| now < until)
     }
+    /// Read-only view of raw cell kinds (`0=empty, 1=solid, 2=breakable`).
+    pub(crate) fn kinds_slice(&self) -> &[u8] {
+        &self.kinds
+    }
     /// Return all currently open floor cells (`kind == 0`).
     pub(crate) fn empty_cells(&self) -> Vec<(u8, u8)> {
         let mut out = Vec::new();

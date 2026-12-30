@@ -543,6 +543,9 @@ pub enum BotLifeState {
     Dead,
 }
 
+/// KR 00967 `ItemAttr` header & BnbEmu `DEFAULT_DEATH_DROP_PERCENT` (60%).
+pub const DEATH_DROP_PERCENT: u64 = 60;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BotAction {
     PlaceBomb118 {
@@ -572,6 +575,8 @@ pub enum BotAction {
     SendDeath19 {
         pixel_x: u16,
         pixel_y: u16,
+        /// KR 00967 `127/sub19` death-dropped items `(row, col, index, kind)`.
+        drops: Vec<(u8, u8, u32, u16)>,
     },
     UseShield127 {
         pixel_x: u16,
@@ -626,6 +631,10 @@ pub struct BotBrain {
     pub needle_supported: bool,
     pub rescue_supported: bool,
     pub shield_supported: bool,
+    /// When `true` (default in PvP; disabled in Monster mode), bots roll
+    /// `DEATH_DROP_PERCENT` (60%) for eaten non-Lucci items on death.
+    pub death_drop_enabled: bool,
+    eaten_items: Vec<(u32, u16)>,
     active_flames: BTreeMap<Tile, u64>,
     last_decision_ms: Option<u64>,
     last_move_step_ms: Option<u64>,
@@ -670,6 +679,8 @@ impl BotBrain {
             needle_supported: true,
             rescue_supported: true,
             shield_supported: false,
+            death_drop_enabled: true,
+            eaten_items: Vec::new(),
             active_flames: BTreeMap::new(),
             last_decision_ms: None,
             last_move_step_ms: None,
@@ -916,6 +927,9 @@ impl BotBrain {
         self.world.items.remove(&index);
         self.claimed_indices.remove(&index);
         if slot == self.slot {
+            if crate::pickups::lucci_value(kind).is_none() {
+                self.eaten_items.push((index, kind));
+            }
             match kind {
                 0 => {
                     self.stats.capacity = (self.stats.capacity + 1).min(self.stats.max_capacity);
@@ -938,6 +952,77 @@ impl BotBrain {
                 _ => {}
             }
         }
+    }
+
+    /// Roll KR 00967 / BnbEmu `DEATH_DROP_PERCENT` (60%) for eaten non-Lucci items
+    /// on death, placing drops on distinct open floor cells away from the death
+    /// tile, walls/boxes, live items, and active bombs. Always clears `eaten_items`.
+    pub(crate) fn plan_death_drops(&mut self) -> Vec<(u8, u8, u32, u16)> {
+        let mut eaten = std::mem::take(&mut self.eaten_items);
+        if !self.death_drop_enabled || eaten.is_empty() {
+            return Vec::new();
+        }
+        // Fisher-Yates shuffle eaten items.
+        for i in (1..eaten.len()).rev() {
+            let j = (self.next_rand() as usize) % (i + 1);
+            eaten.swap(i, j);
+        }
+        let selected: Vec<(u32, u16)> = eaten
+            .into_iter()
+            .filter(|_| self.next_rand() % 100 < DEATH_DROP_PERCENT)
+            .collect();
+        if selected.is_empty() {
+            return Vec::new();
+        }
+        let width = self.world.width;
+        let height = self.world.height;
+        let mut candidates = Vec::new();
+        for row in 0..height {
+            for col in 0..width {
+                if (row, col) == (self.row, self.col) {
+                    continue;
+                }
+                let idx = usize::from(row) * usize::from(width) + usize::from(col);
+                if self.world.cells.get(idx) != Some(&CellKind::Empty) {
+                    continue;
+                }
+                if self.world.move_ports.get(idx) == Some(&0) {
+                    continue;
+                }
+                if self
+                    .world
+                    .items
+                    .values()
+                    .any(|item| (item.row, item.col) == (row, col))
+                {
+                    continue;
+                }
+                if self
+                    .world
+                    .bombs
+                    .values()
+                    .any(|bomb| (bomb.row, bomb.col) == (row, col))
+                {
+                    continue;
+                }
+                candidates.push((row, col));
+            }
+        }
+        if candidates.is_empty() {
+            return Vec::new();
+        }
+        for i in (1..candidates.len()).rev() {
+            let j = (self.next_rand() as usize) % (i + 1);
+            candidates.swap(i, j);
+        }
+        let limit = selected.len().min(candidates.len()).min(u8::MAX as usize);
+        (0..limit)
+            .map(|i| {
+                let (row, col) = candidates[i];
+                let (index, kind) = selected[i];
+                (row, col, index, kind)
+            })
+            .collect()
     }
 
     pub fn on_peer_udp(&mut self, udp: PeerUdpState, now_ms: u64) {
@@ -1314,9 +1399,11 @@ impl BotBrain {
                     self.life = BotLifeState::Dead;
                     self.moving = false;
                     self.target_tile = None;
+                    let drops = self.plan_death_drops();
                     actions.push(BotAction::SendDeath19 {
                         pixel_x: self.pixel_x.max(0) as u16,
                         pixel_y: self.pixel_y.max(0) as u16,
+                        drops,
                     });
                     return actions;
                 }

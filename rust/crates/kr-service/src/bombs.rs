@@ -640,6 +640,18 @@ impl Ledger {
         })
     }
 
+    /// Returns the grid cells occupied by active, non-detonated bombs in `round`.
+    pub(crate) fn active_cells(&self, round: u64) -> std::collections::BTreeSet<(u8, u8)> {
+        if self.generation != Some(round) {
+            return std::collections::BTreeSet::new();
+        }
+        self.active
+            .values()
+            .filter(|active| !active.detonated)
+            .map(|active| (active.request.row, active.request.column))
+            .collect()
+    }
+
     /// Accept a C2S 108 object-hit report. The object ID is authoritative when
     /// present; 0xffff and stale IDs fall back to the reported grid cell, as
     /// the native client can report a hit before S2C 159 has filled the ID.

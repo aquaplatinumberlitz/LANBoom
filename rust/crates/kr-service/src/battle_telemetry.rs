@@ -19,8 +19,15 @@
 //!   `CGOTileStaticLucci` (`0x00f158c0..0x00f15aa9`) right after emitting
 //!   `C->S 149 (0x95)` (`u16 kind, u32 x, u32 y, u8 row, u8 col`). No `S->C 149`
 //!   handler exists in `0x00e5d3a0`.
-//! - [`MapEventDropPlan::LucciTile`] stays design-only and unwired pending a
-//!   live runtime capture of `C->S 149` during PangLand `begingold`.
+//! - **Closed as `status=dead_in_stock_kr`:** ctor `0x00f15690` has 0 absolute
+//!   pointers, 0 rel32 calls/jumps, 0 vtable `0x17703e0` refs outside
+//!   ctor/dtor (all 8 callers of base ctor `0x00ba1280` audited), and
+//!   `CMapActionState` (`0x00f169a0`/`0x00f169c0`) are no-op stubs. Wine
+//!   `qa1230-pangland03-2p-r9` survived `65.9s` (`TIMER 01:49`, past `02:00`)
+//!   with water blasts hitting all 8 stone towers: towers remained grey and
+//!   `C->S 149 = 0`, `errs = 0` (consistent with `pang-lucci-hit4`).
+//! - [`MapEventDropPlan::LucciTile`] stays unwired unless a future custom
+//!   `emu_choice` feature opts into simulating Lucci towers via `S->C 199`.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 

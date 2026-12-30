@@ -1163,8 +1163,26 @@ async fn dispatch_brain_actions(
                 body.extend(kr_wire::kr00967::encode_bytes(&transient).map_err(io::Error::other)?);
                 wire.send(127, &body).await?;
             }
-            BotAction::SendDeath19 { pixel_x, pixel_y } => {
+            BotAction::SendDeath19 {
+                pixel_x,
+                pixel_y,
+                drops,
+            } => {
                 *life_tick = life_tick.wrapping_add(1);
+                let count = drops.len().min(u8::MAX as usize);
+                let stream_len = 6 + count * 8;
+                let mut transient = Vec::with_capacity(5 + stream_len);
+                transient.push(24);
+                transient.extend_from_slice(&(stream_len as u32).to_le_bytes());
+                transient.push(0);
+                transient.extend_from_slice(&0u32.to_le_bytes());
+                transient.push(count as u8);
+                for &(row, col, index, kind) in &drops[..count] {
+                    transient.push(row);
+                    transient.push(col);
+                    transient.extend_from_slice(&index.to_le_bytes());
+                    transient.extend_from_slice(&kind.to_le_bytes());
+                }
                 let mut body = fields(&[
                     (19, U8),
                     (u64::from(slot), U8),
@@ -1172,11 +1190,8 @@ async fn dispatch_brain_actions(
                     (u64::from(pixel_y), U16),
                     (u64::from(*life_tick), U32),
                     (0, U32),
-                    (11, U32),
+                    (transient.len() as u64, U32),
                 ]);
-                let mut transient = [0u8; 11];
-                transient[0] = 24;
-                transient[1..5].copy_from_slice(&6u32.to_le_bytes());
                 body.extend(kr_wire::kr00967::encode_bytes(&transient).map_err(io::Error::other)?);
                 wire.send(127, &body).await?;
             }

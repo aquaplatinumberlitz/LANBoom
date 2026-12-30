@@ -2270,3 +2270,96 @@ fn round_start_freeze_and_trap_pop_grace_window() {
             .any(|a| matches!(a, BotAction::SendDeath19 { .. }))
     );
 }
+
+#[test]
+fn bot_death_drops_roll_60_percent_skip_lucci_blocked_cells_and_monster_mode() {
+    let mut world = BrainWorld::new(5, 5);
+    // Block every cell except (0,0) (bot death cell), (0,1) (item), (0,2) (bomb),
+    // (1,0) (wire/zero move port), and open cells (2,2), (3,3), (4,4).
+    world.cells.fill(CellKind::Solid);
+    for (r, c) in [
+        (0usize, 0usize),
+        (0, 1),
+        (0, 2),
+        (1, 0),
+        (2, 2),
+        (3, 3),
+        (4, 4),
+    ] {
+        world.cells[r * 5 + c] = CellKind::Empty;
+    }
+    world.move_ports[5] = 0; // (1,0) blocked by wire
+    world.items.insert(
+        99,
+        FloorItem {
+            index: 99,
+            row: 0,
+            col: 1,
+            kind: 0,
+            revealed: true,
+        },
+    );
+    world.bombs.insert(
+        7,
+        crate::bot_ai::LiveBomb {
+            id: 7,
+            owner: 1,
+            row: 0,
+            col: 2,
+            power: 1,
+            detonate_at_ms: 5_000,
+        },
+    );
+
+    // Statistical check across 100 trials x 20 eaten non-Lucci items ~= 60% drop rate.
+    let mut dropped_total = 0usize;
+    let mut trial_total = 0usize;
+    for seed in 0..100u64 {
+        let mut bot = BotBrain::new(1, 1, BotDifficulty::Normal, 0, 0, world.clone(), seed);
+        for idx in 0..20u32 {
+            bot.on_item_picked_up(1, idx, (idx % 3) as u16);
+        }
+        // Lucci currency items must never be added to death drops.
+        bot.on_item_picked_up(1, 200, 69);
+        bot.on_item_picked_up(1, 201, 70);
+        // Foreign slot pickups must be ignored.
+        bot.on_item_picked_up(2, 300, 1);
+
+        let mut open = BrainWorld::new(15, 13);
+        open.items = world.items.clone();
+        open.bombs = world.bombs.clone();
+        bot.world = open;
+        let drops = bot.plan_death_drops();
+        assert!(drops.iter().all(|&(_, _, idx, _)| idx < 20));
+        // Second call after death must be empty (cleared).
+        assert!(bot.plan_death_drops().is_empty());
+        dropped_total += drops.len();
+        trial_total += 20;
+    }
+    let ratio = dropped_total as f64 / trial_total as f64;
+    assert!(
+        (0.50..=0.70).contains(&ratio),
+        "expected ~60% drop rate, got {ratio:.3}"
+    );
+
+    // Placement check on constrained board: only (2,2), (3,3), (4,4) are legal.
+    let mut bot = BotBrain::new(1, 1, BotDifficulty::Normal, 0, 0, world.clone(), 42);
+    for idx in 10..18u32 {
+        bot.on_item_picked_up(1, idx, 0);
+    }
+    let drops = bot.plan_death_drops();
+    let allowed = std::collections::BTreeSet::from([(2u8, 2u8), (3, 3), (4, 4)]);
+    let mut seen_cells = std::collections::BTreeSet::new();
+    for &(r, c, _, _) in &drops {
+        assert!(allowed.contains(&(r, c)), "illegal drop cell ({r},{c})");
+        assert!(seen_cells.insert((r, c)), "duplicate drop cell ({r},{c})");
+    }
+
+    // Monster mode disables death drops completely.
+    let mut mon_bot = BotBrain::new(1, 1, BotDifficulty::Normal, 0, 0, world, 42);
+    mon_bot.death_drop_enabled = false;
+    for idx in 0..10u32 {
+        mon_bot.on_item_picked_up(1, idx, 0);
+    }
+    assert!(mon_bot.plan_death_drops().is_empty());
+}

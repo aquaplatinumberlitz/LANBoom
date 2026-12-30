@@ -1265,6 +1265,102 @@ fn death_drop_170_sub19_reuses_consumed_index_once_and_rejects_spoofs_and_old_ro
 }
 
 #[test]
+fn death_drop_checked_rejects_wall_box_item_bomb_obstacle_duplicate_death_cell_and_monster() {
+    // Catalog with two items: idx=13 at (6,6) kind=0, idx=14 at (6,7) kind=1, idx=15 at (1,1) kind=2 (unconsumed).
+    let mut raw = vec![24];
+    raw.extend((7 + 30u32).to_le_bytes());
+    raw.push(0);
+    raw.extend((3u16).to_le_bytes());
+    for (idx, r, c, k) in [(13u32, 6u8, 6u8, 0u32), (14, 6, 7, 1), (15, 1, 1, 2)] {
+        raw.extend(idx.to_le_bytes());
+        raw.extend([r, c]);
+        raw.extend(k.to_le_bytes());
+    }
+    raw.extend((0u16).to_le_bytes());
+    raw.extend([0u8; 2]);
+    let mut body = kr_wire::write_uint(raw.len() as u64, Width::U32).unwrap();
+    body.extend(wire::encode_bytes(&raw).unwrap());
+    let catalog = pickups::Catalog::from_floor(&body).unwrap();
+
+    let mk_req = |slot: u8, row: u8, col: u8, idx: u32, kind: u16| {
+        let bytes = fields(&[
+            (0, Width::U8),
+            (u64::from(slot), Width::U8),
+            (u64::from(row), Width::U8),
+            (u64::from(col), Width::U8),
+            (u64::from(idx), Width::U32),
+            (u64::from(kind), Width::U16),
+            (960, Width::U32),
+            (u64::from(wire_key(1).unwrap()), Width::U32),
+            (0, Width::U8),
+        ]);
+        pickups::Request::parse(&bytes).unwrap()
+    };
+
+    let mut round = pickups::Round::begin(1, &catalog).unwrap();
+    assert!(round.claim(1, 0, &mk_req(0, 6, 6, 13, 0)).accepted);
+    assert!(round.claim(1, 0, &mk_req(0, 6, 7, 14, 1)).accepted);
+    // Place an obstacle on (4, 4).
+    round.place_cell(1, 4, 4, 2).unwrap();
+
+    let mut kinds = vec![0u8; 15 * 13];
+    kinds[2 * 15 + 2] = 1; // solid wall at (2, 2)
+    kinds[2 * 15 + 3] = 2; // breakable box at (2, 3)
+    let active_bombs = std::collections::BTreeSet::from([(5u8, 5u8)]);
+    let death_cell = Some((8u8, 2u8));
+
+    // Monster mode rejects everything.
+    round.register_death_drops_checked(
+        1,
+        true,
+        Some(&kinds),
+        &active_bombs,
+        death_cell,
+        [(8, 3, 13, 0)],
+    );
+    assert!(!round.claim(1, 1, &mk_req(1, 8, 3, 13, 0)).accepted);
+
+    // Wall (2,2), box (2,3), unconsumed item (1,1), active bomb (5,5), obstacle (4,4), death cell (8,2) rejected.
+    round.register_death_drops_checked(
+        1,
+        false,
+        Some(&kinds),
+        &active_bombs,
+        death_cell,
+        [
+            (2, 2, 13, 0),
+            (2, 3, 13, 0),
+            (1, 1, 13, 0),
+            (5, 5, 13, 0),
+            (4, 4, 13, 0),
+            (8, 2, 13, 0),
+        ],
+    );
+    assert!(!round.claim(1, 1, &mk_req(1, 8, 2, 13, 0)).accepted);
+    assert!(!round.is_cell_occupied(2, 2));
+    assert!(!round.is_cell_occupied(4, 4));
+    assert!(!round.is_cell_occupied(5, 5));
+
+    // Same cell in one batch admits only the first valid entry (13), rejecting duplicate (14) on (8,3).
+    round.register_death_drops_checked(
+        1,
+        false,
+        Some(&kinds),
+        &active_bombs,
+        death_cell,
+        [(8, 3, 13, 0), (8, 3, 14, 1), (8, 4, 14, 1)],
+    );
+    assert_eq!(
+        round.claim(1, 1, &mk_req(1, 8, 3, 13, 0)).reason,
+        "accepted_death_drop"
+    );
+    assert_eq!(
+        round.claim(1, 1, &mk_req(1, 8, 4, 14, 1)).reason,
+        "accepted_death_drop"
+    );
+}
+
+#[test]
 fn airplane_drop_199_registers_claims_once_and_rejects_collisions_and_reset() {
     // Captured verbatim from real KR 00967 `CA.exe` in Wine run `qa1230-airplane-claim-r4`
     // (`Aqua05`: `S->C 199` dropped Bomb index=5001 at (6,5) and Fire index=5002 at (6,7)).

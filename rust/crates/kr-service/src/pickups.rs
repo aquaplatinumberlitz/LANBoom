@@ -814,12 +814,32 @@ impl Round {
     /// re-claim via `C->S 124`. Only admits `index` values already consumed in
     /// the current round whose `kind` matches the floor/hidden catalog, preventing
     /// spoofed or duplicated drops.
+    #[cfg(test)]
     pub(crate) fn register_death_drops(
         &mut self,
         generation: u64,
         drops: impl IntoIterator<Item = (u8, u8, u32, u16)>,
     ) {
-        if self.generation != Some(generation) {
+        let no_bombs = BTreeSet::new();
+        self.register_death_drops_checked(generation, false, None, &no_bombs, None, drops);
+    }
+    /// Strict death-drop registration matching BnbEmu / KR 00967 rules:
+    /// - disabled in Monster mode (`is_monster_mode == true`);
+    /// - rejects out-of-bounds, `death_cell`, walls/boxes (`terrain_kinds != 0`),
+    ///   cells occupied by any floor/hidden/dropped/airplane item (also deduplicating
+    ///   coordinates within the same batch), active bombs, and placed obstacles;
+    /// - still admits only `index` values already consumed in `generation` whose
+    ///   `kind` matches the original floor/hidden catalog.
+    pub(crate) fn register_death_drops_checked(
+        &mut self,
+        generation: u64,
+        is_monster_mode: bool,
+        terrain_kinds: Option<&[u8]>,
+        active_bombs: &BTreeSet<(u8, u8)>,
+        death_cell: Option<(u8, u8)>,
+        drops: impl IntoIterator<Item = (u8, u8, u32, u16)>,
+    ) {
+        if self.generation != Some(generation) || is_monster_mode {
             return;
         }
         let (width, height) = self.catalog.grid;
@@ -827,7 +847,22 @@ impl Round {
             if row >= height || column >= width {
                 continue;
             }
+            if death_cell == Some((row, column)) {
+                continue;
+            }
             if !self.consumed.contains(&index) || self.dropped.contains_key(&index) {
+                continue;
+            }
+            if let Some(kinds) = terrain_kinds {
+                let cell_idx = usize::from(row) * usize::from(width) + usize::from(column);
+                if kinds.get(cell_idx) != Some(&0) {
+                    continue;
+                }
+            }
+            if self.is_cell_occupied(row, column)
+                || active_bombs.contains(&(row, column))
+                || self.placed_cells.contains_key(&(row, column))
+            {
                 continue;
             }
             let expected_kind = self

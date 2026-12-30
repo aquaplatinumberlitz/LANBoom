@@ -3910,7 +3910,18 @@ impl Session {
                             {
                                 let drops = pickups::Round::decode_death_drops_170(forward);
                                 if !drops.is_empty() {
-                                    next.pickups.register_death_drops(round, drops);
+                                    let is_monster_mode = next.monsters.is_some();
+                                    let terrain_kinds =
+                                        next.terrain.as_ref().map(|t| t.kinds_slice());
+                                    let active_bombs = next.bombs.active_cells(round);
+                                    next.pickups.register_death_drops_checked(
+                                        round,
+                                        is_monster_mode,
+                                        terrain_kinds,
+                                        &active_bombs,
+                                        None,
+                                        drops,
+                                    );
                                 }
                             }
                             for recipient in recipients {

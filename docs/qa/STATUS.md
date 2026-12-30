@@ -1,5 +1,19 @@
 # Test-Pyramid Audit & Coverage Snapshot · 27/12/2026
 
+### Bot 60% death drops, strict server `170/sub19` checks, & `CGOTileStaticLucci` closed (`dead_in_stock_kr`) · 30/12/2026
+
+- **BOT rơi đồ khi chết `60%` (`bot_ai/brain.rs`, `bot_ai/peer.rs`, `source=kr_static/emu_choice`):**
+  - Thêm `DEATH_DROP_PERCENT = 60` (khớp `census.json` `item_header_total = 60` và BnbEmu `DEFAULT_DEATH_DROP_PERCENT = 60`).
+  - `BotBrain::on_item_picked_up` ghi nhận các item phi-Lucci (`lucci_value(kind).is_none()`); `plan_death_drops()` shuffle Fisher-Yates, quay `60%`, chọn ô trống đi được (bỏ qua ô chết, tường/hộp, dây thép `move_ports==0`, item/bom hiện có) và xóa sạch danh sách sau khi chết (`death_drop_enabled = false` tắt trong Monster mode).
+  - `bot_ai/peer.rs::SendDeath19` mã hóa đúng stream KR 00967 `127/sub19` (`[24, 6+count*8, 0, contact_u32, count, count*(row, col, index_u32, kind_u16)]`; giữ nguyên 11B cũ khi `count==0`).
+- **Kiểm chặt `S->C 170/sub19` phía server (`pickups.rs`, `terrain.rs`, `bombs.rs`, `room_io/session_packets.rs`):**
+  - Thêm `Terrain::kinds_slice`, `bombs::Ledger::active_cells`, và `pickups::Round::register_death_drops_checked`: chặn toàn bộ trong Monster mode (`next.monsters.is_some()`), từ chối ô ngoài map, `death_cell`, tường/hộp (`kinds != 0`), ô đang có item/hộp/drop/airplane (chống trùng ô trong cùng batch), bom đang active, và obstacle `placed_cells`.
+  - **Kiểm thử:** `cargo fmt --all -- --check` **PASS**, `cargo clippy --locked -p kr-service --all-targets -- -D warnings` **PASS**, **75/75** test (`bot_ai::`, `pickups::`, `bombs::`, `terrain::`, `room_io::item_timing_integration_tests::`) **PASS**.
+- **Đóng block `MapEventDropPlan::LucciTile` (`CGOTileStaticLucci` / `C->S 149` / `Wave/Obj_SpitOutLucci`) → `status=dead_in_stock_kr`:**
+  - Audit tĩnh `kr-full.exe`: `0x00f15690` có `0` con trỏ tuyệt đối, `0` call/jmp rel32, `0` tham chiếu vtable `0x17703e0` ngoài ctor/dtor; đã kiểm đủ **8/8 caller** của base ctor `0x00ba1280` (`0xebde39`, `0x104464a` chỉ tạo `CGOTileStatic` gốc; 5 caller còn lại gắn vtable khác); `CMapActionState` (`0x00f169a0`/`0x00f169c0`) đều là no-op (`mov eax, 1; ret`).
+  - **Wine `qa1230-pangland03-2p-r9`** (`PangLand03`, 2 người chơi không bot, `fullgame-airplane-probe-r2.tar.gz`): sống liên tục **`65.9s`** qua mốc **`TIMER 02:00`** tới **`01:49`** (`step_27.png` `02:03` → `step_31.png` `01:55` → `step_33.png` `01:51` → `step_34_end.png` `01:49`). Tia nước sprinkler nổ sát cả 8 tháp đá đồng xu `Tile17_Static/Lucci00` nhưng tất cả vẫn giữ nguyên màu xám đá, **`op149=0`, `op233=0`, `other_soft=0`, `errs=0`** (khớp `pang-lucci-hit4`).
+- **`equipment_rules.rs`:** giữ nguyên `status=design` theo yêu cầu user đang xem xét.
+
 ### Design-item audit & live Wine proofs for `S->C 355` / `S->C 662` / `PangLand03` (`C->S 149`) · 30/12/2026
 
 - **Kiểm kê toàn bộ mục `status=design` (4 mục gốc sau `39ffd360`):**
