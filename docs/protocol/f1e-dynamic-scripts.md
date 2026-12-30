@@ -1,6 +1,6 @@
 # F1-e Dynamic Map Scripts & Mode Contracts (`kr_static`)
 
-- `status`: `confirmed` for client-side XML factories, host authority gates, and inspected packet builders/handlers; `candidate` / `unknown` items explicitly noted below.
+- `status`: `confirmed` for client-side XML factories, host authority gates, and inspected packet builders/handlers; `dead_in_stock_kr` marks the closed Lucci tower path; `candidate` / `unknown` items explicitly noted below.
 - `source`: `kr_static` on KR `00967` (`kr-full.exe`, image SHA-256 `cf72da112308d9f1ca256df8089594c5f787875310933073bf6bd5ba6f70e63b`, image base `0x400000`).
 - JSON evidence: [f1e-dynamic-scripts-ida.json](../evidence/content/f1e-dynamic-scripts-ida.json).
 - Related specs: [terrain.md](terrain.md), [load-phase.md](load-phase.md), [f1-aux-opcodes-and-classc.md](f1-aux-opcodes-and-classc.md).
@@ -44,7 +44,7 @@
 | Family | Maps | Reader / Component (`kr_static`) | Authority | `C->S` Opcodes | `S->C` Dispatch |
 | --- | --- | --- | --- | --- | --- |
 | `space` | 13 | `CMapScriptChangeTile` (`0x634070`) | Host (`1240CF0` + `E78070`) | `228` (`0xE736C0`) | `350` -> `0xE6A3C0` -> `0x483210` (đo tại [p108](#f1e-space-pangland-wine)) |
-| `pangland` | 12 | `CMapScriptSprinkler` (`0xF126E0`, `<time>`) | Host (`1240CF0`) + Local UI | `148` (`0xE733D0`) đã đo; `149` (`CGOTileStaticLucci::0xF158C0`) và `233` (`0xE71C20`) mới xác nhận tĩnh | `159` / `158` nhận trên cả hai client với shadow; phản hồi server KR gốc còn `unknown` |
+| `pangland` | 12 | `CMapScriptSprinkler` (`0xF126E0`, `<time>`) | Host (`1240CF0`) + Local UI | `148` (`0xE733D0`) đã đo; `149` (`CGOTileStaticLucci::0xF158C0`) **`dead_in_stock_kr`**; `233` (`0xE71C20`) mới xác nhận tĩnh | `159` / `158` nhận trên cả hai client với shadow; không có đường stock đổi Lucci tower |
 | `retro_*` | 30 | `CMapActionPopUp` (`0x9EA760`) -> `CMapScriptPopUp` (`0xB2AF70`) | Local fade/render inside `<time>` (`0xF14E20`) | None in `CMapScriptPopUp` (`0xB2B140`) | None in `CMapScriptPopUp`; see `unknown` XML tags below |
 | `aqua` | 9 (4 active) | `CMapScriptStageClear` (`0xF16BC0`, `StageClearScriptParser::parseScriptObjectTemplates` `0x73C4D0`) | `CScriptObject` action / host events | `132`, `180` (`CScriptObject` actions) | `176` (`0xE77D20`), `178` (`0xE77DD0`), `196..199`, `584` |
 | `wriggle` | 14 | `CMapScriptWriggle` (`0xF9E7F0`, `0xF9EF90`) | `CScriptObject` delegation (no direct `CSendPacket` in `0xF9E700..0xFA4500`) | Via `CScriptObject` (`unknown` full subset) | Via `CMapScriptWriggle` / `CScriptObject` (`vt+36`) & `0xE77D20`/`0xE77DD0` |
@@ -65,7 +65,7 @@
      - `0xF12F10` -> `0xF15F30` / `0xF16030`: host calls `sub_E733D0` -> **`C->S 148`**: `u32, u8 count, u16, u16, u8, u32, u16, count * (u8 row, u8 col)`.
      - `0xF13850` -> `0xF163E0` / `0xF16520`: host calls `sub_E71C20` -> **`C->S 233`**: `string, u16, u16, u8 count, count * (u8 row, u8 col)`.
      - `0xF141E0` (`0xF16910`), `0xF14890` (`ground`, modifies local `tile+104` in `0xF16220`), `0xF14B10` (`0xD1CAD0`), `0xF14C80` (`0xD1D710`), and `0xF14E20` (`CMapActionPopUp` `0x9EA760` -> `0xE7BF00` -> `CMapScriptPopUp` `0xB2AF70`) are client-local.
-   - `0xF158C0` là hàm của tile `CGOTileStaticLucci` (RTTI của vtable `0x17703E0`, slot `+0x94`). Hàm chuyển state 1 → 2 khi cờ thuộc tính tile bằng 1. Host (`0x1240CF0`) phát **`C->S 149`** nếu lọc còn đúng một ô đích. Bom `CGOBombSprinkler` có vtable riêng `0x1770248`.
+   - `0xF158C0` là hàm còn sót của tile `CGOTileStaticLucci` (RTTI của vtable `0x17703E0`, slot `+0x94`). Trong KR 00967 stock, constructor `0xF15690` không có đường gọi trực tiếp từ 8 caller đã audit và hai nhánh `CMapActionState` lucci/item (`0xF169A0`/`0xF169C0`) là no-op. Vì vậy route đổi state 1 → 2 và writer **`C->S 149`** được đóng `status=dead_in_stock_kr`; `CGOBombSprinkler` vẫn có vtable riêng `0x1770248`.
 
 3. **`retro_popup` / `retro_forest` / `retro_village` (30 maps, `confirmed` + `unknown`)**:
    - Client `.rdata` contains `Retro` HUD/monster/audio assets (`Game/RetroBug`, `Game/RetroVirus`, `Wave/Npc_Retro*`, `RetroWriggle/*`), and `<popup>` actions run via `CMapScriptSprinkler::0xF14E20` -> `CMapActionPopUp` -> `CMapScriptPopUp::0xB2B140` (local fade/render via `0x14B7700`/`0x14B77E0`/`0x14B7E50`, zero network I/O).
@@ -91,7 +91,7 @@
 
 ## 4. Known Limits & Runtime Verification Required (`unknown`)
 
-- Xem [p108](#f1e-space-pangland-wine) cho opcode `S->C` trong `v20` và layout đã đo của `C->S 148`. Ngữ nghĩa đầy đủ của `C->S 132`, `148`, `149`, `180`, `229`, `233` vẫn cần đối chiếu trước khi triển khai broadcast.
+- Xem [p108](#f1e-space-pangland-wine) cho opcode `S->C` trong `v20` và layout đã đo của `C->S 148`. Ngữ nghĩa đầy đủ của `C->S 132`, `148`, `180`, `229`, `233` vẫn cần đối chiếu trước khi triển khai broadcast. `C->S 149` đã đóng `dead_in_stock_kr` cho stock KR 00967.
 - `<RescueAliensScript>` vs `<CatchTailScript>` instantiation behavior in live `Fm_RescueET01..03` sessions, plus `Retro*` cloud/ride timing (`cloudappearloop` / `retroscript` / `rideinfo`), must be verified via Wine runtime capture.
 - Exact `BigBattle` (`BSBig*`, `19x17`, no `<mapscript>`) vs `F1-e` dynamic room win/loss/result triggers (`S->C 196..199`) remain `unknown` statically for live server state transitions.
 
@@ -112,7 +112,8 @@ offset, CRC, thời gian tính từ `S->C 153` và ảnh hai view.
 | `NXCL_PangLand15` (871), `C->S 148` | `confirmed` | A phát ở đợt `<time ms="2000">`. Body theo `0xE733D0`: `u32` nguồn script (đo `0xffffffff`), `u8 count`, `u16 y`, `u16 x`, `u8 power`, `u32 damage`, `u16 state`, rồi `count * (u8 row, u8 col)`. |
 | `PangLand03` (887), `C->S 148` | `confirmed` | A phát ở các đợt XML 12, 16, 20 và 24 giây. Hai đợt 16 và 20 giây dùng chung layout với đợt đầu của `NXCL_PangLand15` và có danh sách nhiều ô. |
 | `PangLand03`, `S->C 159` rồi `158` | `confirmed` với relay cục bộ | Đối chứng chỉ chặn `148` thì không thấy bom. Lượt thử chọn một `148` có ô đích `(row 7, col 2)`, chiếu tọa độ và power thành `159` (owner 25, ID thử 901), rồi gửi `158` cùng ID. Cả A và B hiện bom bay tới ô đích và hiện vụ nổ. |
-| PangLand, `C->S 149` và `233` | `unknown` trong runtime | Không thấy `149` khi nổ bom sprinkler thử, hoặc khi bom thường nổ cạnh tile mang asset `Lucci00` trong khoảng `begingold`. Sampler chỉ đọc không tìm được instance `CGOTileStaticLucci` khớp ở hai client trong lần quét của lượt đối chứng. Hai script được chọn không có `<item>` bên trong `<time>` để kích writer `233`. |
+| PangLand, `C->S 149` | **`dead_in_stock_kr`** | Capture closure `qa1230-pangland03-2p-r9` sống qua mốc `02:00` tới `01:49`; sprinkler đánh cả 8 `Tile17_Static/Lucci00` nhưng tower vẫn xám, `op149=0`, `op233=0`. Static audit đóng constructor/caller path và hai nhánh `CMapActionState` là no-op. |
+| PangLand, `C->S 233` | `unknown` trong runtime | Hai script được chọn không có `<item>` bên trong `<time>` để kích writer `233`; giữ đóng cho tới khi có fixture stock phù hợp. |
 
 `source: kr_static`, `status: confirmed` cho ánh xạ dispatcher: `0xE5D426`
 trừ `0x138` khỏi opcode. Chỉ số 38 đọc selector 7 tại `0xE5E022`;
@@ -132,13 +133,12 @@ của `<time>` trong các entry `Map/` của `FxMap`. Phép kiểm bỏ comment 
 chiếu bằng cả parser thuộc tính lẫn lượt đọc tên thẻ cho script sai cú pháp.
 Kết quả chưa đưa ra map gốc để kích writer `233`.
 
-Asset `Tile17_Static/Lucci00` xuất hiện trong cả map PangLand và map ngoài họ này,
-nhưng mã asset chưa xác định class runtime. `CMapActionState` đọc `<state>` qua
-`0xF141E0`; trong build này hai nhánh `lucci` và `item` từ `0xF16910` gọi
-`0xF169A0` và `0xF169C0`, đều trả 1 mà không tạo hay đổi trạng thái tile.
-Lần theo binary chưa tìm được cạnh gọi trực tiếp tới constructor
-`CGOTileStaticLucci` (`0xF15690`); còn mở khả năng có đường gọi gián tiếp.
-Một mốc XML `begingold` kèm asset `Lucci00` chưa đủ để chọn lượt đo `149`.
+Asset `Tile17_Static/Lucci00` xuất hiện trong cả map PangLand và map ngoài họ này.
+Trong build KR 00967, audit 8/8 caller của base ctor `0xBA1280` không tìm thấy
+đường tạo `CGOTileStaticLucci` (`0xF15690`); hai nhánh `CMapActionState`
+`0xF169A0`/`0xF169C0` đều trả 1 mà không tạo hay đổi trạng thái tile. Capture
+PangLand03 xác nhận các tower vẫn xám sau sprinkler qua mốc `02:00`. Đây là
+`dead_in_stock_kr`; chỉ còn code và asset lịch sử, không còn stock activation path.
 
 Writer `233` có hai call site trực tiếp đã xác minh: `CMapActionItem::0xF16520`
 gọi tại `0xF165A6`, còn `0x6D8DD0` gọi tại `0x6D8EAF` khi state là 1 và
@@ -159,7 +159,7 @@ Các đường này chưa cung cấp fixture KR gốc để đo thêm `149` ho�
 - **Service handler (`room_io.rs`, opt-in `allow_f1e_dynamic_scripts = false` mặc định):**
   - `C->S 228`: Chỉ nhận từ host trong pha `Armed` (trần `512` sự kiện/ván), validate cấu trúc rồi broadcast nguyên body dưới opcode `S->C 350` tới mọi đại diện transport.
   - `C->S 148`: Chỉ nhận từ host trong pha `Armed`, cấp phát `bomb ID` không trùng với `118` của người chơi (`bombs::Ledger::allocate_script_id`), phát ngay `S->C 159` (`owner = 25`) và hẹn `S->C 158` sau `2200 ms` dưới `Guard::ScriptBomb`.
-  - Pha `Ending`/`Idle` ghi nhận an toàn (`observe_closed` / `observe_after_abort`) không ngắt kênh; `C->S 149` và `233` tiếp tục giữ đóng cho tới khi có bằng chứng runtime bổ sung. Xem kết quả chạy trực tiếp bên dưới.
+  - Pha `Ending`/`Idle` ghi nhận an toàn (`observe_closed` / `observe_after_abort`) không ngắt kênh; `C->S 149` giữ đóng với verdict `dead_in_stock_kr`, còn `233` tiếp tục giữ đóng cho tới khi có bằng chứng runtime bổ sung. Xem kết quả chạy trực tiếp bên dưới.
 
 Đối chứng trực tiếp trên binary release `ae37ac9` (#638), với opt-in bật và
 không dùng proxy shadow (`source: kr_runtime`, `status: confirmed` cho blocker):

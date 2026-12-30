@@ -39,7 +39,7 @@
     }
   },
   "kept_closed": [
-    "C->S 149 (CGOTileStaticLucci) and C->S 233 (<time><item>) remain closed/unimplemented because runtime semantics on stock KR 00967 packs are unconfirmed.",
+    "C->S 149 (CGOTileStaticLucci) is closed as dead_in_stock_kr for stock KR 00967 (static caller audit plus PangLand03 Wine closure); C->S 233 (<time><item>) remains closed because runtime semantics on stock packs are unconfirmed.",
     "No live Wine end-to-end run against kr-service for Space/PangLand was executed in this turn."
   ],
   "verification": [
