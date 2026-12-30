@@ -37,16 +37,28 @@ use kr_wire::kr00967::{
 };
 use std::{collections::HashMap, io};
 
-/// Verified `KR 00967` Hammer item IDs from `fxstock1.ini`:
-/// - `150443` (`stock_id = 1500590`, `스페셜 쾅쾅망치`, `ItemHammer11`)
-/// - `150444` (`stock_id = 1500592`, `스페셜 쾅쾅망치 플러스`, `ItemHammer12`)
-/// - `87002`  (`stock_id = 1501440`, `쾅쾅 망치(쿠폰용)`, `Icon/ItemHammer`)
+/// Verified `KR 00967` Hammer item IDs from `fxstock1..2.ini`:
+/// - `150443` (`stock_id = 1500590/1500591`, `스페셜 쾅쾅망치`, `ItemHammer11`)
+/// - `150444` (`stock_id = 1500592/1500593`, `스페셜 쾅쾅망치 플러스`, `ItemHammer12`)
+/// - `87002`  (`stock_id = 1501440/1600579`, `쾅쾅 망치(쿠폰용)`, `Icon/ItemHammer`)
+/// - `87004`  (`stock_id = 1601121..23/1601130/3700058`, `블루 쾅쾅`, `Icon/ItemHammer03`)
+/// - `87005`  (`stock_id = 1601124..26`, `블루 쾅쾅 플러스`, `Icon/ItemHammer04`)
+/// - `87007`  (`stock_id = 1500443..45/1600627..29`, `하트 쾅쾅`, `Icon/ItemHammer06`)
+/// - `87006`  (`stock_id = 1500446..48/1600630..32`, `하트 쾅쾅 플러스`, `Icon/ItemHammer05`)
+/// - `87011`  (`stock_id = 1600555..57/1601500`, `프리미엄 쾅쾅망치`, `Icon/ItemHammer10`)
+/// - `151619` (`stock_id = 1501887..88/1600730..31`, `성탄 쾅쾅`, `Icon/ItemHammer16` -> `08`)
 pub const SPECIAL_HAMMER_SYS_ID: u32 = 150_443;
 pub const SPECIAL_HAMMER_STOCK_ID: u32 = 1_500_590;
 pub const PLUS_HAMMER_SYS_ID: u32 = 150_444;
 pub const PLUS_HAMMER_STOCK_ID: u32 = 1_500_592;
 pub const COUPON_HAMMER_SYS_ID: u32 = 87_002;
 pub const COUPON_HAMMER_STOCK_ID: u32 = 1_501_440;
+pub const BLUE_HAMMER_SYS_ID: u32 = 87_004;
+pub const BLUE_PLUS_HAMMER_SYS_ID: u32 = 87_005;
+pub const HEART_HAMMER_SYS_ID: u32 = 87_007;
+pub const HEART_PLUS_HAMMER_SYS_ID: u32 = 87_006;
+pub const PREMIUM_HAMMER_SYS_ID: u32 = 87_011;
+pub const XMAS_HAMMER_SYS_ID: u32 = 151_619;
 /// Verified `KR 00967` BingBing Coupon item IDs from `fxstock3.ini`:
 /// - `150457` (`stock_id = 8000281`, `럭키빙빙_글로리`, `Icon/ItemLottery26`)
 /// - `153450` (`stock_id = 8000140`, `감마데이 가챠폰`, `Icon/ItemLottery30`)
@@ -770,6 +782,591 @@ pub const BASKET_PLUS_LOOT_TABLE: &[GachaponLootEntry] = &[
     },
 ];
 
+/// Loot table for `COUPON_HAMMER_SYS_ID` (`87002`, `쾅쾅 망치(쿠폰용)`).
+/// `source=design`: KR 00967 ships no built-in loot/probability table in client packs.
+pub const BASKET_COUPON_LOOT_TABLE: &[GachaponLootEntry] = &[
+    GachaponLootEntry {
+        sys_item_id: 50_001,
+        qty: 10,
+        weight: 26,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Kim (x10)",
+        label_en: b"Needle (x10)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 50_002,
+        qty: 10,
+        weight: 24,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Khiên (x10)",
+        label_en: b"Shield (x10)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 50_004,
+        qty: 10,
+        weight: 18,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Lò xo (x10)",
+        label_en: b"Spring (x10)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_350,
+        qty: 60,
+        weight: 14,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Mồi cám (x60)",
+        label_en: b"Orange Bait (x60)",
+    },
+    GachaponLootEntry {
+        sys_item_id: BINGBING_GLORY_SYS_ID,
+        qty: 1,
+        weight: 9,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Vé BingBing (x1)",
+        label_en: b"BingBing Ticket (x1)",
+    },
+    GachaponLootEntry {
+        sys_item_id: crate::f6_dropthetem::DTT_CD_SYS_ID,
+        qty: 1,
+        weight: 6,
+        permanent: false,
+        is_rare: true,
+        duplicate_lucci: 0,
+        label_vi: "CD Boom (x1)",
+        label_en: b"Boom CD (x1)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_348,
+        qty: 1,
+        weight: 3,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 3_000,
+        label_vi: "Cần câu cơ bản",
+        label_en: b"Basic Fishing Rod",
+    },
+];
+
+/// Summer-themed loot table for `BLUE_HAMMER_SYS_ID` (`87004`, `블루 쾅쾅` / Xanh ấm áp).
+/// `source=design`: inspired by Namu Wiki summer-event theme; all IDs verified in `fxstock`.
+pub const BASKET_BLUE_LOOT_TABLE: &[GachaponLootEntry] = &[
+    GachaponLootEntry {
+        sys_item_id: 151_350,
+        qty: 60,
+        weight: 26,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Mồi cám (x60)",
+        label_en: b"Orange Bait (x60)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 50_002,
+        qty: 12,
+        weight: 24,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Khiên (x12)",
+        label_en: b"Shield (x12)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 50_004,
+        qty: 12,
+        weight: 18,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Lò xo (x12)",
+        label_en: b"Spring (x12)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_912,
+        qty: 3,
+        weight: 14,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Bột đỏ (x3)",
+        label_en: b"Red Powder (x3)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_348,
+        qty: 1,
+        weight: 8,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 3_000,
+        label_vi: "Cần câu cơ bản",
+        label_en: b"Basic Fishing Rod",
+    },
+    GachaponLootEntry {
+        sys_item_id: 20_009, // Watermelon beach bomb (`Item/Bomb`)
+        qty: 1,
+        weight: 6,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 4_500,
+        label_vi: "Bóng bãi biển dưa hấu",
+        label_en: b"Watermelon Beach Bomb",
+    },
+    GachaponLootEntry {
+        sys_item_id: 20_010, // Blue sea bomb (`Item/Bomb`)
+        qty: 1,
+        weight: 4,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 5_000,
+        label_vi: "Bóng bơi biển xanh",
+        label_en: b"Blue Sea Bomb",
+    },
+];
+
+/// Summer-Plus loot table for `BLUE_PLUS_HAMMER_SYS_ID` (`87005`, `블루 쾅쾅 플러스`).
+/// `source=design`: higher rare/summer-bomb rates than `87004`.
+pub const BASKET_BLUE_PLUS_LOOT_TABLE: &[GachaponLootEntry] = &[
+    GachaponLootEntry {
+        sys_item_id: 50_002,
+        qty: 15,
+        weight: 22,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Khiên (x15)",
+        label_en: b"Shield (x15)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 50_004,
+        qty: 15,
+        weight: 18,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Lò xo (x15)",
+        label_en: b"Spring (x15)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_248,
+        qty: 2,
+        weight: 16,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Đồng hồ cát (x2)",
+        label_en: b"Sandglass (x2)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_913,
+        qty: 3,
+        weight: 14,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Bột vàng (x3)",
+        label_en: b"Gold Powder (x3)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_705,
+        qty: 1,
+        weight: 10,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 4_500,
+        label_vi: "Cần câu chuyên nghiệp",
+        label_en: b"Pro Fishing Rod",
+    },
+    GachaponLootEntry {
+        sys_item_id: 20_009,
+        qty: 1,
+        weight: 8,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 4_500,
+        label_vi: "Bóng bãi biển dưa hấu",
+        label_en: b"Watermelon Beach Bomb",
+    },
+    GachaponLootEntry {
+        sys_item_id: 20_010,
+        qty: 1,
+        weight: 7,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 5_000,
+        label_vi: "Bóng bơi biển xanh",
+        label_en: b"Blue Sea Bomb",
+    },
+    GachaponLootEntry {
+        sys_item_id: TIMESTOP_SYS_ID,
+        qty: 1,
+        weight: 5,
+        permanent: false,
+        is_rare: true,
+        duplicate_lucci: 0,
+        label_vi: "Ngưng thời gian",
+        label_en: b"Time Stop",
+    },
+];
+
+/// Anniversary/Heart loot table for `HEART_HAMMER_SYS_ID` (`87007`, `하트 쾅쾅` / Tím bùm bùm).
+/// `source=design`: inspired by Namu Wiki anniversary/love theme; all IDs verified in `fxstock`.
+pub const BASKET_HEART_LOOT_TABLE: &[GachaponLootEntry] = &[
+    GachaponLootEntry {
+        sys_item_id: 50_001,
+        qty: 12,
+        weight: 26,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Kim (x12)",
+        label_en: b"Needle (x12)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 50_002,
+        qty: 12,
+        weight: 22,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Khiên (x12)",
+        label_en: b"Shield (x12)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 150_512,
+        qty: 5,
+        weight: 18,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Loa toàn bộ (x5)",
+        label_en: b"All Speaker (x5)",
+    },
+    GachaponLootEntry {
+        sys_item_id: BINGBING_GLORY_SYS_ID,
+        qty: 2,
+        weight: 14,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Vé BingBing (x2)",
+        label_en: b"BingBing Ticket (x2)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 150_552, // Love All Speaker (`Item/ItemSpeaker_love_all`)
+        qty: 1,
+        weight: 8,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 5_000,
+        label_vi: "Loa tình yêu toàn bộ",
+        label_en: b"Love All Speaker",
+    },
+    GachaponLootEntry {
+        sys_item_id: 20_006, // Pink Heart Bomb (`Item/Bomb`)
+        qty: 1,
+        weight: 7,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 4_500,
+        label_vi: "Bom tim hồng #6",
+        label_en: b"Pink Heart Bomb #6",
+    },
+    GachaponLootEntry {
+        sys_item_id: 20_008, // Pink Heart Bomb (`Item/Bomb`)
+        qty: 1,
+        weight: 5,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 5_000,
+        label_vi: "Bom tim hồng #8",
+        label_en: b"Pink Heart Bomb #8",
+    },
+];
+
+/// Anniversary/Heart-Plus loot table for `HEART_PLUS_HAMMER_SYS_ID` (`87006`, `하트 쾅쾅 플러스`).
+/// `source=design`: higher rare/love-item rates than `87007`.
+pub const BASKET_HEART_PLUS_LOOT_TABLE: &[GachaponLootEntry] = &[
+    GachaponLootEntry {
+        sys_item_id: 50_001,
+        qty: 15,
+        weight: 20,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Kim (x15)",
+        label_en: b"Needle (x15)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 150_336,
+        qty: 5,
+        weight: 18,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Loa ngôi sao (x5)",
+        label_en: b"Star Speaker (x5)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_248,
+        qty: 2,
+        weight: 16,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Đồng hồ cát (x2)",
+        label_en: b"Sandglass (x2)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_419,
+        qty: 3,
+        weight: 12,
+        permanent: false,
+        is_rare: true,
+        duplicate_lucci: 0,
+        label_vi: "Đá mở khóa thú cưng (x3)",
+        label_en: b"Pet Unlock Stone (x3)",
+    },
+    GachaponLootEntry {
+        sys_item_id: BINGBING_GLORY_SYS_ID,
+        qty: 3,
+        weight: 10,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Vé BingBing (x3)",
+        label_en: b"BingBing Ticket (x3)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 150_552,
+        qty: 1,
+        weight: 8,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 5_000,
+        label_vi: "Loa tình yêu toàn bộ",
+        label_en: b"Love All Speaker",
+    },
+    GachaponLootEntry {
+        sys_item_id: 20_006,
+        qty: 1,
+        weight: 6,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 4_500,
+        label_vi: "Bom tim hồng #6",
+        label_en: b"Pink Heart Bomb #6",
+    },
+    GachaponLootEntry {
+        sys_item_id: 20_008,
+        qty: 1,
+        weight: 5,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 5_000,
+        label_vi: "Bom tim hồng #8",
+        label_en: b"Pink Heart Bomb #8",
+    },
+    GachaponLootEntry {
+        sys_item_id: TIMESTOP_SYS_ID,
+        qty: 1,
+        weight: 5,
+        permanent: false,
+        is_rare: true,
+        duplicate_lucci: 0,
+        label_vi: "Ngưng thời gian",
+        label_en: b"Time Stop",
+    },
+];
+
+/// Premium holiday loot table for `PREMIUM_HAMMER_SYS_ID` (`87011`, `프리미엄 쾅쾅망치`, 1800 Lucci).
+/// `source=design`: highest-tier classic egg hammer; all icons verified present in KR 00967 packs.
+pub const BASKET_PREMIUM_LOOT_TABLE: &[GachaponLootEntry] = &[
+    GachaponLootEntry {
+        sys_item_id: 151_248,
+        qty: 3,
+        weight: 18,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Đồng hồ cát (x3)",
+        label_en: b"Sandglass (x3)",
+    },
+    GachaponLootEntry {
+        sys_item_id: crate::f6_dropthetem::DTT_CD_SYS_ID,
+        qty: 3,
+        weight: 16,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "CD Boom (x3)",
+        label_en: b"Boom CD (x3)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_419,
+        qty: 4,
+        weight: 15,
+        permanent: false,
+        is_rare: true,
+        duplicate_lucci: 0,
+        label_vi: "Đá mở khóa thú cưng (x4)",
+        label_en: b"Pet Unlock Stone (x4)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_913,
+        qty: 4,
+        weight: 13,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Bột vàng (x4)",
+        label_en: b"Gold Powder (x4)",
+    },
+    GachaponLootEntry {
+        sys_item_id: BINGBING_GLORY_SYS_ID,
+        qty: 4,
+        weight: 11,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Vé BingBing (x4)",
+        label_en: b"BingBing Ticket (x4)",
+    },
+    GachaponLootEntry {
+        sys_item_id: TIMESTOP_SYS_ID,
+        qty: 1,
+        weight: 9,
+        permanent: false,
+        is_rare: true,
+        duplicate_lucci: 0,
+        label_vi: "Ngưng thời gian",
+        label_en: b"Time Stop",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_705,
+        qty: 1,
+        weight: 7,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 5_000,
+        label_vi: "Cần câu chuyên nghiệp",
+        label_en: b"Pro Fishing Rod",
+    },
+    GachaponLootEntry {
+        sys_item_id: 150_552,
+        qty: 1,
+        weight: 6,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 6_000,
+        label_vi: "Loa tình yêu toàn bộ",
+        label_en: b"Love All Speaker",
+    },
+    GachaponLootEntry {
+        sys_item_id: 20_010,
+        qty: 1,
+        weight: 5,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 6_000,
+        label_vi: "Bóng bơi biển xanh",
+        label_en: b"Blue Sea Bomb",
+    },
+];
+
+/// Christmas loot table for `XMAS_HAMMER_SYS_ID` (`151619`, `성탄 쾅쾅` / Búa Noel Phép).
+/// `source=design`: inspired by Namu Wiki Christmas-event theme; all icons verified in KR packs.
+pub const BASKET_XMAS_LOOT_TABLE: &[GachaponLootEntry] = &[
+    GachaponLootEntry {
+        sys_item_id: 50_001,
+        qty: 12,
+        weight: 22,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Kim (x12)",
+        label_en: b"Needle (x12)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 50_002,
+        qty: 12,
+        weight: 20,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Khiên (x12)",
+        label_en: b"Shield (x12)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 150_336,
+        qty: 5,
+        weight: 16,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Loa ngôi sao (x5)",
+        label_en: b"Star Speaker (x5)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 151_248,
+        qty: 2,
+        weight: 14,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Đồng hồ cát (x2)",
+        label_en: b"Sandglass (x2)",
+    },
+    GachaponLootEntry {
+        sys_item_id: BINGBING_GLORY_SYS_ID,
+        qty: 3,
+        weight: 11,
+        permanent: false,
+        is_rare: false,
+        duplicate_lucci: 0,
+        label_vi: "Vé BingBing (x3)",
+        label_en: b"BingBing Ticket (x3)",
+    },
+    GachaponLootEntry {
+        sys_item_id: 20_004, // Noel Bomb (`Item/Bomb`)
+        qty: 1,
+        weight: 7,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 4_500,
+        label_vi: "Bom Noel #4",
+        label_en: b"Noel Bomb #4",
+    },
+    GachaponLootEntry {
+        sys_item_id: 20_015, // Noel Bomb (`Item/Bomb`)
+        qty: 1,
+        weight: 5,
+        permanent: true,
+        is_rare: true,
+        duplicate_lucci: 5_000,
+        label_vi: "Bom Noel #15",
+        label_en: b"Noel Bomb #15",
+    },
+    GachaponLootEntry {
+        sys_item_id: TIMESTOP_SYS_ID,
+        qty: 1,
+        weight: 5,
+        permanent: false,
+        is_rare: true,
+        duplicate_lucci: 0,
+        label_vi: "Ngưng thời gian",
+        label_en: b"Time Stop",
+    },
+];
+
 #[derive(Clone, Debug, Default)]
 struct PlayerGachaponState {
     egg_seq: u32,
@@ -838,34 +1435,36 @@ impl F6GachaponEngine {
     }
 
     fn basket_entries(egg_seq: u32, _english: bool) -> Vec<BasketEggEntry292> {
-        let base_id = 1000u32.saturating_add(egg_seq.saturating_mul(3));
+        const BASKET_HAMMERS: &[u32] = &[
+            SPECIAL_HAMMER_SYS_ID,
+            PLUS_HAMMER_SYS_ID,
+            COUPON_HAMMER_SYS_ID,
+            BLUE_HAMMER_SYS_ID,
+            BLUE_PLUS_HAMMER_SYS_ID,
+            HEART_HAMMER_SYS_ID,
+            HEART_PLUS_HAMMER_SYS_ID,
+            PREMIUM_HAMMER_SYS_ID,
+            XMAS_HAMMER_SYS_ID,
+        ];
+        // Wrap `egg_seq % 100` so `egg_id` stays strictly in `1001..=1900` and never
+        // collides with `MMarble` (`egg_id >= 2000`).
+        let base_id =
+            1000u32.saturating_add((egg_seq % 100).saturating_mul(BASKET_HAMMERS.len() as u32));
         // Verified via `CBasketDlg::0x12999b9 -> 0x129f8b0` (`"%s%.2d"`):
         // this `str32` field is the `ObjectTable/ObjectTable` egg template prefix
         // (`"Egg/Basic"` -> `Egg/Basic00`..`Egg/Basic05`), NOT a UI display title.
         let egg_template_prefix = b"Egg/Basic".to_vec();
-        vec![
-            BasketEggEntry292 {
-                egg_id: base_id + 1,
-                hammer_sys_item_id: SPECIAL_HAMMER_SYS_ID,
-                egg_group_or_cost: 1,
+        BASKET_HAMMERS
+            .iter()
+            .enumerate()
+            .map(|(i, &hammer_id)| BasketEggEntry292 {
+                egg_id: base_id + (i as u32) + 1,
+                hammer_sys_item_id: hammer_id,
+                egg_group_or_cost: (i as u32) + 1,
                 label: egg_template_prefix.clone(),
-                egg_color: ((egg_seq % 5) + 1) as u8,
-            },
-            BasketEggEntry292 {
-                egg_id: base_id + 2,
-                hammer_sys_item_id: PLUS_HAMMER_SYS_ID,
-                egg_group_or_cost: 2,
-                label: egg_template_prefix.clone(),
-                egg_color: (((egg_seq + 1) % 5) + 1) as u8,
-            },
-            BasketEggEntry292 {
-                egg_id: base_id + 3,
-                hammer_sys_item_id: COUPON_HAMMER_SYS_ID,
-                egg_group_or_cost: 3,
-                label: egg_template_prefix,
-                egg_color: (((egg_seq + 2) % 5) + 1) as u8,
-            },
-        ]
+                egg_color: (((egg_seq + i as u32) % 5) + 1) as u8,
+            })
+            .collect()
     }
 
     fn mmarble_entries(mmarble_seq: u32, _english: bool) -> Vec<BasketEggEntry292> {
@@ -923,10 +1522,17 @@ impl F6GachaponEngine {
         ) {
             return MMARBLE_LOOT_TABLE;
         }
-        if consume_sys_id == PLUS_HAMMER_SYS_ID {
-            return BASKET_PLUS_LOOT_TABLE;
+        match consume_sys_id {
+            PLUS_HAMMER_SYS_ID => BASKET_PLUS_LOOT_TABLE,
+            COUPON_HAMMER_SYS_ID => BASKET_COUPON_LOOT_TABLE,
+            BLUE_HAMMER_SYS_ID => BASKET_BLUE_LOOT_TABLE,
+            BLUE_PLUS_HAMMER_SYS_ID => BASKET_BLUE_PLUS_LOOT_TABLE,
+            HEART_HAMMER_SYS_ID => BASKET_HEART_LOOT_TABLE,
+            HEART_PLUS_HAMMER_SYS_ID => BASKET_HEART_PLUS_LOOT_TABLE,
+            PREMIUM_HAMMER_SYS_ID => BASKET_PREMIUM_LOOT_TABLE,
+            XMAS_HAMMER_SYS_ID => BASKET_XMAS_LOOT_TABLE,
+            _ => BASKET_LOOT_TABLE,
         }
-        BASKET_LOOT_TABLE
     }
 
     fn pick_loot(table: &'static [GachaponLootEntry], roll: u64) -> &'static GachaponLootEntry {
@@ -962,6 +1568,16 @@ impl F6GachaponEngine {
             SPECIAL_HAMMER_SYS_ID => &[SPECIAL_HAMMER_STOCK_ID, 1_500_591],
             PLUS_HAMMER_SYS_ID => &[PLUS_HAMMER_STOCK_ID, 1_500_593],
             COUPON_HAMMER_SYS_ID => &[COUPON_HAMMER_STOCK_ID, 1_600_579],
+            BLUE_HAMMER_SYS_ID => &[1_601_121, 1_601_122, 1_601_123, 1_601_130, 3_700_058],
+            BLUE_PLUS_HAMMER_SYS_ID => &[1_601_124, 1_601_125, 1_601_126],
+            HEART_HAMMER_SYS_ID => &[
+                1_500_443, 1_500_444, 1_500_445, 1_600_627, 1_600_628, 1_600_629,
+            ],
+            HEART_PLUS_HAMMER_SYS_ID => &[
+                1_500_446, 1_500_447, 1_500_448, 1_600_630, 1_600_631, 1_600_632,
+            ],
+            PREMIUM_HAMMER_SYS_ID => &[1_600_555, 1_600_556, 1_600_557, 1_601_500],
+            XMAS_HAMMER_SYS_ID => &[1_501_887, 1_501_888, 1_600_730, 1_600_731],
             BINGBING_GLORY_SYS_ID => &[BINGBING_COUPON_STOCK_ID],
             BINGBING_GAMMA_SYS_ID => &[BINGBING_GAMMA_STOCK_ID],
             BINGBING_GOLDEN_SYS_ID => &[BINGBING_GOLDEN_STOCK_ID],
@@ -2478,6 +3094,84 @@ mod tests {
         let bomb = inv.iter().find(|i| i.sku_id == "kr-sysitem-20001").unwrap();
         assert_eq!(bomb.grant_kind, "permanent");
         assert_eq!(bomb.expires_at, None);
+        let _ = std::fs::remove_dir_all(db.parent().unwrap());
+    }
+
+    #[test]
+    fn all_nine_basket_hammers_have_dedicated_tables_and_consume_shop_skus() {
+        let _serial = crate::accounts::TEST_SERIAL.lock().unwrap();
+        let (db, mut store, pid) = fresh_store_and_player("all-hammers");
+        let now = 1_700_000_500;
+        let cases: &[(u32, u32, &[GachaponLootEntry])] = &[
+            (SPECIAL_HAMMER_SYS_ID, 1_500_590, BASKET_LOOT_TABLE),
+            (PLUS_HAMMER_SYS_ID, 1_500_592, BASKET_PLUS_LOOT_TABLE),
+            (COUPON_HAMMER_SYS_ID, 1_600_579, BASKET_COUPON_LOOT_TABLE),
+            (BLUE_HAMMER_SYS_ID, 1_601_121, BASKET_BLUE_LOOT_TABLE),
+            (
+                BLUE_PLUS_HAMMER_SYS_ID,
+                1_601_124,
+                BASKET_BLUE_PLUS_LOOT_TABLE,
+            ),
+            (HEART_HAMMER_SYS_ID, 1_500_443, BASKET_HEART_LOOT_TABLE),
+            (
+                HEART_PLUS_HAMMER_SYS_ID,
+                1_500_446,
+                BASKET_HEART_PLUS_LOOT_TABLE,
+            ),
+            (PREMIUM_HAMMER_SYS_ID, 1_600_555, BASKET_PREMIUM_LOOT_TABLE),
+            (XMAS_HAMMER_SYS_ID, 1_600_730, BASKET_XMAS_LOOT_TABLE),
+        ];
+        // `basket_entries` exposes all 9 hammers with egg_ids strictly < 2000.
+        let entries = F6GachaponEngine::basket_entries(99, false);
+        assert_eq!(entries.len(), 9);
+        assert!(entries.iter().all(|e| e.egg_id >= 1001 && e.egg_id < 2000));
+
+        let mut engine = F6GachaponEngine::with_english(false);
+        let mut ts = now;
+        for &(sys_id, stock_id, expected_table) in cases {
+            ts += 10;
+            assert_eq!(
+                F6GachaponEngine::loot_table_for("basket", sys_id)
+                    .first()
+                    .map(|e| e.sys_item_id),
+                expected_table.first().map(|e| e.sys_item_id)
+            );
+            assert!(expected_table.iter().all(|e| e.weight > 0));
+            let sku = format!("kr-item-{stock_id}");
+            store
+                .admin_grant_item(
+                    &TEST_ADMIN,
+                    pid,
+                    &sku,
+                    ItemGrant::Stackable { max_stack: 99 },
+                    2,
+                    &format!("seed-{stock_id}"),
+                    Some(ts),
+                )
+                .unwrap();
+            let req = BasketWhackRequest568 {
+                slot_mode: 0,
+                field_a: 1,
+                hammer_sys_item_id: sys_id,
+                egg_id: 1001,
+                whack_count: 1,
+                selected_idx: 0,
+                flag1: 0,
+                flag2: 0,
+            }
+            .encode()
+            .unwrap();
+            let out = engine.dispatch(&mut store, pid, 568, &req, ts + 1).unwrap();
+            assert_eq!(out[0].opcode, 290);
+            assert_eq!(
+                kr_wire::read_uint(&out[0].body[..1], kr_wire::Width::U8).unwrap(),
+                1,
+                "hammer {sys_id} ({sku}) must succeed"
+            );
+            let inv = store.list_inventory(pid, ts + 2).unwrap();
+            let rem = inv.iter().find(|i| i.sku_id == sku).unwrap().quantity;
+            assert_eq!(rem, 1, "hammer {sys_id} ({sku}) must consume exactly 1");
+        }
         let _ = std::fs::remove_dir_all(db.parent().unwrap());
     }
 }

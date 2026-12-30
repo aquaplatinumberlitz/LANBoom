@@ -85,11 +85,19 @@ Tất cả các hộp thoại quay thưởng/đập trứng/mở rương trong `
       - `u8 extra_display_count` (thường `0`)
       - Lặp `extra_display_count` lần: `u32 sys_item_id`, `u32 qty`
 
-## 4. Vật phẩm búa/vé gốc đã xác nhận trong `fxstock1.ini` (`KR 00967`)
+## 4. Vật phẩm búa/vé gốc đã xác nhận trong `fxstock1..2.ini` (`KR 00967`)
 
-- `stock_id = 1500590` → `sys_item_id = 150443` (`스페셜 쾅쾅망치`, `ItemHammer11`) — Búa đập trứng đặc biệt
-- `stock_id = 1500592` → `sys_item_id = 150444` (`스페셜 쾅쾅망치 플러스`, `ItemHammer12`) — Búa đập trứng Plus
-- `stock_id = 1501440` → `sys_item_id = 87002` (`쾅쾅 망치(쿠폰용)`, `Icon/ItemHammer`) — Búa đập trứng thường
+> **Lưu ý về bảng quà:** Client `KR 00967` **không** chứa bảng quà hay tỉ lệ rơi của `CBasketDlg` (toàn bộ nằm phía server Nexon gốc). Các bảng quà riêng cho từng búa trong `f6_gachapon.rs` mang nhãn `source=design`, dùng `sys_item_id` thật đã kiểm tra icon có mặt trong pack KR và định hướng theo chủ đề trên Namu Wiki (`크레이지_아케이드아이템.txt`).
+
+- `stock_id = 1500590/1500591` → `sys_item_id = 150443` (`스페셜 쾅쾅망치`, `ItemHammer11`) — Búa đập trứng đặc biệt (`900`/`9,000` Vàng)
+- `stock_id = 1500592/1500593` → `sys_item_id = 150444` (`스페셜 쾅쾅망치 플러스`, `ItemHammer12`) — Búa đập trứng Plus (`1,200`/`12,000` Vàng)
+- `stock_id = 1501440/1600579` → `sys_item_id = 87002` (`쾅쾅 망치(쿠폰용)`, `Icon/ItemHammer` → `Icon/ItemHammer13`) — Búa đập bùm phiếu (`4,500`/`2,700` Vàng)
+- `stock_id = 1601121..1601123/1601130/3700058` → `sys_item_id = 87004` (`블루 쾅쾅`, `Icon/ItemHammer03`) — Búa Xanh ấm áp / mùa hè (`900`/`9,000` Vàng)
+- `stock_id = 1601124..1601126` → `sys_item_id = 87005` (`블루 쾅쾅 플러스`, `Icon/ItemHammer04`) — Búa Xanh ấm áp Plus (`1,200`/`12,000` Vàng)
+- `stock_id = 1500443..1500445/1600627..1600629` → `sys_item_id = 87007` (`하트 쾅쾅`, `Icon/ItemHammer06`) — Búa Tím bùm bùm / kỷ niệm (`900`/`9,000` Vàng)
+- `stock_id = 1500446..1500448/1600630..1600632` → `sys_item_id = 87006` (`하트 쾅쾅 플러스`, `Icon/ItemHammer05`) — Búa Tím bùm bùm Plus (`1,200`/`12,000` Vàng)
+- `stock_id = 1600555..1600557/1601500` → `sys_item_id = 87011` (`프리미엄 쾅쾅망치`, `Icon/ItemHammer10`) — Búa đập cao cấp Tết/Trung thu (`1,800`/`18,000` Vàng)
+- `stock_id = 1501887..1501888/1600730..1600731` → `sys_item_id = 151619` (`성탄 쾅쾅`, `Icon/ItemHammer16` → `Icon/ItemHammer08`) — Búa Noel Phép (`1,500`/`15,000` Vàng)
 - `stock_id = 8000281` → `sys_item_id = 150457` (`럭키빙빙_글로리`, `Icon/ItemLottery26`, category `0x22`) — Vé Lucky BingBing Glory
 - `stock_id = 8000140` → `sys_item_id = 153450` (`감마데이 가챠폰`, `Icon/ItemLottery30`) — Vé BingBing Gamma
 - `stock_id = 8000141` → `sys_item_id = 153451` (`감마데이 황금 가챠폰`, `Icon/ItemLottery31`) — Vé BingBing Hoàng Kim

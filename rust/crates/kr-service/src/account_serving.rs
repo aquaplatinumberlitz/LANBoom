@@ -453,18 +453,54 @@ impl LoadedShopSsi1Catalog {
         const SPECIAL_HAMMER_X10_STOCK_KEY: u32 = 1_500_591;
         const PLUS_HAMMER_X1_STOCK_KEY: u32 = 1_500_592;
         const PLUS_HAMMER_X10_STOCK_KEY: u32 = 1_500_593;
+        const COUPON_HAMMER_X3_STOCK_KEY: u32 = 1_600_579;
+        const COUPON_HAMMER_X5_STOCK_KEY: u32 = 1_501_440;
+        const BLUE_HAMMER_X1_STOCK_KEY: u32 = 1_601_121;
+        const BLUE_HAMMER_X10_STOCK_KEY: u32 = 1_601_123;
+        const BLUE_PLUS_HAMMER_X1_STOCK_KEY: u32 = 1_601_124;
+        const BLUE_PLUS_HAMMER_X10_STOCK_KEY: u32 = 1_601_126;
+        const HEART_HAMMER_X1_STOCK_KEY: u32 = 1_500_443;
+        const HEART_HAMMER_X10_STOCK_KEY: u32 = 1_500_445;
+        const HEART_PLUS_HAMMER_X1_STOCK_KEY: u32 = 1_500_446;
+        const HEART_PLUS_HAMMER_X10_STOCK_KEY: u32 = 1_500_448;
+        const PREMIUM_HAMMER_X1_STOCK_KEY: u32 = 1_600_555;
+        const PREMIUM_HAMMER_X10_STOCK_KEY: u32 = 1_600_557;
+        const XMAS_HAMMER_X1_STOCK_KEY: u32 = 1_600_730;
+        const XMAS_HAMMER_X10_STOCK_KEY: u32 = 1_600_731;
         for part in &mut fxstock_parts {
             *part = kr_wire::kr00967::f4_shop_mypage::rewrite_fxstock_stream(
                 part,
                 |key, price, ref_price, currency| {
                     let patch = match key {
                         DRAGONI_FREE_STOCK_KEY => (0, 0, 0, Some([1, 7]), None),
-                        // Set popularity (`tail[19..23]`) above stock max (425) so all 4
-                        // promoted Lucci Egg Hammers sit on Rows 1-2 of `Đề xuất -> VÀNG`.
+                        // Set popularity (`tail[19..23]`) above stock max (425) so all
+                        // promoted Lucci Egg Hammers sit at the top of `Đề xuất -> VÀNG`.
                         SPECIAL_HAMMER_X1_STOCK_KEY => (900, 900, 1, Some([0, 5]), Some(999)),
                         PLUS_HAMMER_X1_STOCK_KEY => (1_200, 1_200, 1, Some([0, 5]), Some(998)),
                         SPECIAL_HAMMER_X10_STOCK_KEY => (9_000, 9_000, 1, Some([0, 5]), Some(997)),
                         PLUS_HAMMER_X10_STOCK_KEY => (12_000, 12_000, 1, Some([0, 5]), Some(996)),
+                        COUPON_HAMMER_X3_STOCK_KEY => (2_700, 2_700, 1, Some([0, 5]), Some(995)),
+                        COUPON_HAMMER_X5_STOCK_KEY => (4_500, 4_500, 1, Some([0, 5]), Some(994)),
+                        BLUE_HAMMER_X1_STOCK_KEY => (900, 900, 1, Some([0, 5]), Some(993)),
+                        BLUE_HAMMER_X10_STOCK_KEY => (9_000, 9_000, 1, Some([0, 5]), Some(992)),
+                        BLUE_PLUS_HAMMER_X1_STOCK_KEY => (1_200, 1_200, 1, Some([0, 5]), Some(991)),
+                        BLUE_PLUS_HAMMER_X10_STOCK_KEY => {
+                            (12_000, 12_000, 1, Some([0, 5]), Some(990))
+                        }
+                        HEART_HAMMER_X1_STOCK_KEY => (900, 900, 1, Some([0, 5]), Some(989)),
+                        HEART_HAMMER_X10_STOCK_KEY => (9_000, 9_000, 1, Some([0, 5]), Some(988)),
+                        HEART_PLUS_HAMMER_X1_STOCK_KEY => {
+                            (1_200, 1_200, 1, Some([0, 5]), Some(987))
+                        }
+                        HEART_PLUS_HAMMER_X10_STOCK_KEY => {
+                            (12_000, 12_000, 1, Some([0, 5]), Some(986))
+                        }
+                        PREMIUM_HAMMER_X1_STOCK_KEY => (1_800, 1_800, 1, Some([0, 5]), Some(985)),
+                        PREMIUM_HAMMER_X10_STOCK_KEY => {
+                            (18_000, 18_000, 1, Some([0, 5]), Some(984))
+                        }
+                        XMAS_HAMMER_X1_STOCK_KEY => (1_500, 1_500, 1, Some([0, 5]), Some(983)),
+                        XMAS_HAMMER_X10_STOCK_KEY => (15_000, 15_000, 1, Some([0, 5]), Some(982)),
                         _ => (price, ref_price, currency, None, None),
                     };
                     kr_wire::kr00967::f4_shop_mypage::FxStockRecordPatch {
