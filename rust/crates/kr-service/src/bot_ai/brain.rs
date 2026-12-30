@@ -15,17 +15,17 @@ pub const DEFAULT_BOMB_FUSE_MS: u64 = crate::bombs::DEFAULT_BOMB_FUSE_MS;
 /// Authoritative flame/water damage window used after S2C 158. Keeping the
 /// window alive for several AI ticks prevents a bot from visually entering a
 /// flame cell between the explosion packet and the next movement update.
-pub const FLAME_DAMAGE_WINDOW_MS: u64 = 570;
+pub const FLAME_DAMAGE_WINDOW_MS: u64 = crate::item_timing::FLAME_WINDOW_MS;
 /// Bubble-trapped survival window before automatic pop-death (`7000ms`).
-pub const BUBBLE_TRAP_DURATION_MS: u64 = 7000;
+pub const BUBBLE_TRAP_DURATION_MS: u64 = crate::item_timing::TRAPPED_TIMEOUT_MS;
 /// Delay (`ms`) after round start (`play196`/`153`) during `READY! GO!` countdown
 /// where bots stand still like human players.
 pub const ROUND_START_FREEZE_MS: u64 = 3000;
 /// BnbEmu bubble touch protection lock (`840ms`) before enemy pop or rescue.
-pub const MIN_TRAP_BEFORE_ENEMY_POP_MS: u64 = 840;
+pub const MIN_TRAP_BEFORE_ENEMY_POP_MS: u64 = crate::item_timing::BUBBLE_TOUCH_LOCK_MS;
 /// Needle rescue invulnerability and release animation lock from BnbEmu.
-pub const RESCUE_INVULN_MS: u64 = 990;
-pub const RELEASE_ANIM_LOCK_MS: u64 = 480;
+pub const RESCUE_INVULN_MS: u64 = crate::item_timing::RESCUE_INVULN_MS;
+pub const RELEASE_ANIM_LOCK_MS: u64 = crate::item_timing::RELEASE_ANIM_LOCK_MS;
 const ALL_RAY_PORTS: u8 = 0b1111;
 
 pub type Tile = (u8, u8);

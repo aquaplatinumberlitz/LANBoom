@@ -22,9 +22,6 @@ pub(crate) const DEFAULT_LANDING_FUSE_MS: u64 = 2_000;
 /// Bomb kick/tank-shot start queue delay (`source=emu_choice`, `status=candidate`, 3 frames * 30 ms).
 #[allow(dead_code)]
 pub(crate) const BOMB_KICK_DELAY_MS: u64 = 90;
-/// Pushable-box hold threshold before starting a push (`source=emu_choice`, `status=candidate`).
-#[allow(dead_code)]
-pub(crate) const BOX_PUSH_HOLD_MS: u64 = 180;
 /// Point-blank kick against a pin pillar delay (`source=emu_choice`, `status=candidate`).
 #[allow(dead_code)]
 pub(crate) const PIN_PILLAR_POINT_BLANK_KICK_MS: u64 = 300;

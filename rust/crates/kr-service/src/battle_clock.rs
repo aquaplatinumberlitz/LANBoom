@@ -10,13 +10,12 @@ use crate::item_timing::{
     CENTER_FLAME_BASE_MS, CLIENT_TICK_MS, DEFAULT_BOX_BREAK_MS, FLAME_WINDOW_MS,
     RELEASE_ANIM_LOCK_MS, RESCUE_INVULN_MS, SHIELD_DURATION_MS, SHIELD_FLASH_MS, center_flame_ms,
 };
+use crate::terrain::BOX_SLIDE_MS;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::time::Instant;
 
 /// Push hold threshold before starting a box slide (`source=emu_choice`, `status=candidate`).
 pub(crate) const BOX_PUSH_HOLD_MS: u64 = 180;
-/// Single-tile movable-box slide duration (`source=emu_choice`, `status=candidate`).
-pub(crate) const BOX_SLIDE_MS: u64 = 300;
 
 /// Separate `emu_choice` flame and box timing configuration.
 /// Legacy fallback sets center == arm == `FLAME_WINDOW_MS` and zero box-break hold.
