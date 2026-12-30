@@ -221,19 +221,49 @@ def build_sbtlotgetfive(reset_blob: bytes, preview_path: Path | None = None, *, 
     return i16.encode(reset_blob, [canvas.tobytes()])
 
 
-def patch_ca_exe_unlock_bingbing(ca_exe: Path) -> str:
-    raw = bytearray(ca_exe.read_bytes())
-    off = BINGBING_UNLOCK_VA - IMAGE_BASE
-    cur = bytes(raw[off : off + len(EXPECTED_ORIG_PROLOGUE)])
-    if cur == EXPECTED_PATCHED_PROLOGUE:
-        return "already_patched"
+def _va_to_off(pe, va: int) -> int:
+    rva = va - pe.OPTIONAL_HEADER.ImageBase
+    for sec in pe.sections:
+        start = sec.VirtualAddress
+        span = max(sec.Misc_VirtualSize, sec.SizeOfRawData)
+        if start <= rva < start + span:
+            return sec.PointerToRawData + (rva - start)
+    raise ValueError(f"VA {hex(va)} not mapped in PE sections")
+
+
+def apply_bytes(image: bytes) -> tuple[bytes, str]:
+    """Apply the fail-closed 2-byte `IsBingBingEnabled` (`0x4960a0`) unlock patch to PE bytes.
+
+    Returns `(patched_bytes, sha256_hex)`. Rejects unexpected prologues and double-patches;
+    callers needing idempotency should use `patch_ca_exe_unlock_bingbing`.
+    """
+    import pefile
+
+    pe = pefile.PE(data=image, fast_load=True)
+    off = _va_to_off(pe, BINGBING_UNLOCK_VA)
+    cur = image[off : off + len(EXPECTED_ORIG_PROLOGUE)]
     if cur != EXPECTED_ORIG_PROLOGUE:
-        raise RuntimeError(
-            f"Refusing to patch {ca_exe}: unexpected bytes at VA {hex(BINGBING_UNLOCK_VA)} "
+        raise ValueError(
+            f"Refusing to patch BingBing gate: unexpected bytes at VA {hex(BINGBING_UNLOCK_VA)} "
             f"(got {cur.hex()}, expected {EXPECTED_ORIG_PROLOGUE.hex()})"
         )
-    raw[off + 7 : off + 9] = b"\xb0\x01"
-    ca_exe.write_bytes(bytes(raw))
+    buf = bytearray(image)
+    buf[off + 7 : off + 9] = b"\xb0\x01"
+    out = bytes(buf)
+    return out, hashlib.sha256(out).hexdigest()
+
+
+def patch_ca_exe_unlock_bingbing(ca_exe: Path) -> str:
+    import pefile
+
+    raw = ca_exe.read_bytes()
+    pe = pefile.PE(data=raw, fast_load=True)
+    off = _va_to_off(pe, BINGBING_UNLOCK_VA)
+    cur = raw[off : off + len(EXPECTED_ORIG_PROLOGUE)]
+    if cur == EXPECTED_PATCHED_PROLOGUE:
+        return "already_patched"
+    patched, _ = apply_bytes(raw)
+    ca_exe.write_bytes(patched)
     return "patched_2_bytes"
 
 
