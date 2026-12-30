@@ -73,7 +73,19 @@ impl Session {
         } else {
             false
         };
-        let result = if wrong_profile_power {
+        let start_gate = next.armed_at.is_some_and(|armed| {
+            armed.elapsed()
+                < std::time::Duration::from_millis(crate::battle_clock::ROUND_START_FREEZE_MS)
+        });
+        let result = if next.full_game_fast_timing
+            && start_gate
+            && matches!(next.phase, Phase::Armed { .. })
+        {
+            // Do not let a 2600 ms fuse expire while the bot brain is still in
+            // its 3 s spawn freeze.  This also keeps human pre-GO prediction
+            // from creating a real server-side bomb.
+            Err("round_start_freeze")
+        } else if wrong_profile_power {
             Err("unsupported_profile_power")
         } else if r.managed_round.is_none()
             && ((next.capacity() == 4 && request.power() != 1)
@@ -175,6 +187,7 @@ impl Session {
                             | "owner_capacity_reserved"
                             | "motion_path_reserved"
                             | "captain_team_eliminated"
+                            | "round_start_freeze"
                     )
                 {
                     effects.push((

@@ -14,6 +14,11 @@ use crate::terrain::BOX_SLIDE_MS;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::time::Instant;
 
+/// Shared round-start gate used by bot movement and server bomb admission.
+/// Keeping both sides on the same window prevents a bomb from arming while
+/// bots are still frozen on their spawn tiles.
+pub(crate) const ROUND_START_FREEZE_MS: u64 = 3000;
+
 /// Push hold threshold before starting a box slide (`source=emu_choice`, `status=candidate`).
 pub(crate) const BOX_PUSH_HOLD_MS: u64 = 180;
 

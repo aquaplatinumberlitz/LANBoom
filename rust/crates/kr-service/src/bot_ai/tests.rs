@@ -1654,7 +1654,7 @@ async fn live_human_and_ai_bots_play_full_round_kick_and_auto_despawn() {
     ack202.extend([0u8; 20]);
     ch_wire.send(202, &ack202).await.expect("send ack 202");
 
-    // `return180` is scheduled 5s after `rank175`.
+    // Full-game mode schedules `return180` 1s after `rank175`.
     let _ = ch_wire
         .recv_until(Duration::from_secs(12), "return180", &events_file, |p| {
             p.opcode == 180

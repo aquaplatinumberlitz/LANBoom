@@ -375,8 +375,10 @@ fn recipient_queue_failure_publishes_neither_membership_nor_partial_batch() {
     let round = active.begin(key).unwrap();
     active.ack(key, round).unwrap();
     active.ack(peer, round).unwrap();
+    active.full_game_fast_timing = true;
     active.pickups = pickups::Round::begin(round, &pickups::tests::catalog()).unwrap();
     runtime.model = active;
+    runtime.rules.c2_c3.utilities = true;
     runtime
         .bodies
         .insert(Template::Start121, reply.payload.clone());
@@ -448,6 +450,12 @@ fn recipient_queue_failure_publishes_neither_membership_nor_partial_batch() {
     ] {
         bomb_body.extend(kr_wire::write_uint(value, width).unwrap());
     }
+    let pre_go = session.packet(118, &bomb_body).unwrap().bomb.unwrap();
+    assert!(!pre_go.accepted);
+    assert_eq!(pre_go.reason, "round_start_freeze");
+    assert_eq!(session.inbox.try_recv().unwrap().packets[0].1.opcode, 160);
+    shared.lock().unwrap().model.armed_at =
+        Some(Instant::now() - Duration::from_millis(crate::battle_clock::ROUND_START_FREEZE_MS));
     for _ in 0..2 {
         tb.try_send(Runtime::member_batch(peer, Some(round), 0, vec![]))
             .unwrap_or_else(|_| panic!("fill B"));

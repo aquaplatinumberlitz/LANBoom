@@ -435,9 +435,12 @@ impl Session {
                     crate::four_results::Outcome::AllDead
                         if !r.model.coop_single_team_round_active() =>
                     {
-                        // The journal settles simultaneous PvP deaths as draws.
-                        // KR renders the all-dead template as two losses.
-                        wire::rank175_draw_players(&roster)?
+                        // Simultaneous PvP deaths use the native all-dead result
+                        // rows (rank 2 for every participant).  The draw rows
+                        // carry result code 3 and are reserved for a clock draw;
+                        // sending them here makes CA.exe take the wrong result
+                        // branch when the last two deaths arrive together.
+                        wire::rank175_all_dead_players(&roster)?
                     }
                     crate::four_results::Outcome::AllDead
                     | crate::four_results::Outcome::CoopTimeout => {
@@ -469,7 +472,15 @@ impl Session {
                     .values()
                     .map(|m| (m.slot, m.team))
                     .collect::<Vec<_>>();
-                packet(175, wire::rank175_draw_players(&roster)?)
+                let body = if matches!(
+                    crate::four_results::outcome(&r.model, now),
+                    Some(crate::four_results::Outcome::AllDead)
+                ) {
+                    wire::rank175_all_dead_players(&roster)?
+                } else {
+                    wire::rank175_draw_players(&roster)?
+                };
+                packet(175, body)
             } else {
                 let members: Vec<_> = r.model.members.values().collect();
                 let dead: Vec<_> = members

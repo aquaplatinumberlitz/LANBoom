@@ -20,7 +20,7 @@ pub const FLAME_DAMAGE_WINDOW_MS: u64 = crate::item_timing::FLAME_WINDOW_MS;
 pub const BUBBLE_TRAP_DURATION_MS: u64 = crate::item_timing::TRAPPED_TIMEOUT_MS;
 /// Delay (`ms`) after round start (`play196`/`153`) during `READY! GO!` countdown
 /// where bots stand still like human players.
-pub const ROUND_START_FREEZE_MS: u64 = 3000;
+pub const ROUND_START_FREEZE_MS: u64 = crate::battle_clock::ROUND_START_FREEZE_MS;
 /// BnbEmu bubble touch protection lock (`840ms`) before enemy pop or rescue.
 pub const MIN_TRAP_BEFORE_ENEMY_POP_MS: u64 = crate::item_timing::BUBBLE_TOUCH_LOCK_MS;
 /// Needle rescue invulnerability and release animation lock from BnbEmu.
