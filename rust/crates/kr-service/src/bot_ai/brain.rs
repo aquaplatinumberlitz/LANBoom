@@ -2104,7 +2104,15 @@ impl BotBrain {
         if let Some((tr, tc)) = self.target_tile {
             let entering_new_flame =
                 (tr, tc) != (self.row, self.col) && self.has_active_flame(now_ms, (tr, tc));
+            // The tactical planner normally refreshes every 90..360 ms, while movement
+            // frames are emitted every 80 ms.  A bomb can therefore become dangerous
+            // between two planner ticks.  Re-run the continuous-time safety shield here
+            // before advancing even one pixel; this closes the race where a bot walks
+            // into a water ray during that small gap.
+            let target_safe = (tr, tc) == (self.row, self.col)
+                || self.allow_move_safe(now_ms, (tr, tc), &self.difficulty.profile());
             if entering_new_flame
+                || !target_safe
                 || (!self.world.is_walkable(tr, tc) && (tr, tc) != (self.row, self.col))
             {
                 // Snap back to current tile center if an obstacle/bomb/flame appeared ahead.

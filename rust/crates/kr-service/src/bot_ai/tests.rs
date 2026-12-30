@@ -2427,6 +2427,34 @@ fn bot_avoids_active_flames_and_cancels_unsafe_target_immediately() {
 }
 
 #[test]
+fn movement_safety_veto_cancels_target_when_blast_arrives_between_ai_ticks() {
+    // The bot is moving east toward (2, 2).  A bomb on (2, 3) is due in 100 ms;
+    // the next 40 ms movement tick must veto the step even though no 158 blast
+    // packet has arrived yet.
+    let mut world = BrainWorld::new(5, 5);
+    world.bombs.insert(
+        9,
+        super::LiveBomb {
+            id: 9,
+            owner: 1,
+            row: 2,
+            col: 3,
+            power: 1,
+            detonate_at_ms: 100,
+        },
+    );
+    let mut bot = BotBrain::new(0, 0, BotDifficulty::Normal, 2, 1, world, 17);
+    bot.target_tile = Some((2, 2));
+    bot.moving = true;
+
+    let _ = bot.step_udp_movement(40, 1, 1);
+
+    assert_eq!((bot.row, bot.col), (2, 1));
+    assert_eq!(bot.target_tile, None);
+    assert!(!bot.moving);
+}
+
+#[test]
 fn bot_records_pending_own_bomb_and_blocks_chain_trapping_box_bomb() {
     // 1. Pending own bomb blocks double-placement before S->C 159 echo arrives.
     let mut world = BrainWorld::new(5, 5);
