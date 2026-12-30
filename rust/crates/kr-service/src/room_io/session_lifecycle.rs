@@ -430,7 +430,13 @@ impl Session {
                 match outcome {
                     crate::four_results::Outcome::Team(team)
                     | crate::four_results::Outcome::TimedWin(team) => {
-                        wire::rank175_players(&roster, team)?
+                        let winner_perfect = r
+                            .model
+                            .participants
+                            .values()
+                            .filter(|p| p.member.team == team)
+                            .all(|p| p.member.life.death.is_none());
+                        wire::rank175_players_outcome(&roster, team, winner_perfect)?
                     }
                     crate::four_results::Outcome::AllDead
                         if !r.model.coop_single_team_round_active() =>

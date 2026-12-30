@@ -27,20 +27,31 @@ pub fn rank175(teams: &[u8], winner: u8) -> io::Result<Vec<u8>> {
 /// Slot-indexed rank rows for an explicit current roster. Service decides the
 /// outcome. Sparse/variable native acceptance is independent of serialization.
 pub fn rank175_players(players: &[(u8, u8)], winner: u8) -> io::Result<Vec<u8>> {
-    player_rank_rows(players, Some(winner), false, false)
+    rank175_players_outcome(players, winner, true)
+}
+/// Slot-indexed rank rows distinguishing normal `WIN` (`row[5] = 0`) from
+/// `PERFECT` (`row[5] = 1`, zero deaths on winning team). Verified in KR 00967
+/// `CA.exe`: `0xe4aef0` loads `row[5]` to `row+8`, `0xa32640` treats `0 | 1`
+/// as winning, and `Game/ResultImg fr[61..64]` maps `0=WIN, 1=PERFECT, 2=LOSE, 3=DRAW`.
+pub fn rank175_players_outcome(
+    players: &[(u8, u8)],
+    winner: u8,
+    perfect: bool,
+) -> io::Result<Vec<u8>> {
+    player_rank_rows(players, Some(winner), false, false, perfect)
 }
 /// CP083 measured rank2 for each eliminated player, without a new tie enum.
 /// The general roster service policy and native acceptance are separate.
 pub fn rank175_all_dead_players(players: &[(u8, u8)]) -> io::Result<Vec<u8>> {
-    player_rank_rows(players, None, false, false)
+    player_rank_rows(players, None, false, false, true)
 }
 /// PvP stalemate: both teams remain alive when the clock expires.
 pub fn rank175_draw_players(players: &[(u8, u8)]) -> io::Result<Vec<u8>> {
-    player_rank_rows(players, None, false, true)
+    player_rank_rows(players, None, false, true, true)
 }
 /// Opt-in co-op single-team all-dead rank175 (every participant receives rank 2).
 pub fn rank175_coop_all_dead_players(players: &[(u8, u8)]) -> io::Result<Vec<u8>> {
-    player_rank_rows(players, None, true, false)
+    player_rank_rows(players, None, true, false, true)
 }
 /// Opt-in co-op single-team victory rank175 (every participant receives rank 1).
 pub fn rank175_coop_victory_players(players: &[(u8, u8)]) -> io::Result<Vec<u8>> {
@@ -53,13 +64,14 @@ pub fn rank175_coop_victory_players(players: &[(u8, u8)]) -> io::Result<Vec<u8>>
     if players.iter().any(|&(_, team)| team != first_team) {
         return Err(io::Error::other("co-op victory rank requires one team"));
     }
-    player_rank_rows(players, Some(first_team), true, false)
+    player_rank_rows(players, Some(first_team), true, false, true)
 }
 fn player_rank_rows(
     players: &[(u8, u8)],
     winner: Option<u8>,
     allow_single_team: bool,
     draw: bool,
+    perfect: bool,
 ) -> io::Result<Vec<u8>> {
     if !(2..=8).contains(&players.len()) || winner.is_some_and(|team| team > 31) {
         return Err(io::Error::other("invalid player rank roster"));
@@ -87,7 +99,7 @@ fn player_rank_rows(
             row[5] = if draw {
                 3
             } else if Some(*team) == winner {
-                1
+                if perfect { 1 } else { 0 }
             } else {
                 2
             };
@@ -2116,5 +2128,36 @@ mod tests {
         assert_eq!(crate::read_uint(&body355[14..15], Width::U8).unwrap(), 5);
         assert!(airplane_drop_355(7_000, 101, &[&p0]).is_err());
         assert!(airplane_drop_355(7_000, 0, &[]).is_err());
+    }
+
+    #[test]
+    fn rank175_players_outcome_distinguishes_win_and_perfect() {
+        let row5 = |body: &[u8], slot: usize| -> u8 {
+            let stream = crate::kr00967::decode_bytes(&body[4..]).unwrap();
+            let mut pos = 6 + 16;
+            for s in 0..16 {
+                match stream[pos] {
+                    1 => {
+                        if s == slot {
+                            return stream[pos + 5];
+                        }
+                        pos += 131;
+                    }
+                    0 => pos += 1,
+                    other => panic!("unexpected row tag {other}"),
+                }
+            }
+            panic!("slot {slot} missing");
+        };
+        let roster = [(0, 0), (1, 1), (2, 0), (3, 1)];
+        let normal = rank175_players_outcome(&roster, 0, false).unwrap();
+        let perfect = rank175_players_outcome(&roster, 0, true).unwrap();
+        let draw = rank175_draw_players(&roster).unwrap();
+        assert_eq!((row5(&normal, 0), row5(&normal, 2)), (0, 0));
+        assert_eq!((row5(&normal, 1), row5(&normal, 3)), (2, 2));
+        assert_eq!((row5(&perfect, 0), row5(&perfect, 2)), (1, 1));
+        assert_eq!((row5(&perfect, 1), row5(&perfect, 3)), (2, 2));
+        assert_eq!(rank175_players(&roster, 0).unwrap(), perfect);
+        assert_eq!(row5(&draw, 0), 3);
     }
 }

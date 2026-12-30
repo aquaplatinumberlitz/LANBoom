@@ -2227,7 +2227,8 @@ fn slot_won_in_rank175(body: &[u8], target_slot: u8) -> bool {
                     return false;
                 }
                 if slot == target_slot {
-                    return stream[pos + 5] == 1;
+                    // KR 00967 CA.exe 0xa32640: row[5] == 0 (WIN) or 1 (PERFECT) both win.
+                    return matches!(stream[pos + 5], 0 | 1);
                 }
                 pos += 131;
             }
@@ -2276,5 +2277,20 @@ mod tests {
             authority_result(Some(&crate::account_bridge::Error::InvalidInput)),
             "denied"
         );
+    }
+
+    #[test]
+    fn slot_won_in_rank175_accepts_both_win_and_perfect() {
+        use super::slot_won_in_rank175;
+        let roster = [(0, 0), (1, 1)];
+        let normal = kr_wire::kr00967::rank175_players_outcome(&roster, 0, false).unwrap();
+        let perfect = kr_wire::kr00967::rank175_players_outcome(&roster, 0, true).unwrap();
+        let draw = kr_wire::kr00967::rank175_draw_players(&roster).unwrap();
+        assert!(slot_won_in_rank175(&normal, 0));
+        assert!(!slot_won_in_rank175(&normal, 1));
+        assert!(slot_won_in_rank175(&perfect, 0));
+        assert!(!slot_won_in_rank175(&perfect, 1));
+        assert!(!slot_won_in_rank175(&draw, 0));
+        assert!(!slot_won_in_rank175(&draw, 1));
     }
 }
