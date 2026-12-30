@@ -55,6 +55,7 @@ pub mod ingame_tls;
 mod item_drop_design;
 mod item_scope;
 mod item_timing;
+mod kr00967_catalog_validator;
 mod life;
 mod life_actions;
 pub mod load_driver;

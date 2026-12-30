@@ -704,6 +704,8 @@ impl LoadedShopSsi1Catalog {
                     }
                 });
             }
+
+            crate::kr00967_catalog_validator::validate_character_catalog(&sys_items_by_id)?;
         }
 
         let bomber_unlock_sys_ids: Vec<u32> = sys_items_by_id
