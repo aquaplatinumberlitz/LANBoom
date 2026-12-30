@@ -4,7 +4,7 @@ use super::{
     POPULAR_BOT_CHARACTERS, PeerLifeState, PeerStatus, UDP_MOVE_FRAME_LEN, bot_cosmetics_for_index,
     bot_cosmetics_for_index_and_char, bot_identity, bot_identity_for_locale,
     bot_index_for_any_name, bot_level_for_index, bot_pet_for_index,
-    brain::{BotLifeState, tile_center_pixels},
+    brain::{BotLifeState, MIN_TRAP_BEFORE_ENEMY_POP_MS, tile_center_pixels},
     decode_udp_movement, encode_udp_movement, encode_udp_movement_raw, is_reserved_bot_login,
 };
 use crate::{
@@ -2267,6 +2267,39 @@ fn round_start_freeze_and_trap_pop_grace_window() {
     );
     assert!(
         bot.poll_actions(ROUND_START_FREEZE_MS + MIN_TRAP_BEFORE_ENEMY_POP_MS)
+            .iter()
+            .any(|a| matches!(a, BotAction::SendDeath19 { .. }))
+    );
+}
+
+#[test]
+fn bubble_contact_accepts_native_body_overlap_across_tile_boundary() {
+    let mut world = BrainWorld::new(7, 7);
+    let (ex, ey) = tile_center_pixels(3, 3);
+    world.peers.insert(
+        1,
+        PeerStatus {
+            slot: 1,
+            team: 1,
+            pixel_x: ex + 21,
+            pixel_y: ey,
+            row: 3,
+            col: 4,
+            prev_tile: Some((3, 3)),
+            life: PeerLifeState::Alive,
+            last_seen_ms: 0,
+        },
+    );
+    let mut bot = BotBrain::new(0, 0, BotDifficulty::Easy, 3, 3, world, 9);
+    bot.on_bomb_spawned(1, 1, 3, 3, 1, 0);
+    assert!(
+        bot.on_bomb_exploded(1, 1000)
+            .iter()
+            .any(|a| matches!(a, BotAction::SendTrap17 { .. }))
+    );
+    let actions = bot.poll_actions(1000 + MIN_TRAP_BEFORE_ENEMY_POP_MS);
+    assert!(
+        actions
             .iter()
             .any(|a| matches!(a, BotAction::SendDeath19 { .. }))
     );

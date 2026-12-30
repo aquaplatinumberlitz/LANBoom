@@ -435,12 +435,11 @@ impl Session {
                     crate::four_results::Outcome::AllDead
                         if !r.model.coop_single_team_round_active() =>
                     {
-                        // Simultaneous PvP deaths use the native all-dead result
-                        // rows (rank 2 for every participant).  The draw rows
-                        // carry result code 3 and are reserved for a clock draw;
-                        // sending them here makes CA.exe take the wrong result
-                        // branch when the last two deaths arrive together.
-                        wire::rank175_all_dead_players(&roster)?
+                        // A managed PvP round with no surviving team is a draw.
+                        // The journal already settles this case as `draw`; use
+                        // the same result code in the client rows so the result
+                        // panel does not show the all-dead loss banner.
+                        wire::rank175_draw_players(&roster)?
                     }
                     crate::four_results::Outcome::AllDead
                     | crate::four_results::Outcome::CoopTimeout => {

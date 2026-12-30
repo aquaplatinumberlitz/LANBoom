@@ -26,6 +26,9 @@ pub const MIN_TRAP_BEFORE_ENEMY_POP_MS: u64 = crate::item_timing::BUBBLE_TOUCH_L
 /// Needle rescue invulnerability and release animation lock from BnbEmu.
 pub const RESCUE_INVULN_MS: u64 = crate::item_timing::RESCUE_INVULN_MS;
 pub const RELEASE_ANIM_LOCK_MS: u64 = crate::item_timing::RELEASE_ANIM_LOCK_MS;
+/// Native bubble contact uses body overlap instead of identical tile indices.
+const CONTACT_BODY_SIZE_PX: i16 = 40;
+const CONTACT_MIN_AREA_PX: i32 = 400;
 const ALL_RAY_PORTS: u8 = 0b1111;
 
 pub type Tile = (u8, u8);
@@ -1631,6 +1634,17 @@ impl BotBrain {
         peer.slot != self.slot && peer.team != self.team
     }
 
+    fn bodies_contact(&self, peer: &PeerStatus) -> bool {
+        let dx = (self.pixel_x - peer.pixel_x).abs();
+        let dy = (self.pixel_y - peer.pixel_y).abs();
+        if dx >= CONTACT_BODY_SIZE_PX || dy >= CONTACT_BODY_SIZE_PX {
+            return false;
+        }
+        let overlap_w = i32::from(CONTACT_BODY_SIZE_PX - dx);
+        let overlap_h = i32::from(CONTACT_BODY_SIZE_PX - dy);
+        overlap_w * overlap_h >= CONTACT_MIN_AREA_PX
+    }
+
     fn can_place_more_bombs_at(&self, now_ms: u64, profile: &DifficultyProfile) -> bool {
         if self.world.disable_bombs || self.has_bomb_or_pending_at(now_ms, self.row, self.col) {
             return false;
@@ -1668,7 +1682,7 @@ impl BotBrain {
                 needle_pop_at_ms,
                 deadline_ms,
             } => {
-                // 1. Living teammate touch-rescue on our tile!
+                // 1. Living teammate touch-rescue by body overlap.
                 if self.rescue_supported
                     && now_ms >= trapped_at_ms.saturating_add(MIN_TRAP_BEFORE_ENEMY_POP_MS)
                 {
@@ -1679,7 +1693,7 @@ impl BotBrain {
                         .find(|p| {
                             self.is_teammate(p)
                                 && p.life == PeerLifeState::Alive
-                                && (p.row, p.col) == (self.row, self.col)
+                                && self.bodies_contact(p)
                         })
                         .map(|p| p.slot);
                     if let Some(rescuer_slot) = rescuer {
@@ -1693,13 +1707,11 @@ impl BotBrain {
                         return actions;
                     }
                 }
-                // 2. Living enemy touch pop-kill on our tile (after brief bubble animation)!
+                // 2. Living enemy touch pop-kill by body overlap (after brief bubble animation)!
                 let enemy_pop = now_ms
                     >= trapped_at_ms.saturating_add(MIN_TRAP_BEFORE_ENEMY_POP_MS)
                     && self.world.peers.values().any(|p| {
-                        self.is_enemy(p)
-                            && p.life == PeerLifeState::Alive
-                            && (p.row, p.col) == (self.row, self.col)
+                        self.is_enemy(p) && p.life == PeerLifeState::Alive && self.bodies_contact(p)
                     });
                 if enemy_pop || now_ms >= deadline_ms {
                     self.life = BotLifeState::Dead;
