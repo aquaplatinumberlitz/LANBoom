@@ -391,13 +391,17 @@ impl OwnedSession {
 }
 impl Drop for OwnedSession {
     fn drop(&mut self) {
+        let was_stopping = self.stopping;
         self.request_stop();
         drop(self.heartbeat_stop.take());
         if let Some(handle) = self.heartbeat_thread.take() {
             let _ = handle.join();
         }
-        if let Some(game) = self.game.as_mut() {
-            let _ = game.wait();
+        if let Some(game) = self.game.as_mut()
+            && let Ok(status) = game.wait()
+            && self.exit.is_none()
+        {
+            self.exit = Some(("game_drop", status.code()));
         }
         if let Some(handle) = self.stderr_thread.take() {
             let _ = handle.join();
@@ -413,7 +417,7 @@ impl Drop for OwnedSession {
         drop(self.job.take());
         let (first, exit_code) = self.exit.unwrap_or(("launcher_stop", None));
         let fields = crate::diag::format_exit_fields(first, exit_code);
-        let crash_info = if exit_code.is_some_and(|c| c != 0) && !self.stopping {
+        let crash_info = if exit_code.is_some_and(|c| c != 0) && !was_stopping {
             let log_dir = self.state.join("prelogin-logs");
             let fresh_crash = fs::symlink_metadata(log_dir.join(crate::diag::CRASH_LOG_FILE))
                 .ok()

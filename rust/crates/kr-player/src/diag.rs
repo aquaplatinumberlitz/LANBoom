@@ -74,6 +74,7 @@ pub(crate) fn spawn_bounded_stderr_writer(
         let mut buf = [0u8; 4096];
         let mut written = 0u64;
         let mut truncated = false;
+        let marker = b"\n[truncated at limit]\n";
         loop {
             match stderr.read(&mut buf) {
                 Ok(0) | Err(_) => break,
@@ -88,12 +89,21 @@ pub(crate) fn spawn_bounded_stderr_writer(
                         }
                         continue;
                     }
-                    let allow = (limit - written).min(n as u64) as usize;
+                    let overflow = written.saturating_add(n as u64) > limit;
+                    let payload_limit = if overflow {
+                        limit.saturating_sub(marker.len() as u64)
+                    } else {
+                        limit
+                    };
+                    let allow = payload_limit.saturating_sub(written).min(n as u64) as usize;
                     if out.write_all(&buf[..allow]).is_ok() {
                         written += allow as u64;
                     }
-                    if allow < n && !truncated {
-                        let _ = out.write_all(b"\n[truncated at limit]\n");
+                    if (overflow || allow < n) && !truncated {
+                        if written + marker.len() as u64 <= limit {
+                            let _ = out.write_all(marker);
+                            written += marker.len() as u64;
+                        }
                         truncated = true;
                     }
                 }
@@ -711,7 +721,7 @@ mod tests {
             handle.join().unwrap();
             let data = fs::read_to_string(&second).unwrap();
             assert!(data.contains("[truncated at limit]"));
-            assert!(data.len() < 120);
+            assert!(data.len() <= 64);
         }
         fs::remove_dir_all(root).unwrap();
     }

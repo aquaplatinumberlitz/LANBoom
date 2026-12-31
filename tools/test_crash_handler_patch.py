@@ -9,14 +9,29 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import crash_handler_patch as CHP
 
-LIVE_CA = Path('/home/admin/boom/repos/boom-kr-server/local/runs/user-live-20261230/player/data/payload/languages/vi/CA.exe')
+CA_CANDIDATES = (
+    Path('/home/admin/boom/repos/boom-re-l10n/l10n/.cache/poptag-client/CA.exe'),
+    Path('/home/admin/boom/clients/kr-00967/CA.exe'),
+    Path('/home/admin/boom/repos/boom-kr-server/local/runs/user-live-20261230/player/data/payload/languages/vi/CA.exe'),
+)
+
+
+def unpatched_ca():
+    for path in CA_CANDIDATES:
+        if not path.exists():
+            continue
+        pe = pefile.PE(data=path.read_bytes(), fast_load=True)
+        if not any(sec.Name.rstrip(b'\x00') == b'.crash' for sec in pe.sections):
+            return path
+    return None
 
 
 class TestCrashHandlerPatch(unittest.TestCase):
     def test_compiles_and_chains_entry_point_on_vi_ca(self):
-        if not LIVE_CA.exists():
-            self.skipTest('live CA.exe not present')
-        src = LIVE_CA.read_bytes()
+        source = unpatched_ca()
+        if source is None:
+            self.skipTest('no unpatched CA.exe fixture present')
+        src = source.read_bytes()
         orig_pe = pefile.PE(data=src, fast_load=True)
         orig_ep_va = orig_pe.OPTIONAL_HEADER.ImageBase + orig_pe.OPTIONAL_HEADER.AddressOfEntryPoint
 
