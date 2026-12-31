@@ -41,6 +41,7 @@ pub mod f6_dropthetem;
 pub mod f6_event_dispatcher;
 pub mod f6_exchange;
 pub mod f6_gachapon;
+pub mod f6_hidden_rewards;
 pub mod f6_live_events;
 pub mod f6_magic_market;
 pub mod f6_magicbook;

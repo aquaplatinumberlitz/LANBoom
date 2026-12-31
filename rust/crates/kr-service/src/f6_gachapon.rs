@@ -1657,6 +1657,70 @@ impl F6GachaponEngine {
         }
     }
 
+    fn pick_runtime_prize(
+        tag: &str,
+        consume_sys_id: u32,
+        roll: u64,
+        owned_sys_ids: &std::collections::HashSet<u32>,
+    ) -> GachaponLootEntry {
+        if tag == "basket" && !crate::f6_hidden_rewards::EGG_HIDDEN_FXSTOCK_POOL.is_empty() {
+            let pool = crate::f6_hidden_rewards::EGG_HIDDEN_FXSTOCK_POOL;
+            let unowned: Vec<_> = pool
+                .iter()
+                .filter(|e| !owned_sys_ids.contains(&e.sys_item_id))
+                .collect();
+            if !unowned.is_empty() {
+                let entry = unowned[(roll as usize) % unowned.len()];
+                return GachaponLootEntry {
+                    sys_item_id: entry.sys_item_id,
+                    qty: 1,
+                    weight: 1,
+                    permanent: true,
+                    is_rare: true,
+                    duplicate_lucci: 5_000,
+                    label_vi: entry.label_vi,
+                    label_en: entry.label_en,
+                };
+            }
+            // All hidden Egg items collected (100%): fall through to the consumable/battle
+            // loot table (Needle, Shield, Spring, Bait, etc.).
+        }
+        if tag == "bingbing" && !crate::f6_hidden_rewards::BINGBING_CLIENT_ONLY_POOL.is_empty() {
+            let pool = crate::f6_hidden_rewards::BINGBING_CLIENT_ONLY_POOL;
+            let unowned: Vec<_> = pool
+                .iter()
+                .filter(|e| !owned_sys_ids.contains(&e.sys_item_id))
+                .collect();
+            if !unowned.is_empty() {
+                let entry = unowned[(roll as usize) % unowned.len()];
+                return GachaponLootEntry {
+                    sys_item_id: entry.sys_item_id,
+                    qty: 1,
+                    weight: 1,
+                    permanent: true,
+                    is_rare: true,
+                    duplicate_lucci: 8_000,
+                    label_vi: entry.label_vi,
+                    label_en: entry.label_en,
+                };
+            }
+            // All client-only BingBing sprites collected (100%): fall through to
+            // `BINGBING_GOLDEN_LOOT_TABLE` / `BASKET_PLUS_LOOT_TABLE` (Needle, Shield, Dart, etc.).
+        }
+        let loot_table = Self::loot_table_for(tag, consume_sys_id);
+        let picked = Self::pick_loot(loot_table, roll);
+        GachaponLootEntry {
+            sys_item_id: picked.sys_item_id,
+            qty: picked.qty,
+            weight: picked.weight,
+            permanent: picked.permanent,
+            is_rare: picked.is_rare,
+            duplicate_lucci: picked.duplicate_lucci,
+            label_vi: picked.label_vi,
+            label_en: picked.label_en,
+        }
+    }
+
     fn pick_loot(table: &'static [GachaponLootEntry], roll: u64) -> &'static GachaponLootEntry {
         let total: u64 = table.iter().map(|e| u64::from(e.weight)).sum();
         let mut cursor = roll % total.max(1);
@@ -2293,6 +2357,23 @@ impl F6GachaponEngine {
     ) -> io::Result<Vec<C4Delivery>> {
         let english = self.english;
         let consume_skus = Self::candidate_consume_skus(consume_sys_id);
+        let mut owned_sys_ids: std::collections::HashSet<u32> =
+            if matches!(tag, "basket" | "bingbing") {
+                store
+                    .list_inventory(player_id, now_utc)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .filter(|item| item.active && item.quantity > 0)
+                    .filter_map(|item| {
+                        item.sku_id
+                            .strip_prefix("kr-sysitem-")
+                            .or_else(|| item.sku_id.strip_prefix("kr-item-"))
+                            .and_then(|s| s.parse::<u32>().ok())
+                    })
+                    .collect()
+            } else {
+                std::collections::HashSet::new()
+            };
         let mut rewards = Vec::with_capacity(count as usize);
         let mut lucci_sync: Option<i64> = None;
 
@@ -2305,8 +2386,7 @@ impl F6GachaponEngine {
                     ^ st.spin_seq;
                 (st.spin_seq, st.next_rand(salt))
             };
-            let loot_table = Self::loot_table_for(tag, consume_sys_id);
-            let prize = Self::pick_loot(loot_table, roll);
+            let prize = Self::pick_runtime_prize(tag, consume_sys_id, roll, &owned_sys_ids);
             let reward_sku = format!("kr-sysitem-{}", prize.sys_item_id);
             let reward_grant = if prize.permanent {
                 ItemGrant::Permanent
@@ -2326,6 +2406,9 @@ impl F6GachaponEngine {
                 now_utc,
             ) {
                 Ok(receipt) => {
+                    if matches!(tag, "basket" | "bingbing") {
+                        owned_sys_ids.insert(prize.sys_item_id);
+                    }
                     if receipt.fallback_lucci_credited > 0 {
                         lucci_sync = Some(receipt.profile.lucci);
                     }
@@ -3366,5 +3449,105 @@ mod tests {
             Some(BATTLE_NEEDLE_SYS_ID)
         );
         let _ = std::fs::remove_dir_all(db.parent().unwrap());
+    }
+
+    #[test]
+    fn egg_and_bingbing_pools_are_disjoint_and_include_bomb147_bomb219() {
+        let egg = crate::f6_hidden_rewards::EGG_HIDDEN_FXSTOCK_POOL;
+        let bb = crate::f6_hidden_rewards::BINGBING_CLIENT_ONLY_POOL;
+        assert!(egg.len() > 1_000);
+        assert!(bb.len() > 4_000);
+
+        let egg_ids: std::collections::HashSet<u32> = egg.iter().map(|e| e.sys_item_id).collect();
+        let bb_ids: std::collections::HashSet<u32> = bb.iter().map(|e| e.sys_item_id).collect();
+        assert_eq!(egg_ids.len(), egg.len());
+        assert_eq!(bb_ids.len(), bb.len());
+        assert!(egg_ids.is_disjoint(&bb_ids));
+        assert!(bb.iter().any(|e| e.item_type == 14 && e.field_80 == 147));
+        assert!(bb.iter().any(|e| e.item_type == 14 && e.field_80 == 219));
+
+        let mut owned = std::collections::HashSet::new();
+        let ep = F6GachaponEngine::pick_runtime_prize("basket", SPECIAL_HAMMER_SYS_ID, 42, &owned);
+        assert!(ep.permanent && ep.is_rare && egg_ids.contains(&ep.sys_item_id));
+        owned.insert(ep.sys_item_id);
+        let ep_same_roll =
+            F6GachaponEngine::pick_runtime_prize("basket", SPECIAL_HAMMER_SYS_ID, 42, &owned);
+        assert_ne!(
+            ep_same_roll.sys_item_id, ep.sys_item_id,
+            "owned egg reward must never repeat while unowned items remain"
+        );
+        // When 100% of Egg pool is owned, fall back to the consumable loot table (Needle/Shield/Spring/...).
+        let ep_full =
+            F6GachaponEngine::pick_runtime_prize("basket", SPECIAL_HAMMER_SYS_ID, 0, &egg_ids);
+        assert!(
+            BASKET_LOOT_TABLE
+                .iter()
+                .any(|e| e.sys_item_id == ep_full.sys_item_id),
+            "100% collected egg pool must fall back to consumable loot table"
+        );
+        assert_eq!(ep_full.sys_item_id, BATTLE_NEEDLE_SYS_ID);
+
+        let bp =
+            F6GachaponEngine::pick_runtime_prize("bingbing", BINGBING_GOLDEN_SYS_ID, 42, &owned);
+        assert!(bp.permanent && bp.is_rare && bb_ids.contains(&bp.sys_item_id));
+        owned.insert(bp.sys_item_id);
+        let bp_same_roll =
+            F6GachaponEngine::pick_runtime_prize("bingbing", BINGBING_GOLDEN_SYS_ID, 42, &owned);
+        assert_ne!(
+            bp_same_roll.sys_item_id, bp.sys_item_id,
+            "owned bingbing reward must never repeat while unowned items remain"
+        );
+        // When 100% of BingBing pool is owned, fall back to BINGBING_GOLDEN_LOOT_TABLE (Needle/Shield/Dart/...).
+        let bp_full =
+            F6GachaponEngine::pick_runtime_prize("bingbing", BINGBING_GOLDEN_SYS_ID, 0, &bb_ids);
+        assert!(
+            BINGBING_GOLDEN_LOOT_TABLE
+                .iter()
+                .any(|e| e.sys_item_id == bp_full.sys_item_id),
+            "100% collected bingbing pool must fall back to consumable loot table"
+        );
+        assert_eq!(bp_full.sys_item_id, BATTLE_NEEDLE_SYS_ID);
+        // Verify all-but-one remaining item picks that exact last missing item 100% of the time.
+        let last_bb = bb[bb.len() - 1].sys_item_id;
+        let almost_all_bb: std::collections::HashSet<u32> =
+            bb_ids.iter().copied().filter(|&id| id != last_bb).collect();
+        for roll in 0..5 {
+            assert_eq!(
+                F6GachaponEngine::pick_runtime_prize(
+                    "bingbing",
+                    BINGBING_GOLDEN_SYS_ID,
+                    roll,
+                    &almost_all_bb,
+                )
+                .sys_item_id,
+                last_bb
+            );
+        }
+
+        // Verify live `server/shop-ssi1` loads cleanly with all Egg & BingBing items in `S->C 51`.
+        let ssi_dir =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../server/shop-ssi1");
+        if ssi_dir.is_dir() {
+            let ssi_dir = ssi_dir.canonicalize().unwrap();
+            let catalog = crate::account_serving::LoadedShopSsi1Catalog::load(&ssi_dir).unwrap();
+            for e in egg {
+                assert!(
+                    catalog.sys_items_by_id.contains_key(&e.sys_item_id),
+                    "missing egg hidden item {} in S->C 51",
+                    e.sys_item_id
+                );
+            }
+            for e in bb {
+                assert!(
+                    catalog.sys_items_by_id.contains_key(&e.sys_item_id),
+                    "missing bingbing client-only item {} in S->C 51",
+                    e.sys_item_id
+                );
+            }
+            assert!(catalog.sys_item_51_packets().len() >= 2);
+            for pkt in catalog.sys_item_51_packets() {
+                assert!(pkt.len() < kr_wire::MAX_FRAME_LEN);
+            }
+        }
     }
 }

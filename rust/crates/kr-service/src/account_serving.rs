@@ -761,6 +761,28 @@ impl LoadedShopSsi1Catalog {
                 });
             }
 
+            // Register client-only KR 00967 sprites (`CharTE`/`EmoTE`/`fx` entries with no
+            // `fxstock0..3.ini` row, e.g. `Bomb147`, `Bomb219`) into `S->C 51` under `900_000..`
+            // so BingBing rewards display and equip natively without patching `CA.exe`.
+            for entry in crate::f6_hidden_rewards::BINGBING_CLIENT_ONLY_POOL {
+                sys_items_by_id.entry(entry.sys_item_id).or_insert_with(|| {
+                    let encoded_name = kr_wire::kr00967::text949x::encode(entry.label_vi)
+                        .unwrap_or_else(|_| entry.label_en.to_vec());
+                    kr_wire::kr00967::f4_shop_mypage::SysItemCatalogRecord {
+                        item_id: entry.sys_item_id,
+                        item_type: entry.item_type,
+                        icon: entry.icon.to_vec(),
+                        field_56: entry.field_56,
+                        field_68: entry.field_68,
+                        field_80: entry.field_80,
+                        name: encoded_name,
+                        rarity_grade: 0,
+                        field_128: 0,
+                        field_140: 0,
+                    }
+                });
+            }
+
             crate::kr00967_catalog_validator::validate_character_catalog(&sys_items_by_id)?;
         }
 
