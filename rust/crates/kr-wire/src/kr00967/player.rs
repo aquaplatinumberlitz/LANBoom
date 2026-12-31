@@ -353,7 +353,10 @@ impl PlayerTemplate {
         };
         let tail98 = &stream[10 + length..];
         let valid_profile_tail = if allow_variable_suffix {
-            tail98.len() == 98 && tail98[..11] == [0; 11] && tail98[13..] == [0; 85]
+            tail98.len() == 98
+                && tail98[..11] == [0; 11]
+                && tail98[13..17] == [0; 4]
+                && tail98[21..] == [0; 77]
         } else {
             tail98 == [0; 98]
         };
@@ -745,6 +748,12 @@ mod tests {
         assert_eq!(tail98.len(), 98);
         assert_eq!(u16::from_le_bytes(tail98[11..13].try_into().unwrap()), 12);
         assert_eq!(u32::from_le_bytes(tail98[17..21].try_into().unwrap()), 169);
+        assert!(PlayerTemplate::is_valid_account_with_accessories(&with_id));
+        let mut p106 = super::super::player106(&with_id, 70001, 0, 0, false, true).unwrap();
+        super::super::set_player106_captain(&mut p106, true).unwrap();
+        assert!(PlayerTemplate::is_valid_account_with_accessories(&p106));
+        let p106_again = super::super::player106(&p106, 70001, 0, 0, false, true).unwrap();
+        assert_eq!(uint(&p106_again[7..8], Width::U8).unwrap(), 1);
     }
 
     #[test]
