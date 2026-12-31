@@ -1,5 +1,20 @@
 # Test-Pyramid Audit & Coverage Snapshot · 27/12/2026
 
+### Crash `C→S 148` khi toàn bộ người chơi đang trong bong bóng · 31/12/2026
+
+- **Nguyên nhân gốc đã xác định:** CA.exe KR 00967 vẫn gửi một report sprinkler chỉ có
+  header 16 byte ở lượt wave cuối, với `count=0` (không còn ô đích). Parser cũ yêu cầu
+  `count >= 1`, trả `unsupported PangLand C->S 148 payload`; TLS coi lỗi parser là lỗi
+  cứng, đóng stream và client hiện `NoticeDisconnected errorcode=10`. Đây không phải
+  server panic hay lỗi queue.
+- **Đã sửa tận gốc:** `kr-wire::sprinkler148` chấp nhận header `count=0` như no-op;
+  các lỗi thật (`count>64`, lệch độ dài, power ngoài `1..=10`, ô ngoài `13×15`) vẫn
+  fail-closed. Telemetry giờ ghi lý do cụ thể, header đã giải mã và hex bounded.
+- **Bằng chứng:** test codec capture PangLand, test no-op header, test malformed short
+  header và toàn bộ `p532_crash_hunter_tests` **18/18 PASS**; `clippy -D warnings`,
+  fmt và `git diff --check` PASS. Bản live `user-live-20261230-srv-148fix` đã restart
+  thành công (`Boom Server ready: true`).
+
 ### PangLand golden Lucci towers (`.lucci` `S->C 149` client patch + server state machine) · 30/12/2026
 
 - **Client patch (`tools/lucci_tower_patch.py`, móc vào `tools/pha_d_build_l10n_pack.py::build_exes`):**
