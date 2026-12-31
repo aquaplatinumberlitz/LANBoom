@@ -798,6 +798,23 @@ impl Room {
         &self.fixed_teams[..self.round_size()]
     }
 
+    /// Returns whether every participant on `team` is still alive in the
+    /// current round. The participant snapshot preserves the original roster,
+    /// while `members` carries live death state for humans and bots alike.
+    pub(crate) fn team_result_perfect(&self, team: u8) -> bool {
+        self.participants
+            .values()
+            .filter(|participant| participant.member.team == team)
+            .all(|participant| {
+                participant.departed.is_none()
+                    && self
+                        .members
+                        .get(&participant.member.key.identity)
+                        .filter(|member| member.key == participant.member.key)
+                        .is_some_and(|member| member.life.death.is_none())
+            })
+    }
+
     pub(crate) fn set_round_epochs(
         &mut self,
         epochs: std::sync::Arc<crate::round_epochs::RoundEpochs>,
@@ -2273,6 +2290,28 @@ pub(crate) fn wire_key(round: u64) -> io::Result<u32> {
 #[cfg(test)]
 mod player_round_tests {
     use super::*;
+
+    #[test]
+    fn team_result_perfect_reads_current_death_for_a_teammate_bot_or_player() {
+        let mut room = Room::with_allocation(2, SlotAllocation::FirstVacant).unwrap();
+        room.round_roster = crate::rules::RoundRoster::Players;
+        room.set_allow_coop_single_team_start(true);
+        let host = room.enter(1, 11, true).unwrap();
+        let teammate = room.enter(2, 22, false).unwrap();
+        for key in [host, teammate] {
+            room.setup(key).unwrap();
+            room.choose(key, Some(0), None).unwrap();
+            room.choose(key, None, Some(0)).unwrap();
+        }
+        room.ready(teammate).unwrap();
+        let round = room.begin(host).unwrap();
+        room.ack(host, round).unwrap();
+        room.ack(teammate, round).unwrap();
+        assert!(room.team_result_perfect(0));
+        room.members.get_mut(&teammate.identity).unwrap().life.death =
+            Some(std::time::Instant::now());
+        assert!(!room.team_result_perfect(0));
+    }
 
     #[test]
     fn current_roster_allows_three_then_sparse_two_without_reusing_old_membership_or_round() {

@@ -292,7 +292,9 @@ impl Session {
                         .map(|p| (p.member.slot, p.member.team))
                         .collect::<Vec<_>>();
                     match winner {
-                        Some(w) => wire::rank175_players(&roster, w)?,
+                        Some(w) => {
+                            wire::rank175_players_outcome(&roster, w, next.team_result_perfect(w))?
+                        }
                         None => wire::rank175_draw_players(&roster)?,
                     }
                 } else {
@@ -430,12 +432,7 @@ impl Session {
                 match outcome {
                     crate::four_results::Outcome::Team(team)
                     | crate::four_results::Outcome::TimedWin(team) => {
-                        let winner_perfect = r
-                            .model
-                            .participants
-                            .values()
-                            .filter(|p| p.member.team == team)
-                            .all(|p| p.member.life.death.is_none());
+                        let winner_perfect = r.model.team_result_perfect(team);
                         wire::rank175_players_outcome(&roster, team, winner_perfect)?
                     }
                     crate::four_results::Outcome::AllDead
@@ -453,7 +450,10 @@ impl Session {
                     }
                     crate::four_results::Outcome::TimedDraw => wire::rank175_draw_players(&roster)?,
                     crate::four_results::Outcome::CoopVictory => {
-                        wire::f3_pve::rank175_coop_victory_players(&roster)?
+                        wire::f3_pve::rank175_coop_victory_players(
+                            &roster,
+                            r.model.team_result_perfect(roster[0].1),
+                        )?
                     }
                 }
             } else if let crate::four_results::Outcome::Team(team)

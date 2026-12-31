@@ -359,7 +359,11 @@ impl Session {
                             .values()
                             .map(|p| (p.member.slot, p.member.team))
                             .collect::<Vec<_>>();
-                        wire::rank175_players(&roster, winner)?
+                        wire::rank175_players_outcome(
+                            &roster,
+                            winner,
+                            next.team_result_perfect(winner),
+                        )?
                     } else {
                         result.rank175
                     };
@@ -392,7 +396,14 @@ impl Session {
                         .values()
                         .map(|p| (p.member.slot, p.member.team))
                         .collect::<Vec<_>>();
-                    let rank = packet(175, wire::rank175_players(&roster, winner)?);
+                    let rank = packet(
+                        175,
+                        wire::rank175_players_outcome(
+                            &roster,
+                            winner,
+                            next.team_result_perfect(winner),
+                        )?,
+                    );
                     let returning =
                         packet(180, crate::four_results::return_body(r.selector as u8)?);
                     next.end(round)?;
@@ -4061,7 +4072,14 @@ impl Session {
                                 .values()
                                 .map(|p| (p.member.slot, p.member.team))
                                 .collect::<Vec<_>>();
-                            let rank = packet(175, wire::rank175_players(&roster, winner)?);
+                            let rank = packet(
+                                175,
+                                wire::rank175_players_outcome(
+                                    &roster,
+                                    winner,
+                                    next.team_result_perfect(winner),
+                                )?,
+                            );
                             let returning =
                                 packet(180, crate::four_results::return_body(r.selector as u8)?);
                             next.end(round)?;

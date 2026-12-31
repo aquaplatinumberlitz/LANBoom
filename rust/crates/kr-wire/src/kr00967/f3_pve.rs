@@ -1218,11 +1218,14 @@ pub fn rank175_coop_all_dead_players(players: &[(u8, u8)]) -> std::io::Result<Ve
     }
 }
 
-pub fn rank175_coop_victory_players(players: &[(u8, u8)]) -> std::io::Result<Vec<u8>> {
+pub fn rank175_coop_victory_players(
+    players: &[(u8, u8)],
+    perfect: bool,
+) -> std::io::Result<Vec<u8>> {
     if let [player] = players {
-        solo_rank175(*player, 1)
+        solo_rank175(*player, u8::from(perfect))
     } else {
-        super::rank175_coop_victory_players(players)
+        super::rank175_coop_victory_players(players, perfect)
     }
 }
 

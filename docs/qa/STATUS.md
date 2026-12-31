@@ -8637,3 +8637,12 @@ PASS từ artefact P529 có package hash lệch receipt. Report SHA-256
 SHA-256 `bbc0c300a7279beaa1076ba04f9ad05c553a7ae57021ffabccab43d7a996889e`,
 raw tại `local/runs/qa-p0-win10-2k-current-r1/`. Bước tiếp theo là cung cấp
 đúng Windows base image rồi chạy lại một lượt; không lặp khi thiếu input này.
+### Result rank death-state fix · 31/12/2026
+
+Sửa lỗi kết quả `PERFECT` khi đồng đội bot hoặc người thật đã chết. Snapshot
+`participants` chỉ giữ roster lúc bắt đầu trận, nên không được dùng để đọc trạng
+thái chết; `Room::team_result_perfect` hiện đọc `members` hiện tại và coi bot như
+người chơi bình thường. Các đường PvP/captain/F2 đều dùng cùng policy. PvE boss
+co-op cũng truyền cờ này vào rank175: hạ boss khi có đồng đội chết là `WIN`, chỉ
+`PERFECT` khi toàn đội còn sống. Test unit và serializer cho cả hai nhánh đã PASS;
+chưa chạy Wine runtime mới.

@@ -53,8 +53,12 @@ pub fn rank175_draw_players(players: &[(u8, u8)]) -> io::Result<Vec<u8>> {
 pub fn rank175_coop_all_dead_players(players: &[(u8, u8)]) -> io::Result<Vec<u8>> {
     player_rank_rows(players, None, true, false, true)
 }
-/// Opt-in co-op single-team victory rank175 (every participant receives rank 1).
-pub fn rank175_coop_victory_players(players: &[(u8, u8)]) -> io::Result<Vec<u8>> {
+/// Opt-in co-op single-team victory rank175.
+///
+/// `perfect` is true only when every participant on the winning co-op team
+/// survived. The server owns that decision; this serializer writes the KR
+/// result code (`1 = PERFECT`, `0 = WIN`).
+pub fn rank175_coop_victory_players(players: &[(u8, u8)], perfect: bool) -> io::Result<Vec<u8>> {
     if !(2..=8).contains(&players.len()) {
         return Err(io::Error::other(
             "co-op victory rank requires 2..=8 players",
@@ -64,7 +68,7 @@ pub fn rank175_coop_victory_players(players: &[(u8, u8)]) -> io::Result<Vec<u8>>
     if players.iter().any(|&(_, team)| team != first_team) {
         return Err(io::Error::other("co-op victory rank requires one team"));
     }
-    player_rank_rows(players, Some(first_team), true, false, true)
+    player_rank_rows(players, Some(first_team), true, false, perfect)
 }
 fn player_rank_rows(
     players: &[(u8, u8)],
@@ -2077,7 +2081,7 @@ mod tests {
 
     #[test]
     fn coop_victory_rank175_assigns_rank_one_to_all_coop_players() {
-        let win175 = rank175_coop_victory_players(&[(0, 0), (1, 0)]).unwrap();
+        let win175 = rank175_coop_victory_players(&[(0, 0), (1, 0)], true).unwrap();
         let lose175 = rank175_coop_all_dead_players(&[(0, 0), (1, 0)]).unwrap();
         assert_eq!(win175.len(), 302);
         assert_eq!(win175.len(), lose175.len());
@@ -2088,9 +2092,19 @@ mod tests {
         assert_eq!(stream[row0 + 5], 1);
         assert_eq!(stream[row1], 1);
         assert_eq!(stream[row1 + 5], 1);
-        assert!(rank175_coop_victory_players(&[(0, 0)]).is_err());
-        assert!(rank175_coop_victory_players(&[(0, 0), (1, 1)]).is_err());
-        assert!(rank175_coop_victory_players(&[(0, 0), (0, 0)]).is_err());
+        assert!(rank175_coop_victory_players(&[(0, 0)], true).is_err());
+        assert!(rank175_coop_victory_players(&[(0, 0), (1, 1)], true).is_err());
+        assert!(rank175_coop_victory_players(&[(0, 0), (0, 0)], true).is_err());
+    }
+
+    #[test]
+    fn coop_victory_rank175_downgrades_to_win_when_a_teammate_died() {
+        let body = rank175_coop_victory_players(&[(0, 0), (1, 0)], false).unwrap();
+        let stream = crate::kr00967::decode_bytes(&body[4..]).unwrap();
+        let row0 = 6 + 16;
+        let row1 = row0 + 131;
+        assert_eq!(stream[row0 + 5], 0);
+        assert_eq!(stream[row1 + 5], 0);
     }
 
     #[test]

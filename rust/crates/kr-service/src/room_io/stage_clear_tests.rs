@@ -311,7 +311,7 @@ fn coop_boss_kill_130_emits_remove205_rank175_victory_and_return180() {
         shared.lock().unwrap().model.phase,
         Phase::Ending { .. }
     ));
-    let expected_rank175 = wire::rank175_coop_victory_players(&[(0, 0), (1, 0)]).unwrap();
+    let expected_rank175 = wire::rank175_coop_victory_players(&[(0, 0), (1, 0)], true).unwrap();
     let mut end_packets = Vec::new();
     while let Ok(batch) = host.inbox.try_recv() {
         end_packets.extend(batch.packets);

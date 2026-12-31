@@ -82,7 +82,10 @@ fn solo_is_explicit_and_requires_a_supported_mode_and_tutorial_map_type() {
 #[test]
 fn solo_rank_uses_one_active_row_and_preserves_the_multiplayer_encoder() {
     for (body, rank) in [
-        (f3_pve::rank175_coop_victory_players(&[(3, 5)]).unwrap(), 1),
+        (
+            f3_pve::rank175_coop_victory_players(&[(3, 5)], true).unwrap(),
+            1,
+        ),
         (f3_pve::rank175_coop_all_dead_players(&[(3, 5)]).unwrap(), 2),
     ] {
         let envelope = wire::decode_bytes(&body[4..]).unwrap();
@@ -93,10 +96,10 @@ fn solo_rank_uses_one_active_row_and_preserves_the_multiplayer_encoder() {
     }
     let roster = [(0, 3), (2, 3)];
     assert_eq!(
-        f3_pve::rank175_coop_victory_players(&roster).unwrap(),
-        wire::rank175_coop_victory_players(&roster).unwrap()
+        f3_pve::rank175_coop_victory_players(&roster, true).unwrap(),
+        wire::rank175_coop_victory_players(&roster, true).unwrap()
     );
-    assert!(f3_pve::rank175_coop_victory_players(&[(8, 3)]).is_err());
+    assert!(f3_pve::rank175_coop_victory_players(&[(8, 3)], true).is_err());
 }
 
 #[test]
