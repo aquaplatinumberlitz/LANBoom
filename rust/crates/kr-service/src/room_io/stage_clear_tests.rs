@@ -738,3 +738,70 @@ fn stage_clear_advances_with_visible_roster_stage2_clock198_bomb_reset_and_death
     assert!(end_ops.contains(&110), "expected S->C 110 in {end_ops:?}");
     shared.lock().unwrap().channels.clear();
 }
+
+#[test]
+fn monster_mode_random_map_never_picks_pvp_maps() {
+    let shared = registry_foundation_tests::empty(0x69);
+    let mut runtime = shared.lock().unwrap();
+    let empty_floor = wire::empty_floor582().unwrap();
+    let specs: &[(u16, &[u8], u8)] = &[
+        (176, b"CaJJ_Wriggle06", 0xf2),
+        (328, b"Forest07", 0xa0),
+        (774, b"MonWarsBBR", 0x6c),
+        (501, b"MonGolem01", 0x6c),
+        (94, b"CAhero01", 0x68),
+    ];
+    let choices = specs
+        .iter()
+        .enumerate()
+        .map(|(i, &(code, name, gt1))| crate::map_profile::Choice {
+            code,
+            index: i as u32,
+            spawn_count: 8,
+            theme_gt1: gt1,
+            spawns: Vec::new(),
+            bodies: HashMap::from([
+                (Template::Floor582, empty_floor.clone()),
+                (
+                    Template::Start121,
+                    registry_foundation_tests::synthetic_map_start(code, name, i as u32, 0),
+                ),
+            ]),
+            floor: Default::default(),
+            terrain: None,
+            bomb_cancellation: None,
+        })
+        .collect();
+    runtime.maps = Some(Arc::new(crate::map_profile::Catalog {
+        choices,
+        theme_headers: HashMap::from([(100, 0x6c)]),
+    }));
+    runtime.selected_map = 2; // MonWarsBBR
+    for _ in 0..32 {
+        let picked = runtime
+            .random_waiting_map_for_mode(1, None, Some(14))
+            .unwrap();
+        assert!(
+            matches!(picked, 2..=4),
+            "mode=14 general random picked non-monster index {picked}"
+        );
+        let themed = runtime
+            .random_waiting_map_for_mode(1, Some(0x6c), Some(14))
+            .unwrap();
+        assert_eq!(
+            themed, 3,
+            "theme 0x6c with MonWarsBBR selected must pick MonGolem01"
+        );
+        let fallback_pvp_theme = runtime
+            .random_waiting_map_for_mode(1, Some(0xa0), Some(14))
+            .unwrap();
+        assert!(
+            matches!(fallback_pvp_theme, 2..=4),
+            "mode=14 with PvP theme fell back to non-monster index {fallback_pvp_theme}"
+        );
+    }
+    let pvp = runtime
+        .random_waiting_map_for_mode(1, Some(0xf2), Some(0))
+        .unwrap();
+    assert_eq!(pvp, 0, "mode=0 theme 0xf2 must pick CaJJ_Wriggle06");
+}

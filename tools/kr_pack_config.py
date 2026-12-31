@@ -100,7 +100,25 @@ _THEME_RANDOM_GROUPS = (
     (0xa3, (b'MiniGameRandom', b'CAPong', b'none', 'MiniGame', 'MiniGame', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
     (0x8a, (b'HiddenRandom', b'Hidden', b'none', 'Tìm điểm', 'Hidden', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
     (0xa6, (b'Fm_BigBattleRandom', b'BigBattle', b'none', 'Kho báu', 'BigBattle', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0x68, (b'DarkHeroRandom', b'DarkHero', b'boss', 'Siêu anh hùng', 'Dark Hero', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0x6c, (b'MonGolemRandom', b'MonGolem', b'M_G2_NormalStage', 'Golem / Boss', 'Golem / Boss', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0x92, (b'MonSnowBearRandom', b'MonBear', b'M_Snow_NormalStage', 'Gấu Tuyết', 'Snow Bear', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0xf8, (b'MonSealRandom', b'MonSeal', b'M_S_NormalStage', 'Hải cẩu', 'Seal', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0xfb, (b'MonTurtleRandom', b'MonTurtle', b'M_T_NormalStage', 'Đấu Rùa', 'Turtle', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0xfc, (b'MonPenRandom', b'MonPen', b'M_P_NormalStage', 'Cánh cụt', 'Penguin', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
 )
+
+# Stock KR 00967 `fxdynmapinfo.ssd` uses `gt[0]=0x06` (Monster random group) or
+# `gt[0]=0x1d` (`monsnowbearrandom`) for PvE headers; both are accepted by
+# `cMapTable::BuildMapGroups` (`0x1389850`) without polluting PvP (`gt[0]=0x01`).
+_THEME_HEADER_GT0 = {
+    0x68: 0x06,
+    0x6c: 0x06,
+    0x92: 0x1d,
+    0xf8: 0x06,
+    0xfb: 0x06,
+    0xfc: 0x06,
+}
 
 
 def _theme_group_label(vi_lbl, en_lbl, language):
@@ -804,8 +822,9 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
             g_s0, g_theme, g_img, g_vi, g_en, g_mid56, g_tail = theme_map[gt1]
             g_s1 = _theme_group_label(g_vi, g_en, map_lang)
             g_mid = b'\xff\xff\xff\x00\x00' + g_mid56
+            g_gt0 = _THEME_HEADER_GT0.get(gt1, 0x01)
             all_rows.append(_pack_table238_row(
-                len(all_rows), 0xFFFF, g_s0, g_s1, bytes((0x01, gt1)),
+                len(all_rows), 0xFFFF, g_s0, g_s1, bytes((g_gt0, gt1)),
                 g_theme, g_img, b'\x00\x01', g_mid, g_tail, b4=0,
             ))
         def emit_concrete(item):

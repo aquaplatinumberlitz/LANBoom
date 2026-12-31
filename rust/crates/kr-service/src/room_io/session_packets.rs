@@ -2275,7 +2275,11 @@ impl Session {
                     None
                 };
                 let chosen = if is_random_group {
-                    r.random_waiting_map(next.members.len(), random_theme_gt1)?
+                    r.random_waiting_map_for_mode(
+                        next.members.len(),
+                        random_theme_gt1,
+                        r.wire_room_mode(),
+                    )?
                 } else {
                     match catalog.select(code, index) {
                         Ok(chosen) => chosen,

@@ -887,6 +887,47 @@ class ConfigureTests(unittest.TestCase):
         self.assertEqual(tails['Village10'][0], 5)
         self.assertEqual(tails['Forest07'][0], 5)
 
+    def test_monster_boss_maps_have_table238_group_headers(self):
+        from kr_pack_config import _THEME_HEADER_GT0, _THEME_RANDOM_GROUPS, _infer_family_meta
+        hdr_ids = {gt1 for gt1, _ in _THEME_RANDOM_GROUPS}
+        ssd = Path(__file__).resolve().parents[1] / 'server' / 'map-names' / 'fxdynmapinfo.vi.ssd'
+        pve_maps = (
+            'CAhero01', 'MonGolem01', 'MonPen01', 'MonSeal01',
+            'MonSnowBear07', 'MonTurtle01', 'MonWarsBBR',
+        )
+        # Need >= 32 maps to trigger full theme header interleaving in Table238.
+        maps = list(pve_maps) + [f'Village{i:02d}' for i in range(1, 27)]
+        for i, name in enumerate(maps):
+            self.write_map(name, code=500 + i)
+        room, _ = self.configure(maps, 'full-game', fxdynmapinfo=ssd, map_lang='vi')
+        table, _, _ = blob(self.read_packet(room['packets']['table']))
+        at = 2
+        headers = {}
+        concrete = {}
+        for _ in range(struct.unpack_from('<H', table, 0)[0]):
+            at += 5
+            n0 = struct.unpack_from('<I', table, at)[0]
+            s0 = table[at + 4:at + 4 + n0].decode('ascii')
+            at += 4 + n0
+            n1 = struct.unpack_from('<I', table, at)[0]; at += 4 + n1
+            gt = table[at:at + 2]; at += 2
+            n2 = struct.unpack_from('<I', table, at)[0]; at += 4 + n2
+            n3 = struct.unpack_from('<I', table, at)[0]; at += 4 + n3
+            at += 9  # f2 (2) + mid (7)
+            code = struct.unpack_from('<H', table, at)[0]
+            at += 7  # code (2) + tail (5)
+            if code == 0xFFFF:
+                headers[gt[1]] = (gt[0], s0)
+            else:
+                concrete[s0] = gt
+        for name in pve_maps:
+            _theme, _img, gt, _tail = _infer_family_meta(name)
+            self.assertIn(gt[1], hdr_ids, f'missing header id for {name}')
+            self.assertIn(name, concrete, f'missing concrete row for {name}')
+            self.assertIn(concrete[name][1], headers, f'missing Table238 header for {name}')
+            self.assertEqual(headers[concrete[name][1]][0], _THEME_HEADER_GT0[concrete[name][1]])
+
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -860,10 +860,30 @@ impl Runtime {
         players: usize,
         theme_gt1: Option<u8>,
     ) -> io::Result<usize> {
+        self.random_waiting_map_for_mode(players, theme_gt1, self.room_mode())
+    }
+
+    pub(super) fn random_waiting_map_for_mode(
+        &self,
+        players: usize,
+        theme_gt1: Option<u8>,
+        mode: Option<u8>,
+    ) -> io::Result<usize> {
         let catalog = self
             .maps
             .as_ref()
             .ok_or_else(|| err("Random Map requires a map catalog"))?;
+        let monster_mode = mode == Some(14);
+        let is_monster_choice = |choice: &crate::map_profile::Choice| {
+            choice
+                .bodies
+                .get(&Template::Start121)
+                .and_then(|b| wire::start121_map(b).ok())
+                .is_some_and(|(_, name)| {
+                    let n = name.as_slice();
+                    n.starts_with(b"Mon") || n.starts_with(b"CAhero")
+                })
+        };
         let theme = theme_gt1.filter(|&g| g != 0x00 && g != 0x0b);
         let themed_eligible = theme
             .map(|gt1| {
@@ -871,7 +891,11 @@ impl Runtime {
                     .choices
                     .iter()
                     .enumerate()
-                    .filter(|(_, choice)| choice.theme_gt1 == gt1 && choice.spawn_count >= players)
+                    .filter(|(_, choice)| {
+                        choice.theme_gt1 == gt1
+                            && choice.spawn_count >= players
+                            && (!monster_mode || is_monster_choice(choice))
+                    })
                     .map(|(index, _)| index)
                     .collect::<Vec<_>>()
             })
@@ -881,11 +905,15 @@ impl Runtime {
                 .choices
                 .iter()
                 .enumerate()
-                .filter(|(_, choice)| choice.spawn_count >= players)
+                .filter(|(_, choice)| {
+                    choice.spawn_count >= players && (!monster_mode || is_monster_choice(choice))
+                })
                 .map(|(index, _)| index)
                 .collect::<Vec<_>>()
         });
-        let mut choices = if catalog.choices.len() > 16 {
+        let mut choices = if monster_mode {
+            all_eligible
+        } else if catalog.choices.len() > 16 {
             let pvp_only = all_eligible
                 .iter()
                 .copied()
