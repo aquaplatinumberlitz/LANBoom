@@ -943,6 +943,47 @@ class ConfigureTests(unittest.TestCase):
         self.assertEqual(concrete['MonNoviceTako01'][1], 0xfe)
         self.assertLess(wire_order.index('Monster01'), wire_order.index('MonNoviceTako01'))
 
+    def test_monster_maps_preserve_kr_f2_img_and_unified_labels(self):
+        ssd = Path(__file__).resolve().parents[1] / 'server' / 'map-names' / 'fxdynmapinfo.vi.ssd'
+        maps = ['MonPen01', 'MonPen02', 'MonPen03', 'MonPen04', 'MonGolem01', 'MonGolem03', 'MonSeal01', 'MonSeal02']
+        for i, name in enumerate(maps):
+            self.write_map(name, code=600 + i)
+        room, _ = self.configure(maps, 'full-game', fxdynmapinfo=ssd, map_lang='vi')
+        table, _, _ = blob(self.read_packet(room['packets']['table']))
+        from l10n_949x import decode as decode_label
+        at = 2
+        parsed = {}
+        for _ in range(struct.unpack_from('<H', table, 0)[0]):
+            at += 5
+            n0 = struct.unpack_from('<I', table, at)[0]
+            s0 = table[at + 4:at + 4 + n0].decode('ascii')
+            at += 4 + n0
+            n1 = struct.unpack_from('<I', table, at)[0]
+            s1 = decode_label(table[at + 4:at + 4 + n1])
+            at += 4 + n1 + 2
+            n2 = struct.unpack_from('<I', table, at)[0]; at += 4 + n2
+            n3 = struct.unpack_from('<I', table, at)[0]
+            img = table[at + 4:at + 4 + n3].decode('ascii')
+            at += 4 + n3
+            f2 = table[at:at + 2]
+            at += 2 + 7 + 2 + 5
+            parsed[s0] = (s1, img, f2)
+        # Entry stages have f2 == b'\x00\x01'; sub-stages have f2 == b'\x00\x00' (hidden in picker).
+        self.assertEqual(parsed['MonPen01'][2], b'\x00\x01')
+        self.assertEqual(parsed['MonPen02'][2], b'\x00\x00')
+        self.assertEqual(parsed['MonPen03'][2], b'\x00\x00')
+        self.assertEqual(parsed['MonPen04'][2], b'\x00\x01')
+        self.assertEqual(parsed['MonGolem03'][2], b'\x00\x00')
+        # Stock KR BossStage images must be preserved.
+        self.assertEqual(parsed['MonPen01'][1], 'M_P_NormalStage')
+        self.assertEqual(parsed['MonPen03'][1], 'M_P_BossStage')
+        self.assertEqual(parsed['MonGolem03'][1], 'M_G2_BossStage')
+        # Unified Vietnamese names within the 12-byte room limit (zero `..` truncation).
+        self.assertEqual(parsed['MonPen01'][0], 'Cánh cụt 1-1')
+        self.assertEqual(parsed['MonPen04'][0], 'Cánh cụt 2-1')
+        self.assertEqual(parsed['MonSeal01'][0], 'Hải cẩu 1-1')
+        self.assertEqual(parsed['MonSeal02'][0], 'H.Cẩu 1-2')
+
 
 
 if __name__ == '__main__':

@@ -136,12 +136,64 @@ def _theme_group_label(vi_lbl, en_lbl, language):
     return encode_label(vi_lbl if language == 'vi' else en_lbl)
 
 
-def _coop_label(name, short, language):
-    if name not in _COOP_LABELS:
-        return short
+def _coop_label(name, short, language, meta=None):
     from l10n_949x import encode as encode_label
-    vi, fallback = _COOP_LABELS[name]
-    return encode_label(vi if language == 'vi' else fallback)
+    if name in _COOP_LABELS and (
+        meta is None or not (name.startswith(('Mon', 'Fm_Mon')) and name != 'MonWarsBBR')
+    ):
+        vi, fallback = _COOP_LABELS[name]
+        return encode_label(vi if language == 'vi' else fallback)
+    if name == 'MonWarsBBR':
+        return encode_label('Đấu Quái' if language == 'vi' else 'Monster Wars')
+    if name == 'CAhero01':
+        return encode_label('Anh hùng 01' if language == 'vi' else 'Boom Hero 01')
+    # Unified short Monster labels matching stock KR stage suffix (`XX-Y`) so
+    # the KR picker never truncates names with `..` or mixes two naming styles.
+    prefix_labels = (
+        ('Fm_MonGolem', ('Golem FM', 'Golem FM')),
+        ('Fm_MonTurtle', ('Rùa FM', 'Turtle FM')),
+        ('Fm_MonSnowBear', ('Gấu FM', 'Bear FM')),
+        ('Fm_Monster', ('Tuộc FM', 'Octo FM')),
+        ('MonNoviceGolem', ('Tân Golem', 'Nov Golem')),
+        ('MonNoviceTurtle', ('Tân Rùa', 'Nov Turtle')),
+        ('MonNoviceSnow', ('Tân Gấu', 'Nov Bear')),
+        ('MonNoviceTako', ('Tân Tuộc', 'Nov Octo')),
+        ('MonGolem', ('Golem', 'Golem')),
+        ('MonPen', ('Cánh cụt', 'Penguin')),
+        ('MonSeal', ('Hải cẩu', 'Seal')),
+        ('MonSnowBear', ('Tuyết', 'Snow')),
+        ('MonTurtle', ('Đấu Rùa', 'Turtle')),
+        ('MonRobot', ('Robot', 'Robot')),
+        ('Monster', ('Tuộc', 'Octo')),
+    )
+    short_vi_fallback = {
+        'Cánh cụt': 'C.Cụt',
+        'Hải cẩu': 'H.Cẩu',
+        'Đấu Rùa': 'Rùa',
+    }
+    for prefix, (vi_p, en_p) in prefix_labels:
+        if name.startswith(prefix):
+            stage = ''
+            if meta is not None and meta.get('s1'):
+                import re as _re
+                tail_ascii = meta['s1'].decode('ascii', 'ignore').strip()
+                m = _re.search(r'(\d{2}-\d)$', tail_ascii)
+                if m:
+                    ch_s, sub_s = m.group(1).split('-')
+                    stage = f' {int(ch_s)}-{sub_s}' if language == 'vi' else f' {m.group(1)}'
+            if not stage:
+                digits = ''.join(ch for ch in name[len(prefix):] if ch.isdigit())
+                if digits:
+                    stage = f' {int(digits)}'
+            base = vi_p if language == 'vi' else en_p
+            enc = encode_label(base + stage)
+            if language == 'vi' and len(enc.removesuffix(b'-1')) > 12 and base in short_vi_fallback:
+                enc = encode_label(short_vi_fallback[base] + stage)
+            return enc
+    if name in _COOP_LABELS:
+        vi, fallback = _COOP_LABELS[name]
+        return encode_label(vi if language == 'vi' else fallback)
+    return short
 
 
 _B2_SPECIAL_MAPS = frozenset((
@@ -684,16 +736,21 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
             disp = display_by_name.get(name.lower())
             disp_text = disp.get('vi' if map_lang == 'vi' else 'en') if disp else None
             theme, img, gt, tail = _infer_family_meta(name)
+            is_pve = name in _PVE_MONSTER_COOP_MAPS or name.startswith(('Mon', 'Fm_Mon', 'CAhero'))
+            if meta is not None and meta.get('img'):
+                img = meta['img']
             if meta is not None and meta.get('tail'):
                 tail = meta['tail']
             f2 = b'\x01\x01'
-            is_pve = name in _PVE_MONSTER_COOP_MAPS or name.startswith(('Mon', 'Fm_Mon', 'CAhero'))
             mid = b'\xff\xff\xff\x00\x00\x00\x0b' if is_pve else b'\xff\xff\xff\x00\x00\x00\x00'
-            if disp_text:
+            is_kr_monster = name.startswith(('Mon', 'Fm_Mon')) and name != 'MonWarsBBR'
+            if is_kr_monster:
+                s1 = _coop_label(name, short, map_lang, meta=meta)
+            elif disp_text:
                 from l10n_949x import encode as encode_label
                 s1 = encode_label(disp_text)
             elif name in _COOP_LABELS:
-                s1 = _coop_label(name, short, map_lang)
+                s1 = _coop_label(name, short, map_lang, meta=meta)
             elif meta is not None and meta['s1']:
                 s1 = meta['s1']
             else:
@@ -705,13 +762,13 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
                 # [cMapTable + 0x2c]. Strip the +10 Novice-channel bit to keep 1:1 indices.
                 mid = mid[:4] + bytes((mid[4] % 10,)) + mid[5:]
             if is_pve or name.startswith(('Hdn_', 'Hidden')):
-                # Monster Co-op / AI / Tutorial / HiddenCatch stages
-                # must carry f2 = b'\x00\x01' (required_grade = 0 so Lv. 1+ hosts pass
-                # 0xE00580, selectable = 1 for 0xE02C00), mid[4:6] = b'\x00\x00' ([+0x70] = 0
-                # so 0x00DFEFD8 keeps every stage in [cMapTable + 0x2c] in Free channel, and
-                # [+0x64] = 0 / [+0x65] = 0 so 0xE062D0/0xE06F80 accepts every stage), and a
-                # Monster gt[1] accepted by sub_13898C0 so CHỌN BẢN ĐỒ lists each stage cleanly.
-                f2 = b'\x00\x01'
+                # Monster Co-op / AI / Tutorial / HiddenCatch stages:
+                # set f2[0] = 0 (required_grade = 0 so Lv. 1+ hosts pass 0xE00580) while
+                # preserving stock KR `meta['f2'][1]` on `Mon*`/`Fm_Mon*` stages so the 136
+                # `XX-2`/`XX-3`/`BossStage` sub-stages stay hidden from CHỌN BẢN ĐỒ just like
+                # stock KR 00967 (only the `XX-1` entry missions are selectable directly).
+                selectable = meta['f2'][1] if (is_kr_monster and meta is not None) else 1
+                f2 = bytes((0x00, selectable))
                 mid = mid[:4] + b'\x00\x00' + mid[6:7]
                 if name.startswith('CAhero'):
                     gt = b'\x00\x68'

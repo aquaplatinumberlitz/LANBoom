@@ -874,15 +874,26 @@ impl Runtime {
             .as_ref()
             .ok_or_else(|| err("Random Map requires a map catalog"))?;
         let monster_mode = mode == Some(14);
+        let hidden_rows = if monster_mode {
+            self.bodies
+                .get(&Template::Table238)
+                .map(|body| crate::map_profile::unselectable_table_rows(body))
+                .unwrap_or_default()
+        } else {
+            std::collections::HashSet::new()
+        };
         let is_monster_choice = |choice: &crate::map_profile::Choice| {
-            choice
-                .bodies
-                .get(&Template::Start121)
-                .and_then(|b| wire::start121_map(b).ok())
-                .is_some_and(|(_, name)| {
-                    let n = name.as_slice();
-                    n.starts_with(b"Mon") || n.starts_with(b"Fm_Mon") || n.starts_with(b"CAhero")
-                })
+            !hidden_rows.contains(&choice.index)
+                && choice
+                    .bodies
+                    .get(&Template::Start121)
+                    .and_then(|b| wire::start121_map(b).ok())
+                    .is_some_and(|(_, name)| {
+                        let n = name.as_slice();
+                        n.starts_with(b"Mon")
+                            || n.starts_with(b"Fm_Mon")
+                            || n.starts_with(b"CAhero")
+                    })
         };
         let theme = theme_gt1.filter(|&g| g != 0x00 && g != 0x0b);
         let themed_eligible = theme

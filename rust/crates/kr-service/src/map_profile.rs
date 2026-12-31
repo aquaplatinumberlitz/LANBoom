@@ -695,6 +695,7 @@ struct TableRow<'a> {
     id: u32,
     b4: u8,
     gt1: u8,
+    selectable: bool,
     code: u16,
     internal_name: &'a [u8],
     name: &'a [u8],
@@ -724,6 +725,7 @@ fn table_rows(inner: &[u8]) -> io::Result<Vec<TableRow<'_>>> {
         at += 5;
         let mut names = Vec::new();
         let mut gt1 = 0u8;
+        let mut selectable = true;
         for group_idx in 0..2 {
             for _ in 0..2 {
                 let n = u32::from_le_bytes(
@@ -742,6 +744,8 @@ fn table_rows(inner: &[u8]) -> io::Result<Vec<TableRow<'_>>> {
             }
             if group_idx == 0 {
                 gt1 = *inner.get(at + 1).ok_or_else(error)?;
+            } else {
+                selectable = *inner.get(at + 1).ok_or_else(error)? != 0;
             }
             at += 2;
         }
@@ -758,6 +762,7 @@ fn table_rows(inner: &[u8]) -> io::Result<Vec<TableRow<'_>>> {
             id,
             b4,
             gt1,
+            selectable,
             code,
             internal_name: names[0],
             name: names[1],
@@ -768,6 +773,23 @@ fn table_rows(inner: &[u8]) -> io::Result<Vec<TableRow<'_>>> {
     }
     Ok(rows)
 }
+pub(crate) fn unselectable_table_rows(table_body: &[u8]) -> std::collections::HashSet<u32> {
+    let Ok((table, end)) = stream(table_body) else {
+        return std::collections::HashSet::new();
+    };
+    if end != table_body.len() || table.get(5) != Some(&0) {
+        return std::collections::HashSet::new();
+    }
+    table_rows(&table[6..])
+        .map(|rows| {
+            rows.into_iter()
+                .filter(|row| row.b4 == 0 && row.code != u16::MAX && !row.selectable)
+                .map(|row| row.id)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ChoiceConfig {
