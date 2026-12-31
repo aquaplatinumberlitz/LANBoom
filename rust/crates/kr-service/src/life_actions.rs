@@ -27,7 +27,7 @@ impl Policy {
 #[derive(Debug, Clone)]
 pub(crate) enum Action {
     Stage([u8; 6]),
-    Consume([u8; 5]),
+    Consume([u8; 5], bool),
     Rescue(u8, Vec<u8>),
 }
 impl Action {
@@ -36,12 +36,15 @@ impl Action {
         match report.subtype {
             1 if body.len() == 14 => Ok(Self::Stage(body[..6].try_into().expect("prefix"))),
             0 if body.len() == 22 => {
-                if !kr_wire::kr00967::item_use127(body)
-                    .is_ok_and(|usage| usage.kind == kr_wire::kr00967::ItemUseKind::Needle)
-                {
+                let usage = kr_wire::kr00967::item_use127(body).map_err(|_| err())?;
+                if usage.kind != kr_wire::kr00967::ItemUseKind::Needle {
                     return Err(err());
                 }
-                Ok(Self::Consume(body[1..6].try_into().expect("prefix")))
+                let from_bag = usage.count == 0 && usage.bag_count == 1 && usage.bag_item_id != 0;
+                Ok(Self::Consume(
+                    body[1..6].try_into().expect("prefix"),
+                    from_bag,
+                ))
             }
             18 if body.len() == 28 => {
                 if read_uint(&body[14..18], Width::U32).map_err(io::Error::other)? != 10 {
@@ -68,6 +71,7 @@ struct Stage {
     trap: String,
     prefix: [u8; 6],
     tick: u32,
+    bag_fallback: bool,
 }
 #[derive(Clone, Debug)]
 struct Grant {
@@ -81,6 +85,7 @@ struct Clear {
     targets: BTreeSet<Membership>,
     // No teammate means the player consumed their own needle.
     rescuer: Option<u8>,
+    consume_credit: bool,
 }
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
@@ -186,10 +191,11 @@ impl Player {
         report: &Report,
         trap: String,
         action: &Action,
-    ) -> Result<Option<Vec<u8>>, &'static str> {
+        allow_bag_needle: bool,
+    ) -> Result<Option<(Vec<u8>, bool)>, &'static str> {
         match action {
             Action::Stage(prefix) => {
-                if !self.actions.credit {
+                if !self.actions.credit && !allow_bag_needle {
                     return Err("needle_no_credit");
                 }
                 if self.actions.stage.is_some() {
@@ -199,25 +205,31 @@ impl Player {
                     trap,
                     prefix: *prefix,
                     tick: report.tick,
+                    bag_fallback: !self.actions.credit,
                 });
                 self.record_report(report);
                 Ok(None)
             }
-            Action::Consume(prefix) => {
-                if !self.actions.credit {
+            Action::Consume(prefix, from_bag) => {
+                let use_bag = *from_bag && allow_bag_needle;
+                if !self.actions.credit && !use_bag {
                     return Err("needle_no_credit");
                 }
                 let Some(stage) = self.actions.stage.as_ref().filter(|s| {
-                    s.trap == trap && s.tick == report.tick && s.prefix[1..] == *prefix
+                    s.trap == trap
+                        && s.tick == report.tick
+                        && s.prefix[1..] == *prefix
+                        && (!s.bag_fallback || use_bag)
                 }) else {
                     return Err("needle_pair_mismatch");
                 };
-                Ok(Some(stage.prefix.to_vec()))
+                Ok(Some((stage.prefix.to_vec(), !use_bag)))
             }
             Action::Rescue(_, _) => Err("life_action_disabled"),
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn action(
         &mut self,
         slot: u8,
@@ -227,14 +239,36 @@ impl Player {
         rescuer_eligible: bool,
         targets: &[Membership],
     ) -> (Decision, Option<Vec<u8>>) {
+        self.action_with_bag(
+            slot,
+            report,
+            action,
+            policy,
+            rescuer_eligible,
+            targets,
+            false,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn action_with_bag(
+        &mut self,
+        slot: u8,
+        report: &Report,
+        action: Action,
+        policy: Policy,
+        rescuer_eligible: bool,
+        targets: &[Membership],
+        allow_bag_needle: bool,
+    ) -> (Decision, Option<Vec<u8>>) {
         let trap = match self.validate_action_trap(slot, report) {
             Ok(trap) => trap,
             Err(reason) => return (report.decision(reason, false), None),
         };
         let result = match &action {
-            Action::Stage(_) | Action::Consume(_) if policy.needle() => {
-                match self.apply_needle_action(report, trap.clone(), &action) {
-                    Ok(Some(prefix)) => (prefix, None),
+            Action::Stage(_) | Action::Consume(_, _) if policy.needle() => {
+                match self.apply_needle_action(report, trap.clone(), &action, allow_bag_needle) {
+                    Ok(Some((prefix, consume_credit))) => (prefix, None, consume_credit),
                     Ok(None) => return (report.decision("accepted", false), None),
                     Err(reason) => return (report.decision(reason, false), None),
                 }
@@ -246,7 +280,7 @@ impl Player {
                         None,
                     );
                 }
-                (forward.clone(), Some(*aux))
+                (forward.clone(), Some(*aux), false)
             }
             _ => return (report.decision("life_action_disabled", false), None),
         };
@@ -259,6 +293,7 @@ impl Player {
             report: report.clone(),
             targets: unique,
             rescuer: result.1,
+            consume_credit: result.2,
         });
         (report.decision("accepted", true), Some(result.0))
     }
@@ -270,21 +305,23 @@ impl Player {
         report: &Report,
         action: Action,
         policy: Policy,
+        allow_bag_needle: bool,
     ) -> Decision {
         let trap = match self.validate_action_trap(slot, report) {
             Ok(trap) => trap,
             Err(reason) => return report.decision(reason, false),
         };
-        if !matches!(action, Action::Stage(_) | Action::Consume(_)) || !policy.needle() {
+        if !matches!(action, Action::Stage(_) | Action::Consume(_, _)) || !policy.needle() {
             return report.decision("life_action_disabled", false);
         }
-        match self.apply_needle_action(report, trap.clone(), &action) {
-            Ok(Some(_)) => {
+        match self.apply_needle_action(report, trap.clone(), &action, allow_bag_needle) {
+            Ok(Some((_, consume_credit))) => {
                 self.actions.clear = Some(Clear {
                     trap,
                     report: report.clone(),
                     targets: BTreeSet::new(),
                     rescuer: None,
+                    consume_credit,
                 });
                 self.complete_action();
                 report.decision("accepted", false)
@@ -311,7 +348,7 @@ impl Player {
             if let Some(slot) = clear.rescuer {
                 let count = &mut self.actions.saved_by[usize::from(slot)];
                 *count = count.saturating_add(1);
-            } else {
+            } else if clear.consume_credit {
                 self.actions.credit = false;
             }
             self.actions.stage = None;
@@ -417,7 +454,7 @@ mod tests {
         ));
         assert!(matches!(
             Action::parse(&zero, &bytes(ZERO)).unwrap(),
-            Action::Consume(_)
+            Action::Consume(..)
         ));
         let r = Report::parse(&bytes(RESCUE)).unwrap();
         let Action::Rescue(aux, forward) = Action::parse(&r, &bytes(RESCUE)).unwrap() else {
@@ -553,13 +590,97 @@ mod tests {
 
         let stage_report = Report::parse(&bytes(ONE)).unwrap();
         let stage_action = Action::parse(&stage_report, &bytes(ONE)).unwrap();
-        let staged = p.solo_needle_action(0, &stage_report, stage_action, Policy::Needle);
+        let staged = p.solo_needle_action(0, &stage_report, stage_action, Policy::Needle, false);
         assert!(staged.accepted && !staged.forward);
 
         let escape_report = Report::parse(&bytes(ZERO)).unwrap();
         let escape_action = Action::parse(&escape_report, &bytes(ZERO)).unwrap();
-        let escaped = p.solo_needle_action(0, &escape_report, escape_action, Policy::Needle);
+        let escaped = p.solo_needle_action(0, &escape_report, escape_action, Policy::Needle, false);
         assert!(escaped.accepted && !escaped.forward);
         assert!(p.trap.is_none() && !p.actions.credit && !p.delivery_pending());
+    }
+
+    #[test]
+    fn equipped_bag_needle_clears_trap_only_when_allowed() {
+        let bag_needle = bytes("5a5aa569a55696ca27bb96ca53935aa5f85b96ca5394");
+        let mut stage_vec = bytes(ONE);
+        // Align stage tick to 29742 and slot=0, x=0, y=63, aux=6 to match live L13958.
+        stage_vec[1..14].copy_from_slice(&bag_needle[1..14]);
+        let trap_tick_bytes = write_uint(29740, Width::U32).unwrap();
+        let mut trap_vec = bytes(TRAP);
+        trap_vec[6..10].copy_from_slice(&trap_tick_bytes);
+        let stage_r = Report::parse(&stage_vec).unwrap();
+        let stage_a = Action::parse(&stage_r, &stage_vec).unwrap();
+        let bag_r = Report::parse(&bag_needle).unwrap();
+        let bag_a = Action::parse(&bag_r, &bag_needle).unwrap();
+
+        // Strict mode (`allow_bag_needle = false`) still rejects without floor credit.
+        let mut strict = Player::default();
+        assert!(
+            strict
+                .apply(0, &Report::parse(&trap_vec).unwrap(), Instant::now(), None)
+                .accepted
+        );
+        assert_eq!(
+            strict
+                .action_with_bag(
+                    0,
+                    &stage_r,
+                    stage_a.clone(),
+                    Policy::Needle,
+                    false,
+                    &keys()[1..],
+                    false,
+                )
+                .0
+                .reason,
+            "needle_no_credit"
+        );
+
+        // Full-game mode (`allow_bag_needle = true`) accepts the live bag Needle pair.
+        let mut live = Player::default();
+        assert!(
+            live.apply(0, &Report::parse(&trap_vec).unwrap(), Instant::now(), None)
+                .accepted
+        );
+        assert!(
+            live.action_with_bag(
+                0,
+                &stage_r,
+                stage_a.clone(),
+                Policy::Needle,
+                false,
+                &keys()[1..],
+                true,
+            )
+            .0
+            .accepted
+        );
+        // A floor Needle consume (`from_bag=false`) cannot ride a `bag_fallback` stage.
+        let mut fake_floor = bytes(ZERO);
+        fake_floor[1..14].copy_from_slice(&bag_needle[1..14]);
+        let fake_r = Report::parse(&fake_floor).unwrap();
+        let fake_a = Action::parse(&fake_r, &fake_floor).unwrap();
+        assert_eq!(
+            live.action_with_bag(
+                0,
+                &fake_r,
+                fake_a,
+                Policy::Needle,
+                false,
+                &keys()[1..],
+                true,
+            )
+            .0
+            .reason,
+            "needle_no_credit"
+        );
+        let (dec, fwd) =
+            live.action_with_bag(0, &bag_r, bag_a, Policy::Needle, false, &keys()[1..], true);
+        assert!(dec.accepted && dec.forward && fwd.is_some());
+        for k in &keys()[1..] {
+            live.action_delivered(&bag_r.digest, *k);
+        }
+        assert!(live.trap.is_none() && !live.blocked_pickup());
     }
 }

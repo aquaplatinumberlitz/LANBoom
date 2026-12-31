@@ -2756,6 +2756,98 @@ fn headless_two_hard_bots_farm_and_fight_without_self_kills() {
 }
 
 #[test]
+fn pocket_spawn_bots_on_factory07_and_forest07_farm_instead_of_freezing() {
+    for (rules_json, json_path, spawn_idx, power, speed, enemy_pos) in [
+        (
+            include_str!("../../../../../server/pack-data/full-game/CaJJ_Factory07.rules.json"),
+            include_str!("../../../../../server/pack-data/full-game/CaJJ_Factory07.json"),
+            2usize,
+            1u8,
+            5u8,
+            (6u8, 14u8),
+        ),
+        (
+            include_str!("../../../../../server/pack-data/full-game/CaJJ_Forest07.rules.json"),
+            include_str!("../../../../../server/pack-data/full-game/CaJJ_Forest07.json"),
+            2usize,
+            1u8,
+            7u8,
+            (3u8, 10u8),
+        ),
+    ] {
+        let rules: serde_json::Value = serde_json::from_str(rules_json).unwrap();
+        let map: serde_json::Value = serde_json::from_str(json_path).unwrap();
+        let w = rules["terrain"]["width"].as_u64().unwrap() as u8;
+        let h = rules["terrain"]["height"].as_u64().unwrap() as u8;
+        let kinds: Vec<u8> = rules["terrain"]["kinds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_u64().unwrap() as u8)
+            .collect();
+        let hits = kinds
+            .iter()
+            .map(|&k| if k == 2 { 1 } else { 0 })
+            .collect::<Vec<_>>();
+        let barriers = vec![0u8; kinds.len()];
+        let ports = vec![0b1111u8; kinds.len()];
+        let sp = &map["spawns"][spawn_idx];
+        let (sc, sr) = (sp[0].as_u64().unwrap() as u8, sp[1].as_u64().unwrap() as u8);
+        let mut world =
+            BrainWorld::from_terrain_arrays(w, h, &kinds, &hits, &barriers, &ports, false);
+        let (epx, epy) = tile_center_pixels(enemy_pos.0, enemy_pos.1);
+        world.peers.insert(
+            4,
+            PeerStatus {
+                slot: 4,
+                team: 3,
+                pixel_x: epx,
+                pixel_y: epy,
+                row: enemy_pos.0,
+                col: enemy_pos.1,
+                prev_tile: None,
+                life: PeerLifeState::Alive,
+                last_seen_ms: 0,
+            },
+        );
+        let mut bot = BotBrain::new(2, 0, BotDifficulty::Normal, sr, sc, world, 42);
+        bot.stats.power = power;
+        bot.stats.speed = speed;
+        let mut bombs = 0usize;
+        let mut moved = false;
+        let mut placed: Option<(u16, u64)> = None;
+        for tick in 0..250u64 {
+            let now_ms = tick * 40;
+            if let Some((id, det)) = placed
+                && now_ms >= det
+            {
+                let _ = bot.on_bomb_exploded(id, now_ms);
+                placed = None;
+            }
+            for act in bot.poll_actions(now_ms) {
+                if let BotAction::PlaceBomb118 { row, col, power } = act {
+                    bombs += 1;
+                    bot.on_bomb_spawned(bombs as u16, 2, row, col, power, now_ms);
+                    placed = Some((bombs as u16, now_ms + super::brain::DEFAULT_BOMB_FUSE_MS));
+                }
+            }
+            let _ = bot.step_udp_movement(now_ms, 1, 100);
+            if (bot.row, bot.col) != (sr, sc) {
+                moved = true;
+            }
+        }
+        assert!(
+            moved,
+            "bot at spawn {spawn_idx} ({sr},{sc}) must leave spawn tile"
+        );
+        assert!(
+            bombs >= 1,
+            "bot at spawn {spawn_idx} ({sr},{sc}) must place at least 1 bomb"
+        );
+    }
+}
+
+#[test]
 fn kicked_bomb_162_moves_blast_and_traps_both_bots_and_overlap_traps() {
     let world = BrainWorld::new(15, 13);
     // Bot A sits directly on (5, 7); Bot B has just stepped 2 px past the midpoint toward (5, 8).

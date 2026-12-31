@@ -657,21 +657,24 @@ pub struct ItemUse127 {
     pub tick: u32,
     /// Common prefix field, not a validated round key.
     pub auxiliary: u32,
+    /// Round/floor pickup count consumed (`body[14]`).
+    pub count: u8,
     pub kind: ItemUseKind,
+    /// Equipped/inventory bag count consumed (`body[17]`, `0x00AEE720`).
+    pub bag_count: u8,
+    /// Equipped/inventory item id (`body[18..22]`, `0` when `bag_count == 0`, else `[entry + 8]`).
+    pub bag_item_id: u32,
 }
 
-/// The observed 22-byte C2S 127/sub0 body (Needle CP037, Scanner p93, active/group11 p100b).
+/// The observed 22-byte C2S 127/sub0 body (Needle CP037, Scanner p93, active/group11 p100b,
+/// and equipped/bag quickslot uses proven from KR 00967 `0x00AEE708..0x00AEE85B`).
 /// This report does not provide a peer response layout.
 pub fn item_use127(body: &[u8]) -> io::Result<ItemUse127> {
     let error = || io::Error::other("unsupported item-use127/sub0 shape");
-    if body.len() != 22
-        || uint(&body[..1], Width::U8)? != 0
-        || uint(&body[17..18], Width::U8)? != 0
-        || uint(&body[18..22], Width::U32)? != 0
-    {
+    if body.len() != 22 || uint(&body[..1], Width::U8)? != 0 {
         return Err(error());
     }
-    let count = uint(&body[14..15], Width::U8)?;
+    let count = uint(&body[14..15], Width::U8)? as u8;
     let kind = match uint(&body[15..17], Width::U16)? as u16 {
         DART_KIND => ItemUseKind::Dart,
         OXYGEN_KIND => ItemUseKind::Oxygen,
@@ -696,9 +699,15 @@ pub fn item_use127(body: &[u8]) -> io::Result<ItemUse127> {
         BANANA8_KIND => ItemUseKind::Banana8,
         _ => return Err(error()),
     };
-    // KR 00967 `B4B5A0 -> B4D710` returns Spring `jumpCount` (1..=3) directly
-    // into `127/sub0` byte 14 (`count`).
-    if count != 1 && !((1..=3).contains(&count) && kind == ItemUseKind::Spring) {
+    let bag_count = uint(&body[17..18], Width::U8)? as u8;
+    let bag_item_id = uint(&body[18..22], Width::U32)? as u32;
+    // KR 00967 `0x00AEE729`: `bag_item_id` is 0 iff `bag_count == 0`, else `[entry + 8]`.
+    if (bag_count == 0) != (bag_item_id == 0) {
+        return Err(error());
+    }
+    // KR 00967 `B4B5A0 -> B4D710` allows Spring `jumpCount` (1..=3); all other active items use 1.
+    let total = u16::from(count) + u16::from(bag_count);
+    if total != 1 && !((1..=3).contains(&total) && kind == ItemUseKind::Spring) {
         return Err(error());
     }
     Ok(ItemUse127 {
@@ -707,7 +716,10 @@ pub fn item_use127(body: &[u8]) -> io::Result<ItemUse127> {
         y: uint(&body[4..6], Width::U16)? as u16,
         tick: uint(&body[6..10], Width::U32)? as u32,
         auxiliary: uint(&body[10..14], Width::U32)? as u32,
+        count,
         kind,
+        bag_count,
+        bag_item_id,
     })
 }
 
@@ -1597,7 +1609,10 @@ mod tests {
                     y,
                     tick,
                     auxiliary: 2,
-                    kind: ItemUseKind::Scanner
+                    count: 1,
+                    kind: ItemUseKind::Scanner,
+                    bag_count: 0,
+                    bag_item_id: 0,
                 }
             );
             assert!(report127(&body).unwrap().forward.is_none());
@@ -1621,6 +1636,55 @@ mod tests {
             body[offset] = invalid;
             assert!(item_use127(&body).is_err());
         }
+        // Live equipped/bag 127/sub0 payloads captured from CaJJ_Factory07 (kr-sysitem-1, 10031, 173).
+        let hex = |s: &str| -> Vec<u8> {
+            s.as_bytes()
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|b| u8::from_str_radix(std::str::from_utf8(b).unwrap(), 16).unwrap())
+                .collect()
+        };
+        for (raw, kind, bag_count, bag_item_id) in [
+            (
+                "5a5aa569a55696ca27bb96ca53935aa5f85b96ca5394",
+                ItemUseKind::Needle,
+                1,
+                1,
+            ),
+            (
+                "5a5aa5c9a5a796ca2a8896ca53975aa5fe5b96ca74ba",
+                ItemUseKind::Shield,
+                1,
+                10031,
+            ),
+            (
+                "5a5aa57da52696ca099a96ca539d5aa5fd5996ca5338",
+                ItemUseKind::Spring,
+                3,
+                173,
+            ),
+            (
+                "5a5aa5d1a55c96ca300a96ca539d5aa5fd5b96ca5338",
+                ItemUseKind::Spring,
+                1,
+                173,
+            ),
+        ] {
+            let parsed = item_use127(&hex(raw)).unwrap();
+            assert_eq!(parsed.kind, kind);
+            assert_eq!(parsed.count, 0);
+            assert_eq!(parsed.bag_count, bag_count);
+            assert_eq!(parsed.bag_item_id, bag_item_id);
+        }
+        // Reject bag_count > 0 with zero bag_item_id, bag_count == 0 with nonzero bag_item_id,
+        // and non-Spring total > 1.
+        let mut bad_bag_needle = hex("5a5aa569a55696ca27bb96ca53935aa5f85b96ca5394");
+        bad_bag_needle[14] = 0x5b; // count=1 + bag_count=1 = 2 for Needle
+        assert!(item_use127(&bad_bag_needle).is_err());
+        let mut bad_bag_zero_id = hex("5a5aa569a55696ca27bb96ca53935aa5f85b96ca5394");
+        bad_bag_zero_id[18..22].copy_from_slice(&[0x96, 0xca, 0x53, 0x95]);
+        assert!(item_use127(&bad_bag_zero_id).is_err());
     }
 
     #[test]

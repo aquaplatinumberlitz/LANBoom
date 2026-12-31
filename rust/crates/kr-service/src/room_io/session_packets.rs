@@ -3720,15 +3720,19 @@ impl Session {
                         });
                     }
                 } else if subtype == 0
-                    && let Some(item_kind) = r
+                    && let Some(usage) = r
                         .rules
                         .item_policy
                         .f1b_extended()
-                        .then(|| wire::item_use127(body).ok().map(|u| u.kind))
+                        .then(|| wire::item_use127(body).ok())
                         .flatten()
-                        .filter(|k| r.rules.item_policy.charges_item_use(*k))
+                        .filter(|u| {
+                            r.rules.item_policy.charges_item_use(u.kind)
+                                || (r.rules.c2_c3.utilities && u.count == 0 && u.bag_count > 0)
+                        })
                 {
                     let report = crate::life::Report::parse(body)?;
+                    let from_bag = usage.count == 0 && usage.bag_count > 0;
                     let reason = if let Phase::Armed { round } = next.phase {
                         let player = &mut next
                             .members
@@ -3739,9 +3743,13 @@ impl Session {
                             reason
                         } else if player.blocked_pickup() {
                             "scanner_actor_ineligible"
+                        } else if from_bag {
+                            // Equipped/bag quickslot item (KR 00967 0x00AEE708): no floor charge to consume.
+                            player.record_report(&report);
+                            "accepted"
                         } else if let Err(reason) =
                             next.pickups
-                                .consume_item(round, m.key, item_kind as u16, report.tick)
+                                .consume_item(round, m.key, usage.kind as u16, report.tick)
                         {
                             reason
                         } else {
@@ -3820,6 +3828,7 @@ impl Session {
                             };
                             if let Some(action) = action {
                                 let solo = next.solo_round();
+                                let allow_bag_needle = r.rules.c2_c3.utilities;
                                 if solo {
                                     next.members
                                         .get_mut(&self.identity)
@@ -3830,6 +3839,7 @@ impl Session {
                                             &report,
                                             action,
                                             r.rules.life_actions,
+                                            allow_bag_needle,
                                         )
                                 } else {
                                     let eligible = if let crate::life_actions::Action::Rescue(
@@ -3858,13 +3868,14 @@ impl Session {
                                         .get_mut(&self.identity)
                                         .expect("current source")
                                         .life
-                                        .action(
+                                        .action_with_bag(
                                             m.slot,
                                             &report,
                                             action,
                                             r.rules.life_actions,
                                             eligible,
                                             &targets,
+                                            allow_bag_needle,
                                         );
                                     action_forward = forward;
                                     decision

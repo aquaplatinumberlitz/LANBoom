@@ -2015,6 +2015,7 @@ impl BotBrain {
             }
             let boxes = self.adjacent_soft_boxes(tr, tc);
             let mut score = boxes * 42 - (dist as i32) * 9;
+            let mut threatens_enemy = false;
             for enemy in &living_enemies {
                 let pred = self.predicted_enemy_tile(enemy, &profile);
                 let manhattan = (i32::from(tr) - i32::from(pred.0)).abs()
@@ -2023,6 +2024,7 @@ impl BotBrain {
                     && (tr == pred.0 || tc == pred.1)
                     && manhattan > 0
                 {
+                    threatens_enemy = true;
                     score += 75;
                     if profile.corridor_trapping && self.open_degree(pred.0, pred.1) <= 2 {
                         score += 65;
@@ -2033,6 +2035,9 @@ impl BotBrain {
                 } else {
                     score += (24 - manhattan).max(0) * 3;
                 }
+            }
+            if boxes == 0 && !threatens_enemy {
+                continue;
             }
             if score > 0 && (boxes > 0 || !living_enemies.is_empty()) {
                 // In a short corridor the highest scoring box cluster may leave no
@@ -2045,7 +2050,7 @@ impl BotBrain {
                         continue;
                     };
                     if escape_exits <= 1 {
-                        adjusted -= 55;
+                        adjusted = (adjusted - 55).max(1);
                     }
                 }
                 if adjusted > 0 && best_goal.is_none_or(|(best_s, _, _)| adjusted > best_s) {
