@@ -712,12 +712,14 @@ impl Player {
             return Task::none();
         }
         if self.mode == Mode::Servers
-            && matches!(self.server, Server::Checking | Server::Offline)
             && self.server_bridge.is_none()
             && self.session.is_none()
             && !self.starting
             && let Some(invite) = self.selected().and_then(|entry| entry.invite.clone())
         {
+            if matches!(self.server, Server::Ready(_)) {
+                self.server = Server::Checking;
+            }
             return self.connect_server(invite, None, false);
         }
         if !self.probing
@@ -1166,6 +1168,8 @@ impl Player {
                             .server_bridge
                             .as_ref()
                             .is_some_and(|bridge| !bridge.is_alive())
+                        || (self.server_bridge.is_none()
+                            && self.selected().is_some_and(|entry| entry.invite.is_some()))
                     {
                         self.server_bridge = None;
                         self.server = Server::Checking;
@@ -1247,6 +1251,9 @@ impl Player {
                         },
                         Message::Started,
                     );
+                } else {
+                    self.server = Server::Checking;
+                    return self.check_server();
                 }
             }
             Message::Started(result) => {
@@ -1724,6 +1731,7 @@ impl Player {
                         .is_some_and(|bridge| !bridge.is_alive())
                     {
                         self.server_bridge = None;
+                        self.server = Server::Checking;
                     }
                     if !self.closing && self.mode == Mode::OfflineFriends {
                         match end {
@@ -2203,6 +2211,32 @@ mod tests {
         assert!(save_preference(root, AUTO_MINIMIZE_FILE, true));
         assert!(read_preference::<bool>(root, AUTO_MINIMIZE_FILE).unwrap_or(true));
         fs::remove_dir_all(path).unwrap();
+    }
+
+    #[test]
+    fn invited_server_without_bridge_resets_stale_ready_state() {
+        let (mut player, _) = Player::boot();
+        let invite =
+            kr_p2p::Invite::server(kr_p2p::SecretKey::generate().public(), b"fixture-cert");
+        let id = invite.to_string();
+        player.mode = Mode::Servers;
+        player.config = Some(
+            serde_json::from_str(&format!(
+                r#"{{"companion":"bin/kr-prelogin","ports":[3808],"bundle":".","manifest_sha256":"{}","installation":"game","state":"state"}}"#,
+                "0".repeat(64)
+            ))
+            .unwrap(),
+        );
+        player.files = Files::Ready;
+        player.catalog = vec![servers::Entry::invited(&id, "Test".into()).unwrap()];
+        player.server_prefs.selected = Some(id);
+        player.server_bridge = None;
+        player.server = Server::Ready(41);
+
+        assert!(player.selected_config().is_none());
+        let _ = player.update(Message::Play);
+        assert_eq!(player.server, Server::Checking);
+        assert!(player.server_connecting);
     }
 
     #[test]
