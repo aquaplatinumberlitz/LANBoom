@@ -350,12 +350,13 @@ impl Runtime {
             let name_949x =
                 kr_wire::kr00967::text949x::encode_name(&authority.player().display_name)?;
             if tpl.supports_cosmetics() {
-                tpl.project_account_with_cosmetics_and_level(
+                tpl.project_account_with_profile(
                     m.key.identity,
                     &name_949x,
                     &m.accessories,
                     m.pet.as_ref(),
                     m.level,
+                    m.id_deco,
                 )?
             } else {
                 tpl.project_account(m.key.identity, &name_949x)?

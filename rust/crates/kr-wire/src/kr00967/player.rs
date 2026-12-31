@@ -392,14 +392,14 @@ impl PlayerTemplate {
         {
             return Err(io::Error::other("unsupported player106 identity/name"));
         }
-        self.project_name(identity, name, None, None, 0)
+        self.project_name(identity, name, None, None, 0, 0)
     }
     pub fn project_account(&self, identity: u32, name: &[u8]) -> io::Result<Vec<u8>> {
         account_name(name)?;
         if identity == 0 {
             return Err(io::Error::other("zero account wire identity"));
         }
-        self.project_name(identity, name, None, None, 0)
+        self.project_name(identity, name, None, None, 0, 0)
     }
     /// Project an account with optional `CSlotAccessoryPacket` cosmetics. When `accessories.is_empty()`,
     /// output is 100% byte-identical to `project_account`.
@@ -441,12 +441,26 @@ impl PlayerTemplate {
         pet: Option<&super::PetInfo>,
         level: u16,
     ) -> io::Result<Vec<u8>> {
+        self.project_account_with_profile(identity, name, accessories, pet, level, 0)
+    }
+    /// Project an account with optional `CSlotAccessoryPacket` cosmetics, `PetInfo`,
+    /// `UserSimpleInfo` level (`tail[11..13]`), and `IDDeco` ID (`tail[17..21]`,
+    /// read into `profile + 0xCC` at `0x00D2D410` -> `0x01276D80` `IDDeco_C%04d`).
+    pub fn project_account_with_profile(
+        &self,
+        identity: u32,
+        name: &[u8],
+        accessories: &SlotAccessoryPacket,
+        pet: Option<&super::PetInfo>,
+        level: u16,
+        id_deco: u32,
+    ) -> io::Result<Vec<u8>> {
         account_name(name)?;
         if identity == 0 {
             return Err(io::Error::other("zero account wire identity"));
         }
-        if accessories.is_empty() && pet.is_none() && level == 0 {
-            return self.project_name(identity, name, None, None, 0);
+        if accessories.is_empty() && pet.is_none() && level == 0 && id_deco == 0 {
+            return self.project_name(identity, name, None, None, 0, 0);
         }
         if self.suffix.len() != 57
             || self.suffix[12] != 0x5a
@@ -466,6 +480,7 @@ impl PlayerTemplate {
             pet_blob.as_deref(),
             encoded_accessories.as_deref(),
             level,
+            id_deco,
         )
     }
     /// Validate an `S->C 106` body carrying a variable-length `PetInfo` and/or `CSlotAccessoryPacket` suffix.
@@ -493,11 +508,13 @@ impl PlayerTemplate {
         pet_blob: Option<&[u8]>,
         accessories_tail: Option<&[u8]>,
         level: u16,
+        id_deco: u32,
     ) -> io::Result<Vec<u8>> {
         let mut inner = (name.len() as u32).to_le_bytes().to_vec();
         inner.extend_from_slice(name);
         let mut tail98 = [0u8; 98];
         tail98[11..13].copy_from_slice(&level.to_le_bytes());
+        tail98[17..21].copy_from_slice(&id_deco.to_le_bytes());
         inner.extend_from_slice(&tail98);
         let mut stream = vec![0x18];
         stream.extend_from_slice(&((inner.len() + 1) as u32).to_le_bytes());
@@ -703,6 +720,31 @@ mod tests {
         assert_eq!(parsed.bomb_decos, vec![(2, 0, 0)]);
         assert_eq!(parsed.avatar_decos, vec![(1, 2, 30)]);
         assert!(!parsed.is_empty());
+    }
+
+    #[test]
+    fn profile_id_deco_encodes_at_tail98_offset_17_and_keeps_zero_identical() {
+        let base = example_with_empty_accessory();
+        let template = PlayerTemplate::parse(&base).unwrap();
+        let empty = SlotAccessoryPacket::default();
+        let zero = template
+            .project_account_with_profile(70001, b"CookieA", &empty, None, 12, 0)
+            .unwrap();
+        let compat = template
+            .project_account_with_cosmetics_and_level(70001, b"CookieA", &empty, None, 12)
+            .unwrap();
+        assert_eq!(zero, compat);
+
+        let with_id = template
+            .project_account_with_profile(70001, b"CookieA", &empty, None, 12, 169)
+            .unwrap();
+        let size = uint(&with_id[16..20], Width::U32).unwrap() as usize;
+        let stream = super::decode_bytes(&with_id[20..20 + size]).unwrap();
+        // Header [24, len_u32, 0] + name_len_u32 + "CookieA" (7B) + tail98.
+        let tail98 = &stream[6 + 4 + 7..];
+        assert_eq!(tail98.len(), 98);
+        assert_eq!(u16::from_le_bytes(tail98[11..13].try_into().unwrap()), 12);
+        assert_eq!(u32::from_le_bytes(tail98[17..21].try_into().unwrap()), 169);
     }
 
     #[test]

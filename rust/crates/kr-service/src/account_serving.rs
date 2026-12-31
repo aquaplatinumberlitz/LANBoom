@@ -1367,6 +1367,40 @@ impl LoadedShopSsi1Catalog {
         (id < 999 && u32::from(id) == rec.field_56).then_some(id)
     }
 
+    /// Equipped `IDDeco` (`item_type == 18`, `IDDeco_C%04d`) carried at
+    /// `UserSimpleInfo + 0xCC` in `S->C 106` (`0x00D2DAA0 -> 0x01276D80`).
+    pub(crate) fn room_id_deco(&self, equipped: &[crate::accounts::EquippedItem]) -> u32 {
+        for eq in equipped {
+            let Some(sys_id) = self.native_sys_id(&eq.sku_id) else {
+                continue;
+            };
+            let Some(rec) = self.sys_items_by_id.get(&sys_id) else {
+                continue;
+            };
+            if rec.item_type != 18 {
+                continue;
+            }
+            if rec.field_56 > 0 {
+                return rec.field_56;
+            }
+            let icon_str = std::str::from_utf8(&rec.icon).unwrap_or("");
+            let digits: String = icon_str
+                .chars()
+                .rev()
+                .take_while(char::is_ascii_digit)
+                .collect::<String>()
+                .chars()
+                .rev()
+                .collect();
+            if let Ok(id) = digits.parse::<u32>()
+                && id > 0
+            {
+                return id;
+            }
+        }
+        0
+    }
+
     pub(crate) fn project_equipped_accessories<'a>(
         &self,
         skus: impl IntoIterator<Item = &'a str>,
@@ -1456,6 +1490,9 @@ impl LoadedShopSsi1Catalog {
                     }
                     // Slot01_0001 is an actual orange backdrop, not a placeholder.
                     // A badge, fanfare or hidden rank does not grant that backdrop.
+                    // Real KR 00967 `cat = 10` rows use generic `Icon/SlotDeco` /
+                    // `Item/SlotDeco` icons with `(field_68 = slot, field_56 = deco_id)`
+                    // from `CSysItem` (`kr_sysitem_map.rs` / `account_serving.rs:581`).
                     let pair = leaf
                         .strip_prefix("Slot")
                         .and_then(|s| s.split_once('_'))
@@ -1463,6 +1500,17 @@ impl LoadedShopSsi1Catalog {
                             let sl = sl.parse::<u8>().ok().filter(|&v| v <= 8)?;
                             let id = id.parse::<u16>().ok().filter(|&v| v > 0)?;
                             Some((sl, id))
+                        })
+                        .or_else(|| {
+                            (rec.item_type == 10
+                                && matches!(
+                                    rec.icon.as_slice(),
+                                    b"Icon/SlotDeco" | b"Item/SlotDeco"
+                                )
+                                && (1..=8).contains(&rec.field_68)
+                                && rec.field_56 > 0
+                                && rec.field_56 <= u32::from(u16::MAX))
+                            .then_some((rec.field_68 as u8, rec.field_56 as u16))
                         });
                     if let Some(pair) = pair
                         && !out.slot_decos.contains(&pair)

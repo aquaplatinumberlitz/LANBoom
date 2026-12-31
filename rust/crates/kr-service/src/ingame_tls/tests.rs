@@ -3620,7 +3620,7 @@ fn loaded_shop_ssi1_catalog_builds_sys_item_51_and_skips_stubs() {
     assert_eq!(real_cat.sys_item_51_packets()[0], 1u16.to_le_bytes());
 
     // Hidden aliases in either order; unrelated tabs must not acquire a tile.
-    let mut stock = vec![0, 7, 0, 0, 0];
+    let mut stock = vec![0, 8, 0, 0, 0];
     for (key, id, tab) in [
         (3377u32, 758u32, [255, 0]),
         (1600140, 758, [3, 2]),
@@ -3643,6 +3643,17 @@ fn loaded_shop_ssi1_catalog_builds_sys_item_51_and_skips_stubs() {
         tail[15..17].copy_from_slice(&tab);
         stock.extend(tail);
     }
+    // Also append a real KR 00967 IDDeco row (`item_type = 18`, `Item/IDDeco_C169`).
+    stock.extend(1600065u32.to_le_bytes());
+    stock.push(18);
+    stock.extend(3u32.to_le_bytes());
+    stock.extend(b"art");
+    for n in [1600065u32, 36186, 1, 13] {
+        stock.extend(n.to_le_bytes());
+    }
+    stock.extend(b"Item/IDDeco_C");
+    stock.extend([0; 21]);
+    stock.extend([0; 83]);
     std::fs::write(root.join("fxstock0.ini"), wrap_ssi1(&stock)).unwrap();
     let decor = crate::account_serving::LoadedShopSsi1Catalog::load(&root).unwrap();
     let bg = &decor.sys_items_by_id[&758];
@@ -3651,6 +3662,37 @@ fn loaded_shop_ssi1_catalog_builds_sys_item_51_and_skips_stubs() {
     assert_eq!(decor.sys_items_by_id[&271].field_68, 6);
     assert_eq!(decor.sys_items_by_id[&374].field_68, 7);
     assert_eq!(decor.sys_items_by_id[&900].field_68, 0);
+
+    // Generic `Icon/SlotDeco` / `Item/SlotDeco` rows must project into
+    // `SlotAccessoryPacket::slot_decos` via `(field_68, field_56)` rather than being dropped.
+    let projected = decor.project_equipped_accessories([
+        "kr-sysitem-758",
+        "kr-sysitem-761",
+        "kr-sysitem-271",
+        "kr-sysitem-374",
+        "kr-sysitem-900",
+    ]);
+    assert_eq!(
+        projected.slot_decos,
+        vec![
+            (1, bg.field_56 as u16),
+            (4, decor.sys_items_by_id[&761].field_56 as u16),
+            (6, decor.sys_items_by_id[&271].field_56 as u16),
+            (7, decor.sys_items_by_id[&374].field_56 as u16),
+        ]
+    );
+    // `Item/IDDeco_C169` projects through `room_id_deco` into `profile + 0xCC` (`tail98[17..21]`).
+    let mut id_rec = decor.sys_items_by_id[&36186].clone();
+    id_rec.icon = b"Item/IDDeco_C169".to_vec();
+    id_rec.field_56 = 169;
+    let mut decor_with_id = decor;
+    decor_with_id.sys_items_by_id.insert(36186, id_rec);
+    let equipped_id = [crate::accounts::EquippedItem {
+        slot: "kr-slot-t18-231".to_string(),
+        sku_id: "kr-sysitem-36186".to_string(),
+        equipped_at: 0,
+    }];
+    assert_eq!(decor_with_id.room_id_deco(&equipped_id), 169);
 
     let _ = std::fs::remove_dir_all(&root);
 }

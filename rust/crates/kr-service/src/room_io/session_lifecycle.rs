@@ -1218,6 +1218,20 @@ impl Session {
             .level = level;
         Ok(())
     }
+    pub(crate) fn set_id_deco(&self, id_deco: u32) -> io::Result<()> {
+        let mut runtime = self.shared.lock().map_err(|_| err("room unavailable"))?;
+        let member = runtime.member(self.identity, self.connection)?;
+        if !runtime.model.current(member.key) || !matches!(runtime.model.phase, Phase::Idle) {
+            return Err(err("id_deco requires idle room membership"));
+        }
+        runtime
+            .model
+            .members
+            .get_mut(&self.identity)
+            .expect("current member")
+            .id_deco = id_deco;
+        Ok(())
+    }
     pub(crate) fn set_bot_carried_needle(&self, enabled: bool) -> io::Result<()> {
         let mut runtime = self.shared.lock().map_err(|_| err("room unavailable"))?;
         let member = runtime.member(self.identity, self.connection)?;

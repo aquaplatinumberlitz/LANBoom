@@ -598,7 +598,14 @@ impl State {
                                 .shop_ssi1_catalog
                                 .as_deref()
                                 .and_then(|cat| cat.room_fanfare(&equipped));
-                            if !accessories.is_empty() || fanfare.is_some() {
+                            let id_deco = resources
+                                .shop_ssi1_catalog
+                                .as_deref()
+                                .map_or(0, |cat| cat.room_id_deco(&equipped));
+                            if id_deco != 0 {
+                                session.set_id_deco(id_deco)?;
+                            }
+                            if !accessories.is_empty() || fanfare.is_some() || id_deco != 0 {
                                 let slot_decos = accessories.slot_decos.len();
                                 let char_decos = accessories.char_decos.len();
                                 let bomb_decos = accessories.bomb_decos.len();
@@ -611,6 +618,7 @@ impl State {
                                     serde_json::json!({
                                         "event": "native_tls_b1_room_accessories_projected",
                                         "fanfare": fanfare,
+                                        "id_deco": id_deco,
                                         "player_id": player_id,
                                         "slot_decos": slot_decos,
                                         "char_decos": char_decos,
