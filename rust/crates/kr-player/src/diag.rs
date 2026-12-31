@@ -16,6 +16,8 @@ const PRELOGIN_LOG: &str = kr_tunnel::prelogin::trace::LOG_NAME;
 pub(crate) const PRELOGIN_SLOTS: usize = 4;
 pub(crate) const CRASH_LOG_FILE: &str = "crash.txt";
 pub(crate) const CRASH_DMP_FILE: &str = "crash.dmp";
+const CRASH_OLD_LOG_FILE: &str = "crash.old.txt";
+const CRASH_OLD_DMP_FILE: &str = "crash.old.dmp";
 pub(crate) const WINE_LOG_FILE: &str = "wine-game.log";
 const WINE_OLD_LOG_FILE: &str = "wine-game.old.log";
 pub(crate) const WINE_LOG_LIMIT: u64 = 512 * 1024;
@@ -31,11 +33,6 @@ pub(crate) struct SupportContext {
     pub mode: Option<String>,
     pub wine_version: Option<String>,
     pub calog_path: Option<PathBuf>,
-}
-
-/// Ensure `<state>/prelogin-logs` exists and is a regular non-symlink directory.
-pub(crate) fn log_dir_path(state: &Path) -> io::Result<PathBuf> {
-    log_directory(state)
 }
 
 /// Rotate `<state>/prelogin-logs/wine-game.log` -> `wine-game.old.log` before a new run.
@@ -54,6 +51,31 @@ pub(crate) fn rotate_wine_log(state: &Path) -> io::Result<PathBuf> {
         let _ = fs::rename(&path, &old);
     }
     Ok(path)
+}
+
+/// Preserve the previous crash artifacts and return fresh paths for this run.
+pub(crate) fn prepare_crash_artifacts(state: &Path) -> io::Result<(PathBuf, PathBuf)> {
+    let dir = log_directory(state)?;
+    let pairs = [
+        (CRASH_LOG_FILE, CRASH_OLD_LOG_FILE),
+        (CRASH_DMP_FILE, CRASH_OLD_DMP_FILE),
+    ];
+    for (current_name, old_name) in pairs {
+        let current = dir.join(current_name);
+        let old = dir.join(old_name);
+        for path in [&current, &old] {
+            if fs::symlink_metadata(path).is_ok_and(|m| !m.is_file() || reparse(&m)) {
+                return Err(io::Error::other("invalid crash artifact path"));
+            }
+        }
+        if current.exists() {
+            if old.exists() {
+                fs::remove_file(&old)?;
+            }
+            fs::rename(&current, &old)?;
+        }
+    }
+    Ok((dir.join(CRASH_LOG_FILE), dir.join(CRASH_DMP_FILE)))
 }
 
 /// Drain a child process's piped `stderr` on a background thread into `path`,
@@ -723,6 +745,32 @@ mod tests {
             assert!(data.contains("[truncated at limit]"));
             assert!(data.len() <= 64);
         }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn crash_artifacts_rotate_between_runs() {
+        let root = std::env::temp_dir().join(format!(
+            "kr-player-crash-rotate-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let (txt, dmp) = prepare_crash_artifacts(&root).unwrap();
+        fs::write(&txt, "old crash").unwrap();
+        fs::write(&dmp, [1u8, 2, 3]).unwrap();
+        let (next_txt, next_dmp) = prepare_crash_artifacts(&root).unwrap();
+        assert_eq!(txt, next_txt);
+        assert_eq!(dmp, next_dmp);
+        assert!(!txt.exists());
+        assert!(!dmp.exists());
+        assert_eq!(
+            fs::read_to_string(root.join(LOG_DIR).join(CRASH_OLD_LOG_FILE)).unwrap(),
+            "old crash"
+        );
+        assert_eq!(
+            fs::read(root.join(LOG_DIR).join(CRASH_OLD_DMP_FILE)).unwrap(),
+            [1, 2, 3]
+        );
         fs::remove_dir_all(root).unwrap();
     }
 }

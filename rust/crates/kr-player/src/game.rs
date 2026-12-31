@@ -801,9 +801,7 @@ fn start_inner(
             game.env("LANBOOM_OPEN_REGISTER_FILE", &register_trigger);
         }
     }
-    if let Ok(log_dir) = crate::diag::log_dir_path(&config.state) {
-        let crash_txt = log_dir.join(crate::diag::CRASH_LOG_FILE);
-        let crash_dmp = log_dir.join(crate::diag::CRASH_DMP_FILE);
+    if let Ok((crash_txt, crash_dmp)) = crate::diag::prepare_crash_artifacts(&config.state) {
         if wine_runtime.is_some() {
             game.env(
                 "LANBOOM_CRASH_LOG",
@@ -817,9 +815,21 @@ fn start_inner(
             game.env("LANBOOM_CRASH_LOG", &crash_txt);
             game.env("LANBOOM_CRASH_DMP", &crash_dmp);
         }
+    } else {
+        crate::diag::record(
+            &config.state,
+            "crash_artifact_prepare_error",
+            "rotation_failed",
+        );
     }
     let wine_stderr_path = if wine_runtime.is_some() {
-        crate::diag::rotate_wine_log(&config.state).ok()
+        match crate::diag::rotate_wine_log(&config.state) {
+            Ok(path) => Some(path),
+            Err(error) => {
+                crate::diag::record(&config.state, "wine_log_prepare_error", &error.to_string());
+                None
+            }
+        }
     } else {
         None
     };
