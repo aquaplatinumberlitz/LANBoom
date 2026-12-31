@@ -331,7 +331,12 @@ impl Runtime {
         }
         packet(key.opcode(), payload)
     }
-    pub(super) fn player(&self, m: &Member, host: Option<PlayerId>) -> io::Result<Reply> {
+    pub(super) fn player_with_captain(
+        &self,
+        m: &Member,
+        host: Option<PlayerId>,
+        is_captain: bool,
+    ) -> io::Result<Reply> {
         let owner = self
             .channels
             .get(&m.key.identity)
@@ -366,13 +371,48 @@ impl Runtime {
         };
         Ok(packet(
             106,
-            room_wire::player(&body, m, host == Some(m.key.identity))?,
+            room_wire::player_with_captain(&body, m, host == Some(m.key.identity), is_captain)?,
         ))
     }
+    pub(super) fn is_captain_for_model(&self, model: &Room, m: &Member) -> bool {
+        self.room_mode() == Some(12) && model.waiting_captain_slots().get(&m.team) == Some(&m.slot)
+    }
+    pub(super) fn player_for(
+        &self,
+        model: &Room,
+        m: &Member,
+        host: Option<PlayerId>,
+    ) -> io::Result<Reply> {
+        self.player_with_captain(m, host, self.is_captain_for_model(model, m))
+    }
+    pub(super) fn slot_for(
+        &self,
+        model: &Room,
+        m: &Member,
+        host: Option<PlayerId>,
+    ) -> io::Result<Reply> {
+        self.slot_with_captain(m, host, self.is_captain_for_model(model, m))
+    }
+    pub(super) fn player(&self, m: &Member, host: Option<PlayerId>) -> io::Result<Reply> {
+        self.player_for(&self.model, m, host)
+    }
     pub(super) fn slot(&self, m: &Member, host: Option<PlayerId>) -> io::Result<Reply> {
-        let mut reply = self.player(m, host)?;
+        self.slot_for(&self.model, m, host)
+    }
+    pub(super) fn slot_with_captain(
+        &self,
+        m: &Member,
+        host: Option<PlayerId>,
+        is_captain: bool,
+    ) -> io::Result<Reply> {
+        let mut reply = self.player_with_captain(m, host, is_captain)?;
         reply.opcode = 110;
-        reply.payload = room_wire::slot(&reply.payload, m, host == Some(m.key.identity))?;
+        reply.payload = room_wire::slot_with_captain(
+            &reply.payload,
+            m,
+            host == Some(m.key.identity),
+            is_captain,
+        )?;
         Ok(reply)
     }
     pub(super) fn member_batch(
@@ -555,7 +595,10 @@ impl Runtime {
             }
         }
         for (i, member) in slots.into_iter().enumerate() {
-            refresh.push((format!("refresh110-{i}"), self.slot(member, next.host)?));
+            refresh.push((
+                format!("refresh110-{i}"),
+                self.slot_for(next, member, next.host)?,
+            ));
         }
         if let Some(hc) = next.hidden_catch.as_ref() {
             for (lbl, op, body) in hc.waiting_sync_packets()? {

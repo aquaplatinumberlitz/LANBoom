@@ -52,7 +52,7 @@ impl Session {
             && matches!(r.room_mode(), Some(0 | 12 | 14 | 16));
         let immediate = coop_creator || catalog_guest;
         let peer_delay = if catalog_guest { 0 } else { 3000 };
-        let mut own_packets = vec![("own106".into(), r.player(m, next.host)?)];
+        let mut own_packets = vec![("own106".into(), r.player_for(next, m, next.host)?)];
         append_pet_428(&mut own_packets, "own428", m.slot, m.pet.as_ref())?;
         effects.push((
             self.identity,
@@ -64,12 +64,13 @@ impl Session {
                 m.key,
                 None,
                 if immediate { 0 } else { 2000 },
-                vec![("own110".into(), r.slot(m, next.host)?)],
+                vec![("own110".into(), r.slot_for(next, m, next.host)?)],
             ),
         ));
         for peer in next.members.values() {
             if peer.key != m.key && !r.rostered.contains(&(m.key, peer.key)) {
-                let mut peer_packets = vec![("peer106".into(), r.player(peer, next.host)?)];
+                let mut peer_packets =
+                    vec![("peer106".into(), r.player_for(next, peer, next.host)?)];
                 append_pet_428(&mut peer_packets, "peer428", peer.slot, peer.pet.as_ref())?;
                 let mut batch = Runtime::member_batch(m.key, None, peer_delay, peer_packets);
                 batch.subject = Some(peer.key);
@@ -82,7 +83,7 @@ impl Session {
                 && r.requested.contains(&peer.key)
                 && !r.rostered.contains(&(peer.key, m.key))
             {
-                let mut peer_packets = vec![("peer106".into(), r.player(m, next.host)?)];
+                let mut peer_packets = vec![("peer106".into(), r.player_for(next, m, next.host)?)];
                 append_pet_428(&mut peer_packets, "peer428", m.slot, m.pet.as_ref())?;
                 let mut batch = Runtime::member_batch(peer.key, None, peer_delay, peer_packets);
                 batch.subject = Some(m.key);
@@ -114,7 +115,7 @@ impl Session {
         m: &Member,
     ) -> io::Result<Vec<(u32, Batch)>> {
         let mut resync_effects = Vec::new();
-        let mut own_packets = vec![("own106".into(), r.player(m, next.host)?)];
+        let mut own_packets = vec![("own106".into(), r.player_for(next, m, next.host)?)];
         append_pet_428(&mut own_packets, "own428", m.slot, m.pet.as_ref())?;
         resync_effects.push((
             self.identity,
@@ -126,15 +127,15 @@ impl Session {
                 m.key,
                 None,
                 0,
-                vec![("own110".into(), r.slot(m, next.host)?)],
+                vec![("own110".into(), r.slot_for(next, m, next.host)?)],
             ),
         ));
         let mut peers: Vec<_> = next.members.values().filter(|p| p.key != m.key).collect();
         peers.sort_by_key(|p| p.slot);
         for peer in peers {
-            let mut peer_packets = vec![("peer106".into(), r.player(peer, next.host)?)];
+            let mut peer_packets = vec![("peer106".into(), r.player_for(next, peer, next.host)?)];
             append_pet_428(&mut peer_packets, "peer428", peer.slot, peer.pet.as_ref())?;
-            peer_packets.push(("peer110".into(), r.slot(peer, next.host)?));
+            peer_packets.push(("peer110".into(), r.slot_for(next, peer, next.host)?));
             let mut batch = Runtime::member_batch(m.key, None, 0, peer_packets);
             batch.subject = Some(peer.key);
             resync_effects.push((self.identity, batch));

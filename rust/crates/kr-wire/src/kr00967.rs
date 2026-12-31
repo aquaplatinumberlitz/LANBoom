@@ -98,9 +98,14 @@ pub fn removal107(slot: u8, identity: u32) -> Result<Vec<u8>, CodecError> {
 
 /// Measured110 body; the service selects the existing projected player state.
 pub fn slot110(slot: u8, state: u32) -> Result<Vec<u8>, CodecError> {
+    slot110_with_captain(slot, state, false)
+}
+
+/// `S->C 110` (`0x00DC6700`): byte 5 sets `slotRecord + 0x18` (`Character/CaptainFlag`).
+pub fn slot110_with_captain(slot: u8, state: u32, is_captain: bool) -> Result<Vec<u8>, CodecError> {
     let mut body = crate::write_uint(u64::from(slot), crate::Width::U8)?;
     body.extend(crate::write_uint(u64::from(state), crate::Width::U32)?);
-    body.extend(crate::write_uint(0, crate::Width::U8)?);
+    body.extend(crate::write_uint(u64::from(is_captain), crate::Width::U8)?);
     Ok(body)
 }
 

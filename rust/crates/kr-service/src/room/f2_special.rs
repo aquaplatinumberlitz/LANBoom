@@ -949,6 +949,20 @@ impl Room {
         by_team
     }
 
+    /// Waiting-room captain slot per team matching `arm_captain_mode`, used to set
+    /// `S->C 106 body[7]` and `S->C 110 body[5]` (`Character/CaptainFlag`).
+    pub(crate) fn waiting_captain_slots(&self) -> BTreeMap<u8, u8> {
+        let mut captain_by_team = self.captain_slots_for_current_roster();
+        if let Some((key, team)) = self.captain_successor
+            && let Some(member) = self.members.get(&key.identity)
+            && member.key == key
+            && member.team == team
+        {
+            captain_by_team.insert(team, member.slot);
+        }
+        captain_by_team
+    }
+
     pub(crate) fn clear_captain_successor(&mut self) {
         self.captain_successor = None;
     }

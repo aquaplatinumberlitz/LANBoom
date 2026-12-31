@@ -175,6 +175,16 @@ pub fn set_player106_fanfare(body: &mut [u8], index: u16) -> io::Result<()> {
     Ok(())
 }
 
+/// CSetPlayerPacket (`0x00AE342F`) reads `body[7]` into `packet+0x28`, which
+/// `0x00D5F935` writes to `slotRecord + 0x18` (`Character/CaptainFlag` in waiting room).
+pub fn set_player106_captain(body: &mut [u8], is_captain: bool) -> io::Result<()> {
+    if !supported_player_body(body) {
+        return Err(io::Error::other("unsupported player106 body"));
+    }
+    body[7] = put(u64::from(is_captain), Width::U8)?[0];
+    Ok(())
+}
+
 pub fn player106_state(
     template: &[u8],
     slot: u8,

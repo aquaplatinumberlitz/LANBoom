@@ -15,9 +15,12 @@ impl Runtime {
             for member in next
                 .members
                 .values()
-                .filter(|m| m.key.connection == peer.key.connection)
+                .filter(|m| self.room_mode() == Some(12) || m.key.connection == peer.key.connection)
             {
-                packets.push(("survivor110".into(), self.slot(member, next.host)?));
+                packets.push((
+                    "survivor110".into(),
+                    self.slot_for(next, member, next.host)?,
+                ));
             }
             effects.push((
                 peer.key.identity,

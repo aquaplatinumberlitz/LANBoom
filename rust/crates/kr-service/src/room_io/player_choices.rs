@@ -28,7 +28,7 @@ impl Runtime {
                 .map(|subject| {
                     Ok((
                         format!("choice110-{}", subject.slot),
-                        self.slot(subject, next.host)?,
+                        self.slot_for(next, subject, next.host)?,
                     ))
                 })
                 .collect::<io::Result<Vec<_>>>()?;

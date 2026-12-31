@@ -280,7 +280,7 @@ impl Session {
                     let mut slots: Vec<_> = next.members.values().collect();
                     slots.sort_unstable_by_key(|m| m.slot);
                     for (i, m) in slots.into_iter().enumerate() {
-                        replies.push((format!("refresh110-{i}"), r.slot(m, next.host)?));
+                        replies.push((format!("refresh110-{i}"), r.slot_for(&next, m, next.host)?));
                     }
                     let effects = Runtime::transport_representatives(next.members.values())
                         .into_iter()
