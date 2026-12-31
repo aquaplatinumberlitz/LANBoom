@@ -27,6 +27,7 @@ OUT_RS = REPO / "rust/crates/kr-service/src/f6_hidden_rewards.rs"
 
 sys.path.insert(0, "/home/admin/boom/repos/boom-re/tools")
 sys.path.insert(0, str(REPO / "tools"))
+import content_census as census  # noqa: E402
 import idf  # noqa: E402
 import shop_l10n_audit as sa  # noqa: E402
 
@@ -243,7 +244,12 @@ def main() -> None:
         next_id += 1
         return sid
 
-    # 2a. Bomb (cat=14): BombDeco/BombNNN (including Bomb147 and Bomb219!)
+    # 2a. Bomb (cat=14): require real `BombDeco/BombNNN`, `Icon/BombNNNicon`,
+    # AND presence in `ObjectTable/CharTEObjectTable` (excludes unreferenced
+    # placeholders such as `Bomb067` and `Bomb068`).
+    ch_lower = {n.lower() for n in ch}
+    ch_pack = census.Pack(KR, "CharTE")
+    obj_table_lower = ch_pack.read("ObjectTable/CharTEObjectTable").lower()
     bombs = sorted({
         int(m.group(1))
         for n in ch
@@ -252,6 +258,10 @@ def main() -> None:
     })
     for idx in bombs:
         if idx <= 0 or idx > 999 or idx in bomb_all_idx:
+            continue
+        if f"icon/bomb{idx:03d}icon" not in ch_lower:
+            continue
+        if f"bombdeco/bomb{idx:03d}".encode("ascii") not in obj_table_lower:
             continue
         bb_rows.append((
             alloc_id(), 14, 0, 0, idx, "Item/Bomb",
@@ -404,6 +414,37 @@ def main() -> None:
     assert max(bb_id_set) < 990_000, f"bingbing ID range overflow: {max(bb_id_set)}"
     bb_bombs = {x[4] for x in bb_rows if x[1] == 14}
     assert 147 in bb_bombs and 219 in bb_bombs, "Bomb147 and Bomb219 must be in BingBing pool"
+    assert 67 not in bb_bombs and 68 not in bb_bombs, "Bomb067 and Bomb068 placeholders must be excluded"
+
+    # Full icon round-trip verification across CharTE + EmoTE + fx + FxDesktop.
+    em_lower = {n.lower() for n in em}
+    fx_lower = {n.lower() for n in fx}
+    fd_lower = {n.lower() for n in census.Pack(KR, "FxDesktop").entries}
+    id_to_cc = {v: k for k, v in CHAR_CODE_TO_ID.items()}
+    for iid, _t, _lvi, _len in egg_entries:
+        rec = by_id.get(iid)
+        if rec is not None:
+            ic_l = rec["icon"].lower()
+            assert ic_l in ch_lower or ic_l in em_lower or ic_l in fx_lower or ic_l in fd_lower, (
+                f"egg item {iid} missing icon {rec['icon']}"
+            )
+    for _sid, it, f56, f68, f80, _icon, _lvi, _len in bb_rows:
+        if it == 14:
+            assert f"icon/bomb{f80:03d}icon" in ch_lower and f"bombdeco/bomb{f80:03d}" in ch_lower
+        elif it == 10:
+            assert f"icon/slot{f68:02d}_{f56:04d}icon" in em_lower
+        elif it == 19:
+            assert f"icon/a{id_to_cc[f56]}_{f68:02d}_{f80:04d}icon" in ch_lower
+        elif it == 12:
+            assert f"icon/chardeco_{chr(ord('a') + f68)}{f80:04d}icon" in ch_lower
+        elif it == 18:
+            assert f"icon/itemiddeco_c{f56:04d}" in em_lower
+        elif it == 3:
+            assert f"icon/emotion_{chr(ord('a') + f68)}{f80:03d}icon" in em_lower
+        elif it == 4:
+            assert f"icon/fanfare{f56:03d}icon" in em_lower
+        elif it == 59:
+            assert f"item/itempet{f56:03d}" in fx_lower and f"icon/itempetcarrier{f56:03d}" in ch_lower
 
     # Emit Rust file
     lines = [

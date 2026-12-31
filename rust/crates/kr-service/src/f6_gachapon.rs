@@ -3465,6 +3465,10 @@ mod tests {
         assert!(egg_ids.is_disjoint(&bb_ids));
         assert!(bb.iter().any(|e| e.item_type == 14 && e.field_80 == 147));
         assert!(bb.iter().any(|e| e.item_type == 14 && e.field_80 == 219));
+        assert!(
+            !bb.iter()
+                .any(|e| e.item_type == 14 && matches!(e.field_80, 67 | 68))
+        );
 
         let mut owned = std::collections::HashSet::new();
         let ep = F6GachaponEngine::pick_runtime_prize("basket", SPECIAL_HAMMER_SYS_ID, 42, &owned);
