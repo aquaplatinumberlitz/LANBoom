@@ -1,6 +1,6 @@
 //! Measured body serializers; result/death/pickup authority stays in service.
 use super::uint;
-use crate::{Width, write_uint};
+use crate::{Width, read_uint, write_uint};
 use std::io;
 pub fn rank175(teams: &[u8], winner: u8) -> io::Result<Vec<u8>> {
     let count = teams.len();
@@ -1288,6 +1288,51 @@ pub struct SprinklerReport148 {
     pub cells: Vec<(u8, u8)>,
 }
 
+/// Returns the specific shape failure for a host `C->S 148` report.
+///
+/// This is deliberately separate from the wire parser's error text so runtime
+/// telemetry can identify the bad field without depending on an opaque hash.
+pub fn sprinkler148_error_reason(body: &[u8]) -> &'static str {
+    if body.len() < 16 {
+        return "short_header";
+    }
+    let count = read_uint(&body[4..5], Width::U8).unwrap_or(u64::MAX) as usize;
+    if count > 64 {
+        return "count_over_64";
+    }
+    if body.len() != 16 + 2 * count {
+        return "length_mismatch";
+    }
+    let power = read_uint(&body[9..10], Width::U8).unwrap_or(0) as u8;
+    if !(1..=10).contains(&power) {
+        return "power_out_of_range";
+    }
+    for i in 0..count {
+        let base = 16 + 2 * i;
+        let row = read_uint(&body[base..base + 1], Width::U8).unwrap_or(u64::MAX);
+        let col = read_uint(&body[base + 1..base + 2], Width::U8).unwrap_or(u64::MAX);
+        if row >= 13 || col >= 15 {
+            return "cell_out_of_grid";
+        }
+    }
+    "valid"
+}
+
+/// Decodes the fixed header fields even when the cell vector is malformed.
+pub fn sprinkler148_header_fields(body: &[u8]) -> Option<(usize, u8, u16, u16, u32, u16)> {
+    if body.len() < 16 {
+        return None;
+    }
+    Some((
+        uint(&body[4..5], Width::U8).ok()? as usize,
+        uint(&body[9..10], Width::U8).ok()? as u8,
+        uint(&body[7..9], Width::U16).ok()? as u16,
+        uint(&body[5..7], Width::U16).ok()? as u16,
+        uint(&body[10..14], Width::U32).ok()? as u32,
+        uint(&body[14..16], Width::U16).ok()? as u16,
+    ))
+}
+
 /// Decodes host `C->S 148` sprinkler bomb request (`p108` `0xE733D0` / `PangLand`).
 pub fn sprinkler148(body: &[u8]) -> io::Result<SprinklerReport148> {
     let err = || io::Error::other("unsupported PangLand C->S 148 payload");
@@ -1296,7 +1341,9 @@ pub fn sprinkler148(body: &[u8]) -> io::Result<SprinklerReport148> {
     }
     let script_source = uint(&body[..4], Width::U32)? as u32;
     let count = uint(&body[4..5], Width::U8)? as usize;
-    if !(1..=64).contains(&count) || body.len() != 16 + 2 * count {
+    // KR emits a 16-byte header-only report when a scripted wave has no
+    // remaining target cells. It is a valid no-op, not a malformed packet.
+    if count > 64 || body.len() != 16 + 2 * count {
         return Err(err());
     }
     let y = uint(&body[5..7], Width::U16)? as u16;
@@ -1837,6 +1884,26 @@ mod tests {
         assert_eq!(parsed_7.power, 2);
         assert_eq!(parsed_7.cells.len(), 7);
         assert!(sprinkler148(&pang_early[..17]).is_err());
+
+        assert_eq!(sprinkler148_error_reason(&[0; 15]), "short_header");
+        let mut zero_count = vec![0; 16];
+        zero_count[4] = 0x5a;
+        zero_count[9] = 0x5b;
+        assert_eq!(sprinkler148_error_reason(&zero_count), "valid");
+        let mut too_many = vec![0; 16];
+        too_many[4] = 65 ^ 0x5a;
+        assert_eq!(sprinkler148_error_reason(&too_many), "count_over_64");
+        let mut wrong_len = vec![0; 16];
+        wrong_len[4] = 2 ^ 0x5a;
+        assert_eq!(sprinkler148_error_reason(&wrong_len), "length_mismatch");
+        let mut bad_power = vec![0; 18];
+        bad_power[4] = 1 ^ 0x5a;
+        assert_eq!(sprinkler148_error_reason(&bad_power), "power_out_of_range");
+        let mut bad_cell = vec![0; 18];
+        bad_cell[4] = 1 ^ 0x5a;
+        bad_cell[9] = 1 ^ 0x5a;
+        bad_cell[16] = 13 ^ 0x5a;
+        assert_eq!(sprinkler148_error_reason(&bad_cell), "cell_out_of_grid");
 
         // Exact 39B body decoded from p108 followup S->C 159 capture (frame seq 115, owner 25, id 901).
         let expected_159 = [

@@ -851,6 +851,7 @@ pub struct Observation {
     pub(crate) selected_map_is_random: bool,
     pub(crate) soft_guard_ignored: Option<(&'static str, u32, usize, Option<u16>)>,
     pub(crate) soft_guard_hex: Option<String>,
+    pub(crate) soft_guard_detail: Option<String>,
 }
 pub struct Session {
     shared: Shared,

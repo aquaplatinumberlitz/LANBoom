@@ -4,6 +4,13 @@ fn hex_preview(body: &[u8]) -> String {
     body.iter().take(32).map(|b| format!("{b:02x}")).collect()
 }
 
+fn hex_preview_limit(body: &[u8], limit: usize) -> String {
+    body.iter()
+        .take(limit)
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
 impl Session {
     pub(super) fn packet_owned(
         &self,
@@ -431,6 +438,7 @@ impl Session {
         let mut f3_monhost = None;
         let mut soft_guard_ignored: Option<(&'static str, u32, usize, Option<u16>)> = None;
         let mut soft_guard_hex: Option<String> = None;
+        let mut soft_guard_detail: Option<String> = None;
         match opcode {
             79 => {
                 // Single-local-player observation after Start121.
@@ -2885,8 +2893,15 @@ impl Session {
                 let report = match wire::sprinkler148(body) {
                     Ok(report) => Some(report),
                     Err(_) if r.rules.c2_c3.utilities => {
-                        soft_guard_ignored = Some(("sprinkler148_shape", opcode, body.len(), None));
-                        soft_guard_hex = Some(hex_preview(body));
+                        let reason = wire::sprinkler148_error_reason(body);
+                        soft_guard_ignored = Some((reason, opcode, body.len(), None));
+                        soft_guard_hex = Some(hex_preview_limit(body, 512));
+                        soft_guard_detail = Some(match wire::sprinkler148_header_fields(body) {
+                            Some((count, power, x, y, damage, state)) => format!(
+                                "count={count} power={power} x={x} y={y} damage={damage} state={state}"
+                            ),
+                            None => "header=unavailable".to_owned(),
+                        });
                         None
                     }
                     Err(error) => return Err(error),
@@ -4158,6 +4173,7 @@ impl Session {
             selected_map_is_random,
             soft_guard_ignored,
             soft_guard_hex,
+            soft_guard_detail,
         })
     }
 }

@@ -817,18 +817,42 @@ fn malformed_sprinkler148_is_soft_guarded_in_full_game_mode() {
     }
     // A stale/partial PangLand report has no valid cell count. It must not
     // disconnect the room while a bubble-heavy round is resolving.
-    let malformed = vec![0u8; 16];
+    let malformed = vec![0u8; 15];
     let obs = host
         .packet(148, &malformed)
         .expect("utilities mode must soft-guard malformed sprinkler148");
-    assert_eq!(
-        obs.soft_guard_ignored.map(|x| x.0),
-        Some("sprinkler148_shape")
-    );
+    assert_eq!(obs.soft_guard_ignored.map(|x| x.0), Some("short_header"));
     assert!(obs.soft_guard_hex.is_some());
 
     shared.lock().unwrap().rules.c2_c3.utilities = false;
     assert!(host.packet(148, &malformed).is_err());
+}
+
+#[test]
+fn empty_sprinkler148_header_is_a_valid_noop() {
+    let (shared, host, _guest) = full_game_two_player_room();
+    {
+        let mut rt = shared.lock().unwrap();
+        rt.rules.allow_f1e_dynamic_scripts = true;
+        rt.rules.c2_c3.utilities = true;
+        let gkey = rt.model.members[&2].key;
+        let hkey = rt.model.members[&1].key;
+        rt.model.choose(gkey, None, Some(1)).unwrap();
+        rt.model.ready(gkey).unwrap();
+        let round = rt.model.begin(hkey).unwrap();
+        rt.model.ack(hkey, round).unwrap();
+        assert!(rt.model.ack(gkey, round).unwrap());
+    }
+    let mut empty = vec![
+        0x69, 0x35, 0xac, 0x6a, 0x5b, 0xa5, 0xdb, 0xa4, 0x75, 0x5b, 0x96, 0xca, 0x53, 0x94, 0xa5,
+        0x6a,
+    ];
+    empty[4] = 0x5a; // encoded count = 0
+    let obs = host
+        .packet(148, &empty)
+        .expect("header-only sprinkler report must be accepted as no-op");
+    assert_eq!(obs.soft_guard_ignored, None);
+    assert_eq!(obs.soft_guard_hex, None);
 }
 
 #[test]
