@@ -2437,7 +2437,7 @@ fn bot_death_drops_roll_60_percent_skip_lucci_blocked_cells_and_monster_mode() {
     assert!(dyn_bot.plan_death_drops().is_empty());
 
     let stream = super::peer::encode_death19_stream(&[
-        (2, 3, 13, 0),
+        (7, 7, 43, 2),
         (2, 4, 1_000, 1),
         (2, 5, 5_001, 2),
         (2, 6, 999, 1),
@@ -2450,8 +2450,29 @@ fn bot_death_drops_roll_60_percent_skip_lucci_blocked_cells_and_monster_mode() {
         u32::MAX
     );
     assert_eq!(stream[10], 2);
-    assert_eq!(u32::from_le_bytes(stream[13..17].try_into().unwrap()), 13);
-    assert_eq!(u32::from_le_bytes(stream[21..25].try_into().unwrap()), 999);
+    // C->S 127/sub19 entry order is (index_u32, kind_u16, row, col).
+    assert_eq!(u32::from_le_bytes(stream[11..15].try_into().unwrap()), 43);
+    assert_eq!(u16::from_le_bytes(stream[15..17].try_into().unwrap()), 2);
+    assert_eq!((stream[17], stream[18]), (7, 7));
+    assert_eq!(u32::from_le_bytes(stream[19..23].try_into().unwrap()), 999);
+    assert_eq!(u16::from_le_bytes(stream[23..25].try_into().unwrap()), 1);
+    assert_eq!((stream[25], stream[26]), (2, 6));
+
+    // Round-trip through the real server `report127` -> `decode_death_drops_170` path
+    // to prove the S->C 170/sub19 rotated order matches `(row, col, index, kind)`.
+    let mut body = fields(&[
+        (19, U8),
+        (1, U8),
+        (100, U16),
+        (100, U16),
+        (1, U32),
+        (0, U32),
+        (stream.len() as u64, U32),
+    ]);
+    body.extend(kr_wire::kr00967::encode_bytes(&stream).unwrap());
+    let report = kr_wire::kr00967::report127(&body).unwrap();
+    let drops = crate::pickups::Round::decode_death_drops_170(&report.forward.unwrap());
+    assert_eq!(drops, vec![(7, 7, 43, 2), (2, 6, 999, 1)]);
 }
 
 #[test]

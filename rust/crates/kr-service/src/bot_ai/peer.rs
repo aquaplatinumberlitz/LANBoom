@@ -1263,11 +1263,13 @@ async fn dispatch_brain_actions(
     Ok(())
 }
 
-/// Encode the KR 00967 `127/sub19` death transient stream:
-/// `[24, stream_len_u32, 0, killer_slot_u32, count_u8, count*(row, col, index_u32, kind_u16)]`.
+/// Encode the KR 00967 `C->S 127/sub19` death transient stream:
+/// `[24, stream_len_u32, 0, killer_slot_u32, count_u8, count*(index_u32, kind_u16, row, col)]`.
+/// - `kr-wire`'s `death_peer_tail` rotates each 8-byte entry into `S->C 170/sub19`
+///   order `(row, col, index_u32, kind_u16)` for `CA.exe` `0x1403e90`.
 /// - Uses `u32::MAX` (`NO_KILLER`) so `CA.exe` `0x00e8696c` does not credit slot 0.
-/// - Drops any `index >= MAX_CLIENT_ITEM_INDEX` (`1000`) because `CA.exe` `0x01190470`
-///   (`item_mgr::set_pos`) writes `[esi + index * 0x14 + 0x38]` without bounds checks.
+/// - Drops any `index >= MAX_CLIENT_ITEM_INDEX` (`1000`) because `CA.exe` `0x011902b0`
+///   and `0x01190470` write `[esi + index * 0x14 + ...]` without bounds checks.
 pub(crate) fn encode_death19_stream(drops: &[(u8, u8, u32, u16)]) -> Vec<u8> {
     let valid: Vec<(u8, u8, u32, u16)> = drops
         .iter()
@@ -1283,10 +1285,10 @@ pub(crate) fn encode_death19_stream(drops: &[(u8, u8, u32, u16)]) -> Vec<u8> {
     transient.extend_from_slice(&u32::MAX.to_le_bytes());
     transient.push(valid.len() as u8);
     for (row, col, index, kind) in valid {
-        transient.push(row);
-        transient.push(col);
         transient.extend_from_slice(&index.to_le_bytes());
         transient.extend_from_slice(&kind.to_le_bytes());
+        transient.push(row);
+        transient.push(col);
     }
     transient
 }

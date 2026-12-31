@@ -1101,6 +1101,9 @@ pub fn departure170(slot: u8) -> io::Result<Vec<u8>> {
 const DEATH_HEADER: usize = 5;
 const DEATH_ENTRY: usize = 8;
 const DEATH_MAX: usize = DEATH_HEADER + u8::MAX as usize * DEATH_ENTRY;
+/// KR 00967 `CA.exe` item-table capacity (`0x3e8 = 1000`); `0x011902b0` and
+/// `0x01190470` write `[esi + index * 0x14 + ...]` without bounds checks.
+const MAX_CLIENT_ITEM_INDEX: u32 = 1_000;
 
 fn death_entries_match(inner: &[u8]) -> bool {
     inner
@@ -1149,13 +1152,25 @@ fn death_peer_tail(raw: &[u8], encoded: &[u8]) -> io::Result<(Vec<u8>, Option<u8
     }
 
     // The client writes index/kind/row/column in 127, but the 170 consumer
-    // (1403E90) reads row/column/index/kind. Preserve the header and values.
-    let mut stream = Vec::with_capacity(inner.len() + 6);
+    // (1403E90) reads row/column/index/kind. Preserve the header and values,
+    // and strip any index >= MAX_CLIENT_ITEM_INDEX before relaying to CA.exe.
+    let valid: Vec<_> = inner[DEATH_HEADER..]
+        .as_chunks::<DEATH_ENTRY>()
+        .0
+        .iter()
+        .copied()
+        .filter(|entry| {
+            u32::from_le_bytes([entry[0], entry[1], entry[2], entry[3]]) < MAX_CLIENT_ITEM_INDEX
+        })
+        .collect();
+    let inner_len = DEATH_HEADER + valid.len() * DEATH_ENTRY;
+    let mut stream = Vec::with_capacity(inner_len + 6);
     stream.push(24);
-    stream.extend_from_slice(&((inner.len() + 1) as u32).to_le_bytes());
+    stream.extend_from_slice(&((inner_len + 1) as u32).to_le_bytes());
     stream.push(0);
-    stream.extend_from_slice(&inner[..DEATH_HEADER]);
-    for entry in inner[DEATH_HEADER..].as_chunks::<DEATH_ENTRY>().0 {
+    stream.extend_from_slice(&inner[..4]);
+    stream.push(valid.len() as u8);
+    for entry in valid {
         stream.extend_from_slice(&entry[6..]);
         stream.extend_from_slice(&entry[..6]);
     }
@@ -1549,6 +1564,28 @@ mod tests {
                 (contact <= 7).then_some(contact as u8)
             );
         }
+        // Out-of-range drop indices (>= 1000) must be stripped before S->C 170/sub19
+        // because CA.exe 0x011902b0 / 0x01190470 do not bounds-check index.
+        let mut raw = vec![24, (1 + 5 + 3 * 8) as u8, 0, 0, 0, 0];
+        raw.extend(u32::MAX.to_le_bytes());
+        raw.push(3);
+        for (idx, kind, row, col) in [
+            (43u32, 2u16, 7u8, 7u8),
+            (2_819_847, 0, 2, 0),
+            (1_000, 1, 3, 4),
+        ] {
+            raw.extend(idx.to_le_bytes());
+            raw.extend(kind.to_le_bytes());
+            raw.push(row);
+            raw.push(col);
+        }
+        let (tail, slot) = death_peer_tail(&raw, &[]).unwrap();
+        assert_eq!(slot, None);
+        let stream = crate::kr00967::decode_bytes(&tail[4..]).unwrap();
+        assert_eq!(stream[0], 24);
+        assert_eq!(u32::from_le_bytes(stream[1..5].try_into().unwrap()), 14);
+        assert_eq!(stream[10], 1);
+        assert_eq!(&stream[11..], &[7, 7, 43, 0, 0, 0, 2, 0],);
     }
 
     // p97b Cookie07, docs/evidence/item-families/f1d-vehicles-wine.json.
