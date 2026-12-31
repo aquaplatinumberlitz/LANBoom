@@ -2877,8 +2877,23 @@ impl Session {
                     return Err(err("f1e dynamic scripts disabled"));
                 }
                 let member = r.member(self.identity, self.connection)?;
-                let report = wire::sprinkler148(body)?;
-                if matches!(next.phase, Phase::Ending { .. }) {
+                // CA.exe can emit a stale/partial PangLand sprinkler report while
+                // the round is already resolving (notably when every actor is in
+                // a water bubble). In full-game utility mode this observation
+                // must not tear down the room stream; preserve strict behavior
+                // when the compatibility soft guards are disabled.
+                let report = match wire::sprinkler148(body) {
+                    Ok(report) => Some(report),
+                    Err(_) if r.rules.c2_c3.utilities => {
+                        soft_guard_ignored = Some(("sprinkler148_shape", opcode, body.len(), None));
+                        soft_guard_hex = Some(hex_preview(body));
+                        None
+                    }
+                    Err(error) => return Err(error),
+                };
+                if report.is_none() {
+                    // Soft-guarded malformed/stale report; leave room state untouched.
+                } else if matches!(next.phase, Phase::Ending { .. }) {
                     next.observe_closed(member.key)?;
                     dropped_after_abort = true;
                 } else if next.phase == Phase::Idle {
@@ -2886,8 +2901,10 @@ impl Session {
                     dropped_after_abort = true;
                 } else if let Phase::Armed { round } = next.phase
                     && next.host == Some(member.key.identity)
+                    && let Some(report) = report.as_ref()
                     && next.script_events.saturating_add(report.cells.len()) <= 2048
                 {
+                    let report = report.clone();
                     let mut spawns = Vec::with_capacity(report.cells.len());
                     let mut blasts = Vec::with_capacity(report.cells.len());
                     let mut script_ids = Vec::with_capacity(report.cells.len());
