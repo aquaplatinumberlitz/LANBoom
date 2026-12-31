@@ -86,7 +86,11 @@ pub(crate) fn open_web_shop(config: &Config, token: &str) -> io::Result<()> {
     open_browser_url(&url)
 }
 
-pub(crate) fn run(config: Config, action: Action) -> io::Result<()> {
+pub(crate) fn run(
+    config: Config,
+    action: Action,
+    support_context: crate::diag::SupportContext,
+) -> io::Result<()> {
     match action {
         Action::Release => open_browser_url(
             config
@@ -96,10 +100,23 @@ pub(crate) fn run(config: Config, action: Action) -> io::Result<()> {
         Action::Game => open_directory(&config.installation),
         Action::Logs => {
             let prefix = config.package_prefix().unwrap_or("unknown");
-            let path = crate::diag::write_support_summary(
+            let mut ctx = support_context;
+            if ctx.wine_version.is_none()
+                && let Some(wine) = config.wine.as_deref()
+            {
+                ctx.wine_version = Command::new(wine)
+                    .arg("--version")
+                    .output()
+                    .ok()
+                    .filter(|o| o.status.success())
+                    .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+                    .filter(|s| !s.is_empty());
+            }
+            let path = crate::diag::write_support_summary_with_context(
                 &config.state,
                 env!("CARGO_PKG_VERSION"),
                 prefix,
+                &ctx,
             )?;
             open_directory(path.parent().expect("support summary directory"))
         }

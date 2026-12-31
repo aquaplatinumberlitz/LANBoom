@@ -89,7 +89,7 @@ pub(crate) struct Config {
     pub installation: PathBuf,
     pub state: PathBuf,
     #[serde(default)]
-    wine: Option<PathBuf>,
+    pub wine: Option<PathBuf>,
     #[serde(skip)]
     launch_options: LaunchOptions,
     #[serde(default)]
@@ -289,10 +289,13 @@ pub(crate) struct OwnedSession {
     #[cfg(windows)]
     ime_guard: Option<crate::windows_game::ImeGuard>,
     run: PathBuf,
+    state: PathBuf,
+    started_at: SystemTime,
     stopping: bool,
     exit: Option<(&'static str, Option<i32>)>,
     heartbeat_stop: Option<std::sync::mpsc::Sender<()>>,
     heartbeat_thread: Option<thread::JoinHandle<()>>,
+    stderr_thread: Option<thread::JoinHandle<()>>,
     game_ended_at: Option<Instant>,
     companion_ended_at: Option<Instant>,
 }
@@ -396,6 +399,9 @@ impl Drop for OwnedSession {
         if let Some(game) = self.game.as_mut() {
             let _ = game.wait();
         }
+        if let Some(handle) = self.stderr_thread.take() {
+            let _ = handle.join();
+        }
         if let Some((wine, prefix)) = self.wine_runtime.take() {
             stop_wine(&wine, &prefix);
         }
@@ -405,12 +411,30 @@ impl Drop for OwnedSession {
         }
         #[cfg(windows)]
         drop(self.job.take());
+        let (first, exit_code) = self.exit.unwrap_or(("launcher_stop", None));
+        let fields = crate::diag::format_exit_fields(first, exit_code);
+        let crash_info = if exit_code.is_some_and(|c| c != 0) && !self.stopping {
+            let log_dir = self.state.join("prelogin-logs");
+            let fresh_crash = fs::symlink_metadata(log_dir.join(crate::diag::CRASH_LOG_FILE))
+                .ok()
+                .and_then(|m| m.modified().ok())
+                .is_some_and(|t| t >= self.started_at);
+            let dmp_bytes = fs::symlink_metadata(log_dir.join(crate::diag::CRASH_DMP_FILE))
+                .ok()
+                .filter(|m| m.is_file())
+                .map(|m| m.len())
+                .unwrap_or(0);
+            format!(" fresh_crash_txt={fresh_crash} crash_dmp_bytes={dmp_bytes}")
+        } else {
+            String::new()
+        };
+        crate::diag::record(&self.state, "game_end", &format!("{fields}{crash_info}"));
         let log = self.run.join(LOG_NAME);
         if let Ok(mut file) = fs::OpenOptions::new().append(true).open(&log) {
-            let (first, exit_code) = self.exit.unwrap_or(("launcher_stop", None));
             let _ = writeln!(
                 file,
-                "event=launcher_end first={first} exit_code={exit_code:?}"
+                "at_utc={} event=launcher_end {fields}{crash_info}",
+                crate::diag::utc_stamp()
             );
             drop(file);
             let _ = retain_log(&log, self.run.parent().expect("run parent"));
@@ -476,8 +500,9 @@ fn apply_wine_env(command: &mut Command, prefix: &Path, options: LaunchOptions) 
             "-GL_ARB_buffer_storage -GL_EXT_buffer_storage -GL_ARB_map_buffer_range",
         );
     }
-    if options.display_compat && std::env::var_os("WINEDEBUG").is_none() {
-        command.env("WINEDEBUG", "-all");
+    if std::env::var_os("WINEDEBUG").is_none() {
+        // Capture fatal SEH/D3D/module/ntdll errors without verbose trace spam.
+        command.env("WINEDEBUG", "err+seh,err+d3d,err+module,err+ntdll");
     }
     if options.ime_guard
         && std::env::var_os("KR_PLAYER_KEEP_HOST_IME").is_none_or(|keep| keep != "1")
@@ -656,10 +681,13 @@ fn start_inner(
             #[cfg(windows)]
             ime_guard: None,
             run: run.clone(),
+            state: config.state.clone(),
+            started_at: SystemTime::now(),
             stopping: false,
             exit: None,
             heartbeat_stop: None,
             heartbeat_thread: None,
+            stderr_thread: None,
             game_ended_at: None,
             companion_ended_at: None,
         })
@@ -769,11 +797,37 @@ fn start_inner(
             game.env("LANBOOM_OPEN_REGISTER_FILE", &register_trigger);
         }
     }
+    if let Ok(log_dir) = crate::diag::log_dir_path(&config.state) {
+        let crash_txt = log_dir.join(crate::diag::CRASH_LOG_FILE);
+        let crash_dmp = log_dir.join(crate::diag::CRASH_DMP_FILE);
+        if wine_runtime.is_some() {
+            game.env(
+                "LANBOOM_CRASH_LOG",
+                format!("Z:{}", crash_txt.display().to_string().replace('/', "\\")),
+            );
+            game.env(
+                "LANBOOM_CRASH_DMP",
+                format!("Z:{}", crash_dmp.display().to_string().replace('/', "\\")),
+            );
+        } else {
+            game.env("LANBOOM_CRASH_LOG", &crash_txt);
+            game.env("LANBOOM_CRASH_DMP", &crash_dmp);
+        }
+    }
+    let wine_stderr_path = if wine_runtime.is_some() {
+        crate::diag::rotate_wine_log(&config.state).ok()
+    } else {
+        None
+    };
     game.arg("multiserveridx:0")
         .current_dir(&directory)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null());
+        .stderr(if wine_stderr_path.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        });
     #[cfg(windows)]
     let child = owned
         .job
@@ -796,7 +850,11 @@ fn start_inner(
             &format!("lang={} friends={}", language.id(), friends.is_some()),
         );
     }
-    let child = child.map_err(|_| StartError::Launch)?;
+    let mut child = child.map_err(|_| StartError::Launch)?;
+    if let Some(path) = wine_stderr_path {
+        owned.stderr_thread =
+            crate::diag::spawn_bounded_stderr_writer(&mut child, path, crate::diag::WINE_LOG_LIMIT);
+    }
     #[cfg(windows)]
     if config.launch_options.ime_guard && wine_runtime.is_none() {
         match crate::windows_game::ImeGuard::start(&child) {
@@ -902,6 +960,10 @@ mod tests {
         assert_eq!(
             values.get("MESA_EXTENSION_OVERRIDE"),
             Some(&"-GL_ARB_buffer_storage -GL_EXT_buffer_storage -GL_ARB_map_buffer_range")
+        );
+        assert_eq!(
+            values.get("WINEDEBUG"),
+            Some(&"err+seh,err+d3d,err+module,err+ntdll")
         );
 
         let mut command = Command::new("wine");
@@ -1032,11 +1094,14 @@ mod tests {
                 companion: Command::new("false").spawn().unwrap(),
                 game: Some(game),
                 wine_runtime: None,
+                state: run.clone(),
                 run,
+                started_at: SystemTime::now(),
                 stopping: false,
                 exit: None,
                 heartbeat_stop: None,
                 heartbeat_thread: None,
+                stderr_thread: None,
                 game_ended_at: None,
                 companion_ended_at: None,
             };

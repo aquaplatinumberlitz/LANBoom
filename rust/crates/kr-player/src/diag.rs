@@ -14,8 +14,139 @@ const MAX_DETAIL: usize = 400;
 const SUMMARY_FILE: &str = "support-summary.txt";
 const PRELOGIN_LOG: &str = kr_tunnel::prelogin::trace::LOG_NAME;
 pub(crate) const PRELOGIN_SLOTS: usize = 4;
+pub(crate) const CRASH_LOG_FILE: &str = "crash.txt";
+pub(crate) const CRASH_DMP_FILE: &str = "crash.dmp";
+pub(crate) const WINE_LOG_FILE: &str = "wine-game.log";
+const WINE_OLD_LOG_FILE: &str = "wine-game.old.log";
+pub(crate) const WINE_LOG_LIMIT: u64 = 512 * 1024;
 const SUMMARY_LINES: usize = 100;
 const TAIL_BYTES: u64 = 256 * 1024;
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct SupportContext {
+    pub language: Option<String>,
+    pub display_mode: Option<String>,
+    pub display_compat: Option<bool>,
+    pub ime_guard: Option<bool>,
+    pub mode: Option<String>,
+    pub wine_version: Option<String>,
+    pub calog_path: Option<PathBuf>,
+}
+
+/// Ensure `<state>/prelogin-logs` exists and is a regular non-symlink directory.
+pub(crate) fn log_dir_path(state: &Path) -> io::Result<PathBuf> {
+    log_directory(state)
+}
+
+/// Rotate `<state>/prelogin-logs/wine-game.log` -> `wine-game.old.log` before a new run.
+pub(crate) fn rotate_wine_log(state: &Path) -> io::Result<PathBuf> {
+    let dir = log_directory(state)?;
+    let path = dir.join(WINE_LOG_FILE);
+    let old = dir.join(WINE_OLD_LOG_FILE);
+    if fs::symlink_metadata(&old).is_ok_and(|m| !m.is_file() || reparse(&m)) {
+        return Err(io::Error::other("invalid wine old log path"));
+    }
+    if fs::symlink_metadata(&path).is_ok_and(|m| !m.is_file() || reparse(&m)) {
+        return Err(io::Error::other("invalid wine log path"));
+    }
+    if path.exists() {
+        let _ = fs::remove_file(&old);
+        let _ = fs::rename(&path, &old);
+    }
+    Ok(path)
+}
+
+/// Drain a child process's piped `stderr` on a background thread into `path`,
+/// capping written bytes at `limit` so the child never blocks and logs never grow unbounded.
+pub(crate) fn spawn_bounded_stderr_writer(
+    child: &mut std::process::Child,
+    path: PathBuf,
+    limit: u64,
+) -> Option<std::thread::JoinHandle<()>> {
+    let mut stderr = child.stderr.take()?;
+    Some(std::thread::spawn(move || {
+        let mut file = OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(true)
+            .open(&path)
+            .ok();
+        let mut buf = [0u8; 4096];
+        let mut written = 0u64;
+        let mut truncated = false;
+        loop {
+            match stderr.read(&mut buf) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => {
+                    let Some(out) = file.as_mut() else {
+                        continue;
+                    };
+                    if written >= limit {
+                        if !truncated {
+                            let _ = out.write_all(b"\n[truncated at limit]\n");
+                            truncated = true;
+                        }
+                        continue;
+                    }
+                    let allow = (limit - written).min(n as u64) as usize;
+                    if out.write_all(&buf[..allow]).is_ok() {
+                        written += allow as u64;
+                    }
+                    if allow < n && !truncated {
+                        let _ = out.write_all(b"\n[truncated at limit]\n");
+                        truncated = true;
+                    }
+                }
+            }
+        }
+    }))
+}
+
+/// Return a human-readable NTSTATUS label for common fatal exit codes (both full 32-bit
+/// Windows NTSTATUS and Wine's 8-bit low-byte POSIX wait status).
+pub(crate) fn ntstatus_label(exit_code: i32) -> Option<&'static str> {
+    let raw = exit_code as u32;
+    match raw {
+        0xC000_0005 => Some("STATUS_ACCESS_VIOLATION"),
+        0xC000_001D => Some("STATUS_ILLEGAL_INSTRUCTION"),
+        0xC000_0029 => Some("STATUS_INVALID_UNWIND_TARGET"),
+        0x8000_0029 => Some("STATUS_UNWIND_CONSOLIDATE"),
+        0xC000_0094 => Some("STATUS_INTEGER_DIVIDE_BY_ZERO"),
+        0xC000_0096 => Some("STATUS_PRIVILEGED_INSTRUCTION"),
+        0xC000_00FD => Some("STATUS_STACK_OVERFLOW"),
+        0xC000_013A => Some("STATUS_CONTROL_C_EXIT"),
+        0xC000_0374 => Some("STATUS_HEAP_CORRUPTION"),
+        0xC000_0409 => Some("STATUS_STACK_BUFFER_OVERRUN"),
+        0x4000_0015 => Some("STATUS_FATAL_APP_EXIT"),
+        // On Unix/Wine, waitpid() keeps only the low 8 bits of NTSTATUS.
+        #[cfg(unix)]
+        5 => Some("wine_low_byte(0x05: ACCESS_VIOLATION?)"),
+        #[cfg(unix)]
+        29 => Some("wine_low_byte(0x1D: ILLEGAL_INSTRUCTION?)"),
+        #[cfg(unix)]
+        41 => Some("wine_low_byte(0x29: INVALID_UNWIND_TARGET/UNWIND_CONSOLIDATE?)"),
+        #[cfg(unix)]
+        148 => Some("wine_low_byte(0x94: INTEGER_DIVIDE_BY_ZERO?)"),
+        #[cfg(unix)]
+        253 => Some("wine_low_byte(0xFD: STACK_OVERFLOW?)"),
+        _ => None,
+    }
+}
+
+/// Format an exit status line with decimal code, hex DWORD, and NTSTATUS hint.
+pub(crate) fn format_exit_fields(first: &str, exit_code: Option<i32>) -> String {
+    match exit_code {
+        Some(code) => {
+            let hex = code as u32;
+            if let Some(name) = ntstatus_label(code) {
+                format!("first={first} exit_code={code} exit_hex=0x{hex:08X} ntstatus={name}")
+            } else {
+                format!("first={first} exit_code={code} exit_hex=0x{hex:08X}")
+            }
+        }
+        None => format!("first={first} exit_code=None"),
+    }
+}
 
 /// Append one privacy-safe diagnostic line to `<state>/prelogin-logs/launcher.log`.
 pub(crate) fn record(state: &Path, event: &str, detail: &str) {
@@ -107,10 +238,20 @@ fn log_tail(path: &Path) -> Option<Vec<String>> {
 /// Write a shareable summary with up to 100 lines per log. Completed
 /// prelogin sessions are retained in numbered slots; use the newest slot
 /// when no plain prelogin.log is present.
+#[cfg(test)]
 pub(crate) fn write_support_summary(
     state: &Path,
     app_version: &str,
     pkg_prefix: &str,
+) -> io::Result<PathBuf> {
+    write_support_summary_with_context(state, app_version, pkg_prefix, &SupportContext::default())
+}
+
+pub(crate) fn write_support_summary_with_context(
+    state: &Path,
+    app_version: &str,
+    pkg_prefix: &str,
+    ctx: &SupportContext,
 ) -> io::Result<PathBuf> {
     let dir = log_directory(state)?;
     let launcher = log_tail(&dir.join(LOG_FILE));
@@ -121,6 +262,10 @@ pub(crate) fn write_support_summary(
             .max()
             .and_then(|(_, path)| log_tail(&path))
     });
+    let crash = log_tail(&dir.join(CRASH_LOG_FILE));
+    let wine = log_tail(&dir.join(WINE_LOG_FILE));
+    let calog = ctx.calog_path.as_deref().and_then(log_tail);
+    let dmp_size = regular_file(&dir.join(CRASH_DMP_FILE)).map(|m| m.len());
     let path = dir.join(SUMMARY_FILE);
     let nonce = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -137,7 +282,38 @@ pub(crate) fn write_support_summary(
             std::env::consts::OS,
             std::env::consts::ARCH
         )?;
-        for (name, lines) in [(LOG_FILE, launcher), (PRELOGIN_LOG, prelogin)] {
+        writeln!(output, "Generated: {}", utc_stamp())?;
+        if let Some(lang) = ctx.language.as_deref() {
+            writeln!(output, "Language: {}", sanitize(lang))?;
+        }
+        if let Some(mode) = ctx.mode.as_deref() {
+            writeln!(output, "Mode: {}", sanitize(mode))?;
+        }
+        if let Some(display) = ctx.display_mode.as_deref() {
+            writeln!(output, "Display: {}", sanitize(display))?;
+        }
+        if let Some(compat) = ctx.display_compat {
+            writeln!(output, "DisplayCompat: {compat}")?;
+        }
+        if let Some(ime) = ctx.ime_guard {
+            writeln!(output, "ImeGuard: {ime}")?;
+        }
+        if let Some(wine_ver) = ctx.wine_version.as_deref() {
+            writeln!(output, "Wine: {}", sanitize(wine_ver))?;
+        }
+        if let Some(bytes) = dmp_size {
+            writeln!(output, "MiniDump: {CRASH_DMP_FILE} ({bytes} bytes)")?;
+        }
+        for (name, lines) in [
+            (LOG_FILE, launcher),
+            (PRELOGIN_LOG, prelogin),
+            (CRASH_LOG_FILE, crash),
+            (WINE_LOG_FILE, wine),
+            ("CALog.log", calog),
+        ] {
+            if matches!(name, CRASH_LOG_FILE | WINE_LOG_FILE | "CALog.log") && lines.is_none() {
+                continue;
+            }
             writeln!(output, "\n[{name}]")?;
             for line in lines.into_iter().flatten() {
                 writeln!(output, "{line}")?;
@@ -298,7 +474,7 @@ fn sanitize(detail: &str) -> String {
     cleaned
 }
 
-fn utc_stamp() -> String {
+pub(crate) fn utc_stamp() -> String {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -459,6 +635,84 @@ mod tests {
         let old = fs::read_to_string(dir.join(OLD_FILE)).unwrap();
         assert!(current.contains("third: beta"));
         assert!(old.contains("second:"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn formats_exit_codes_and_includes_crash_wine_and_calog_sections() {
+        let av = format_exit_fields("game", Some(0xC000_0005u32 as i32));
+        assert!(av.contains("exit_hex=0xC0000005"));
+        assert!(av.contains("STATUS_ACCESS_VIOLATION"));
+        let unwind = format_exit_fields("game", Some(0xC000_0029u32 as i32));
+        assert!(unwind.contains("STATUS_INVALID_UNWIND_TARGET"));
+        #[cfg(unix)]
+        assert!(format_exit_fields("game", Some(41)).contains("0x29"));
+
+        let root = std::env::temp_dir().join(format!(
+            "kr-player-crash-sum-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let dir = root.join(LOG_DIR);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join(CRASH_LOG_FILE), "exception_code=0xC0000005\n").unwrap();
+        fs::write(dir.join(CRASH_DMP_FILE), [0u8; 64]).unwrap();
+        fs::write(dir.join(WINE_LOG_FILE), "0040:err:seh:test /home/alice/x\n").unwrap();
+        let calog = root.join("CALog.log");
+        fs::write(&calog, "[enGameClientPacket] packet type 202\n").unwrap();
+        let ctx = SupportContext {
+            language: Some("vi".into()),
+            display_mode: Some("auto".into()),
+            display_compat: Some(true),
+            ime_guard: Some(true),
+            mode: Some("servers".into()),
+            wine_version: Some("wine-10.20".into()),
+            calog_path: Some(calog),
+        };
+        let path = write_support_summary_with_context(&root, "0.1.0", "abcdef01", &ctx).unwrap();
+        let s = fs::read_to_string(&path).unwrap();
+        assert!(s.contains("Language: vi"));
+        assert!(s.contains("Wine: wine-10.20"));
+        assert!(s.contains("MiniDump: crash.dmp (64 bytes)"));
+        assert!(s.contains("[crash.txt]\nexception_code=0xC0000005"));
+        assert!(s.contains("[wine-game.log]\n0040:err:seh:test /home/<redacted>/x"));
+        assert!(s.contains("[CALog.log]\n[enGameClientPacket] packet type 202"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn bounded_stderr_writer_caps_output_and_rotates() {
+        let root = std::env::temp_dir().join(format!(
+            "kr-player-stderr-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        let first = rotate_wine_log(&root).unwrap();
+        fs::write(&first, "previous-run").unwrap();
+        let second = rotate_wine_log(&root).unwrap();
+        assert_eq!(first, second);
+        assert_eq!(
+            fs::read_to_string(root.join(LOG_DIR).join(WINE_OLD_LOG_FILE)).unwrap(),
+            "previous-run"
+        );
+        #[cfg(unix)]
+        {
+            let mut child = std::process::Command::new("sh")
+                .args([
+                    "-c",
+                    "i=0; while [ $i -lt 50 ]; do echo 0123456789 >&2; i=$((i+1)); done",
+                ])
+                .stderr(std::process::Stdio::piped())
+                .spawn()
+                .unwrap();
+            let handle = spawn_bounded_stderr_writer(&mut child, second.clone(), 64).unwrap();
+            let _ = child.wait();
+            handle.join().unwrap();
+            let data = fs::read_to_string(&second).unwrap();
+            assert!(data.contains("[truncated at limit]"));
+            assert!(data.len() < 120);
+        }
         fs::remove_dir_all(root).unwrap();
     }
 }

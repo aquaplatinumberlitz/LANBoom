@@ -1513,12 +1513,15 @@ def build_exes(pe, catalogs, scratch, result, approved):
         image, lucci_sha = lucci_tower_patch.apply_bytes(image)
         import f6_bingbing_assets
         image, bingbing_sha = f6_bingbing_assets.apply_bytes(image)
+        import crash_handler_patch
+        image, crash_sha = crash_handler_patch.apply_bytes(image)
         target = result / 'exe' / lang / 'CA.exe'
         target.parent.mkdir(parents=True)
         target.write_bytes(image)
-        results[lang] = dict(sha256=bingbing_sha, l10n_sha256=digest,
+        results[lang] = dict(sha256=crash_sha, l10n_sha256=digest,
                              wait_sha256=wait_sha, lucci_sha256=lucci_sha,
                              bingbing_sha256=bingbing_sha,
+                             crash_sha256=crash_sha,
                              literals=len(literals['strings']),
                              operands=literals['operands_patched'])
     return results

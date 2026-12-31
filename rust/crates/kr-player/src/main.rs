@@ -1535,11 +1535,25 @@ impl Player {
                     self.firewall_busy = true;
                 }
                 if let Some(c) = self.config.clone() {
+                    let support_ctx = diag::SupportContext {
+                        language: Some(self.language.id().to_string()),
+                        display_mode: Some(
+                            self.launch_options.display_mode.env_value().to_string(),
+                        ),
+                        display_compat: Some(self.launch_options.display_compat),
+                        ime_guard: Some(self.launch_options.ime_guard),
+                        mode: Some(match self.mode {
+                            Mode::Servers => "servers".to_string(),
+                            Mode::OfflineFriends => "friends".to_string(),
+                        }),
+                        wine_version: None,
+                        calog_path: Some(c.installation.join(self.language.id()).join("CALog.log")),
+                    };
                     self.modal_notice = None;
                     return Task::perform(
                         async move {
                             tokio::task::spawn_blocking(move || {
-                                desktop::run(c.clone(), action)
+                                desktop::run(c.clone(), action, support_ctx)
                                     .inspect_err(|err| {
                                         diag::record(
                                             &c.state,
