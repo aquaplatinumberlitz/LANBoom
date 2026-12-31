@@ -881,7 +881,7 @@ impl Runtime {
                 .and_then(|b| wire::start121_map(b).ok())
                 .is_some_and(|(_, name)| {
                     let n = name.as_slice();
-                    n.starts_with(b"Mon") || n.starts_with(b"CAhero")
+                    n.starts_with(b"Mon") || n.starts_with(b"Fm_Mon") || n.starts_with(b"CAhero")
                 })
         };
         let theme = theme_gt1.filter(|&g| g != 0x00 && g != 0x0b);

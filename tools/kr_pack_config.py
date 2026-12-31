@@ -100,24 +100,34 @@ _THEME_RANDOM_GROUPS = (
     (0xa3, (b'MiniGameRandom', b'CAPong', b'none', 'MiniGame', 'MiniGame', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
     (0x8a, (b'HiddenRandom', b'Hidden', b'none', 'Tìm điểm', 'Hidden', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
     (0xa6, (b'Fm_BigBattleRandom', b'BigBattle', b'none', 'Kho báu', 'BigBattle', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
-    (0x68, (b'DarkHeroRandom', b'DarkHero', b'boss', 'Siêu anh hùng', 'Dark Hero', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
-    (0x6c, (b'MonGolemRandom', b'MonGolem', b'M_G2_NormalStage', 'Golem / Boss', 'Golem / Boss', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
-    (0x92, (b'MonSnowBearRandom', b'MonBear', b'M_Snow_NormalStage', 'Gấu Tuyết', 'Snow Bear', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0xfe, (b'MonsterRandom', b'Monster', b'npc', 'Bạch Tuộc', 'Octopus', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0xfc, (b'MonPenRandom', b'MonPen', b'M_P_NormalStage', 'Cánh cụt', 'Penguin', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
     (0xf8, (b'MonSealRandom', b'MonSeal', b'M_S_NormalStage', 'Hải cẩu', 'Seal', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
     (0xfb, (b'MonTurtleRandom', b'MonTurtle', b'M_T_NormalStage', 'Đấu Rùa', 'Turtle', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
-    (0xfc, (b'MonPenRandom', b'MonPen', b'M_P_NormalStage', 'Cánh cụt', 'Penguin', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0x6c, (b'MonGolemRandom', b'MonGolem', b'M_G2_NormalStage', 'Golem', 'Golem', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0x92, (b'MonSnowBearRandom', b'MonBear', b'M_Snow_NormalStage', 'Gấu Tuyết', 'Snow Bear', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0xfd, (b'MonRobotRandom', b'MonRobot', b'M_R_NormalStage', 'Robot', 'Robot', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0x98, (b'MonWarsRandom', b'MonWars', b'none', 'Đấu Quái', 'Monster Wars', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0x71, (b'MonS2FireRandom', b'MonS2Fire', b'M_M2_NormalStage', 'Chúa tể lửa', 'Fire Lord', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0x73, (b'MonS2SandRandom', b'MonS2Sand', b'M2_Sand_Normal', 'Vua Cát', 'Sand King', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
+    (0x68, (b'DarkHeroRandom', b'DarkHero', b'boss', 'Siêu anh hùng', 'Dark Hero', b'\x00\x00', b'\x01\x00\x00\x00\x00')),
 )
 
 # Stock KR 00967 `fxdynmapinfo.ssd` uses `gt[0]=0x06` (Monster random group) or
 # `gt[0]=0x1d` (`monsnowbearrandom`) for PvE headers; both are accepted by
 # `cMapTable::BuildMapGroups` (`0x1389850`) without polluting PvP (`gt[0]=0x01`).
 _THEME_HEADER_GT0 = {
-    0x68: 0x06,
-    0x6c: 0x06,
-    0x92: 0x1d,
+    0xfe: 0x06,
+    0xfc: 0x06,
     0xf8: 0x06,
     0xfb: 0x06,
-    0xfc: 0x06,
+    0x6c: 0x06,
+    0x92: 0x1d,
+    0xfd: 0x06,
+    0x98: 0x06,
+    0x71: 0x06,
+    0x73: 0x06,
+    0x68: 0x06,
 }
 
 
@@ -144,11 +154,19 @@ _B2_SPECIAL_MAPS = frozenset((
 # maps not directly listed in fxdynmapinfo.ssd or when running without game_dir.
 _FAMILY_THEME_META = (
     ('MonGolem', (b'MonGolem', b'M_G2_NormalStage', b'\x00\x6c', b'\x01\x00\x00\x00\x00')),
+    ('MonNoviceGolem', (b'MonGolem', b'M_G2_NormalStage', b'\x00\x6c', b'\x01\x00\x00\x00\x00')),
     ('MonPen', (b'MonPen', b'M_P_NormalStage', b'\x00\xfc', b'\x01\x00\x00\x00\x00')),
     ('MonSeal', (b'MonSeal', b'M_S_NormalStage', b'\x00\xf8', b'\x01\x00\x00\x00\x00')),
     ('MonSnowBear', (b'MonBear', b'M_Snow_NormalStage', b'\x00\x92', b'\x02\x00\x00\x00\x00')),
+    ('MonNoviceSnow', (b'MonBear', b'M_Snow_NormalStage', b'\x00\x92', b'\x02\x00\x00\x00\x00')),
     ('MonTurtle', (b'MonTurtle', b'M_T_NormalStage', b'\x00\xfb', b'\x01\x00\x00\x00\x00')),
-    ('MonWars', (b'MonWars', b'M_T_BossStage', b'\x00\x6c', b'\x01\x00\x00\x00\x00')),
+    ('MonNoviceTurtle', (b'MonTurtle', b'M_T_NormalStage', b'\x00\xfb', b'\x01\x00\x00\x00\x00')),
+    ('MonRobot', (b'MonRobot', b'M_R_NormalStage', b'\x00\xfd', b'\x01\x00\x00\x00\x00')),
+    ('MonS2Fire', (b'MonS2Fire', b'M_M2_NormalStage', b'\x00\x71', b'\x01\x00\x00\x00\x00')),
+    ('MonS2Sand', (b'MonS2Sand', b'M2_Sand_Normal', b'\x00\x73', b'\x01\x00\x00\x00\x00')),
+    ('MonWars', (b'MonWars', b'M_T_BossStage', b'\x00\x98', b'\x01\x00\x00\x00\x00')),
+    ('Monster', (b'Monster', b'npc', b'\x00\xfe', b'\x01\x00\x00\x00\x00')),
+    ('MonNoviceTako', (b'Monster', b'npc', b'\x00\xfe', b'\x01\x00\x00\x00\x00')),
     ('CAhero', (b'DarkHero', b'boss', b'\x00\x68', b'\x02\x00\x00\x00\x00')),
     ('Tutorial', (b'Forest', b'Forest', b'\x00\x6b', b'\x01\x00\x00\x00\x00')),
     ('Fm_AIBtlDesert', (b'Desert', b'Desert', b'\x00\x8c', b'\x03\x00\x00\x00\x00')),
@@ -669,7 +687,8 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
             if meta is not None and meta.get('tail'):
                 tail = meta['tail']
             f2 = b'\x01\x01'
-            mid = b'\xff\xff\xff\x00\x00\x00\x0b' if name in _PVE_MONSTER_COOP_MAPS else b'\xff\xff\xff\x00\x00\x00\x00'
+            is_pve = name in _PVE_MONSTER_COOP_MAPS or name.startswith(('Mon', 'Fm_Mon', 'CAhero'))
+            mid = b'\xff\xff\xff\x00\x00\x00\x0b' if is_pve else b'\xff\xff\xff\x00\x00\x00\x00'
             if disp_text:
                 from l10n_949x import encode as encode_label
                 s1 = encode_label(disp_text)
@@ -685,7 +704,7 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
                 # b4 == 0 and [+0x70] == 1 (10 <= mid[4] <= 19), shifting dynamic_index in
                 # [cMapTable + 0x2c]. Strip the +10 Novice-channel bit to keep 1:1 indices.
                 mid = mid[:4] + bytes((mid[4] % 10,)) + mid[5:]
-            if name in _PVE_MONSTER_COOP_MAPS or name.startswith(('Hdn_', 'Hidden')):
+            if is_pve or name.startswith(('Hdn_', 'Hidden')):
                 # Monster Co-op / AI / Tutorial / HiddenCatch stages
                 # must carry f2 = b'\x00\x01' (required_grade = 0 so Lv. 1+ hosts pass
                 # 0xE00580, selectable = 1 for 0xE02C00), mid[4:6] = b'\x00\x00' ([+0x70] = 0
@@ -849,12 +868,19 @@ def configure(config, bundle, cache, out, maps, scope, *, unlock_all=False, allo
                                              for k in ('map', 'start')}
         emit_header(0x00)
         emit_header(0x0b)
+        import re
+        def _natural_key(item):
+            s = item[1]
+            # Put Fm_Mon* / MonNovice* after main numbered stages cleanly inside each folder.
+            prefix = 2 if s.startswith('Fm_') else (1 if 'Novice' in s else 0)
+            parts = [int(p) if p.isdigit() else p for p in re.split(r'(\d+)', s.lower())]
+            return (prefix, parts)
         for gt1, _spec in _THEME_RANDOM_GROUPS[2:]:
             bucket = grouped.get(gt1)
             if not bucket:
                 continue
             emit_header(gt1)
-            for item in sorted(bucket, key=lambda it: it[1].lower()):
+            for item in sorted(bucket, key=_natural_key):
                 emit_concrete(item)
         for item in ungrouped:
             emit_concrete(item)

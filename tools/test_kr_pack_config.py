@@ -889,14 +889,19 @@ class ConfigureTests(unittest.TestCase):
 
     def test_monster_boss_maps_have_table238_group_headers(self):
         from kr_pack_config import _THEME_HEADER_GT0, _THEME_RANDOM_GROUPS, _infer_family_meta
-        hdr_ids = {gt1 for gt1, _ in _THEME_RANDOM_GROUPS}
+        hdr_ids = [gt1 for gt1, _ in _THEME_RANDOM_GROUPS]
+        expected_order = [0xfe, 0xfc, 0xf8, 0xfb, 0x6c, 0x92, 0xfd, 0x98, 0x71, 0x73, 0x68]
+        positions = [hdr_ids.index(g) for g in expected_order]
+        self.assertEqual(positions, sorted(positions), 'Monster headers out of canonical KR order')
         ssd = Path(__file__).resolve().parents[1] / 'server' / 'map-names' / 'fxdynmapinfo.vi.ssd'
         pve_maps = (
-            'CAhero01', 'MonGolem01', 'MonPen01', 'MonSeal01',
-            'MonSnowBear07', 'MonTurtle01', 'MonWarsBBR',
+            'Monster01', 'MonNoviceTako01',
+            'MonPen01', 'MonPen02', 'MonPen10', 'MonPen99',
+            'MonSeal01', 'MonTurtle01', 'MonGolem01', 'MonSnowBear07',
+            'MonRobot01', 'MonWarsBBR', 'CAhero01',
         )
         # Need >= 32 maps to trigger full theme header interleaving in Table238.
-        maps = list(pve_maps) + [f'Village{i:02d}' for i in range(1, 27)]
+        maps = list(pve_maps) + [f'Village{i:02d}' for i in range(1, 21)]
         for i, name in enumerate(maps):
             self.write_map(name, code=500 + i)
         room, _ = self.configure(maps, 'full-game', fxdynmapinfo=ssd, map_lang='vi')
@@ -904,6 +909,7 @@ class ConfigureTests(unittest.TestCase):
         at = 2
         headers = {}
         concrete = {}
+        wire_order = []
         for _ in range(struct.unpack_from('<H', table, 0)[0]):
             at += 5
             n0 = struct.unpack_from('<I', table, at)[0]
@@ -916,6 +922,7 @@ class ConfigureTests(unittest.TestCase):
             at += 9  # f2 (2) + mid (7)
             code = struct.unpack_from('<H', table, at)[0]
             at += 7  # code (2) + tail (5)
+            wire_order.append(s0)
             if code == 0xFFFF:
                 headers[gt[1]] = (gt[0], s0)
             else:
@@ -926,6 +933,15 @@ class ConfigureTests(unittest.TestCase):
             self.assertIn(name, concrete, f'missing concrete row for {name}')
             self.assertIn(concrete[name][1], headers, f'missing Table238 header for {name}')
             self.assertEqual(headers[concrete[name][1]][0], _THEME_HEADER_GT0[concrete[name][1]])
+        # MonWarsBBR must have its own 0x98 folder separate from MonGolem01 (0x6c).
+        self.assertEqual(concrete['MonWarsBBR'][1], 0x98)
+        self.assertEqual(concrete['MonGolem01'][1], 0x6c)
+        # Natural numeric order within MonPen folder.
+        pen_seq = [wire_order.index(m) for m in ('MonPen01', 'MonPen02', 'MonPen10', 'MonPen99')]
+        self.assertEqual(pen_seq, sorted(pen_seq))
+        # MonNoviceTako01 grouped under Monster (0xfe), after Monster01.
+        self.assertEqual(concrete['MonNoviceTako01'][1], 0xfe)
+        self.assertLess(wire_order.index('Monster01'), wire_order.index('MonNoviceTako01'))
 
 
 
